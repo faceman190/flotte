@@ -10,7 +10,8 @@
     "preview": "vite preview --port 5180 --strictPort",
     "server": "node server/server.mjs",
     "start": "node server/server.mjs",
-    "assets": "node scripts/build-assets.mjs"
+    "assets": "node scripts/build-assets.mjs",
+    "probe": "vite --config vite.probe.config.ts"
   },
   "dependencies": {
     "pg": "^8.13.1",
