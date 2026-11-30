@@ -82,10 +82,16 @@ function solveArm(ua, la, hd, target, quat, pole) {
 //         length and height end at the same place behind the shoulder and lie against the back (setFit) · dir barrel · top where the top of the weapon points · out the direction away from the body
 //         (the holder moves that way by the thickness of what is worn, setDepth) · arc [to the right, up]: detour of the hand between
 //         holder and stance (over the shoulder instead of through it) · pole where the elbow points while reaching
-// Long weapons hang beside the spine, muzzle down, turned 42 degrees out of the plane of the back (half on edge): the middle of the
-// back stays free for a backpack, and a second long weapon fits on the left (backL, not used yet).
+// Long weapons (since 2026-11-30, after the user's reference pictures from GTA and PUBG):
+//   back  without a backpack: flat on the back and slanted like on a sling – butt up behind the right shoulder, muzzle towards the
+//         left hip, the top of the weapon towards the spine (magazine outwards). Until then it hung upright beside the spine, half on edge.
+//   pack  with a backpack (setRucksack): strapped to the right side of the pack, upright, butt above the pack, lying against its side
+//         panel; fest: the thickness of a vest does not move it (the pack already stands off the back). Measured on both packs
+//         (rucksack_01 and _02: pack body about 30 cm wide, 17–44 cm behind spine_05).
+//   backL a second long weapon on the left (stage 2, not used yet; still the old upright layout).
 export const HOLSTER = {
-  back: { bone: 'spine_05', off: [-0.1, 0.174, 0.05], end: true, dir: [0.05, -1, -0.1], top: [0.9, 0, 1], out: [0, 0, -1], arc: [0.1, 0.2], pole: [-0.55, 0.55, 0.6] },
+  back: { bone: 'spine_05', off: [-0.17, 0.2, -0.11], end: true, dir: [0.5, -1, 0.06], top: [1, 0.5, 0], out: [0, 0, -1], arc: [0.1, 0.2], pole: [-0.55, 0.55, 0.6] },
+  pack: { bone: 'spine_05', off: [-0.19, 0.18, -0.16], end: true, fest: true, dir: [-0.06, -1, 0.05], top: [0, 0, 1], out: [-1, 0, 0], arc: [0.15, 0.1], pole: [-0.55, 0.55, 0.6] },
   backL: { bone: 'spine_05', off: [0.1, 0.174, 0.05], end: true, dir: [-0.05, -1, -0.1], top: [-0.9, 0, 1], out: [0, 0, -1], arc: [0.1, 0.2], pole: [-0.55, 0.55, 0.6] },
   thigh: { bone: 'thigh_r', leg: true, off: [-0.095, -0.15, 0.0], dir: [0, -1, 0.12], top: [0, 0.12, 1], out: [-1, 0, 0], arc: [0.05, 0], pole: [-0.5, 0, -0.85] },
 };
@@ -143,7 +149,7 @@ export class WeaponLayer {
     this.carryW = 0; this.carryT = 0; this.lowW = 0;
     this.fitW = 0; this._addW = 0; this._addFire = false;
     // holders on the body and the right arm that reaches them
-    this.holders = {}; this.holder = null; this.depth = 0; this.depthLeg = 0; this.fitRear = 0; this.fitTop = 0;
+    this.holders = {}; this.holder = null; this.rucksack = false; this.depth = 0; this.depthLeg = 0; this.fitRear = 0; this.fitTop = 0;
     model.updateWorldMatrix(true, true);
     for (const n of Object.keys(HOLSTER)) this.setHolder(n, HOLSTER[n], bones);
     const ur = bones.get('upperarm_r'), lr = bones.get('lowerarm_r'), hr = bones.get('hand_r');
@@ -169,10 +175,12 @@ export class WeaponLayer {
   }
   _depth(h) {
     const B = h.userData.base;
-    B.decompose(h.position, h.quaternion, h.scale); h.position.addScaledVector(h.userData.out, h.userData.spec.leg ? this.depthLeg : this.depth);
+    B.decompose(h.position, h.quaternion, h.scale); if (!h.userData.spec.fest) h.position.addScaledVector(h.userData.out, h.userData.spec.leg ? this.depthLeg : this.depth);
     if (h.userData.spec.end) h.position.addScaledVector(_v1.setFromMatrixColumn(B, 0), -this.fitRear).addScaledVector(_v1.setFromMatrixColumn(B, 2), -this.fitTop);
   }
   /** how far the holders stand off the body (m): thickness of what is worn on the back (d) and on the leg (leg) */
+  /** a backpack is worn: long weapons go to the side of the pack (holder 'pack') instead of onto the back */
+  setRucksack(v) { this.rucksack = !!v; }
   setDepth(d, leg = 0) { if (d === this.depth && leg === this.depthLeg) return; this.depth = d; this.depthLeg = leg; for (const n in this.holders) this._depth(this.holders[n]); }
   /** the weapon in the mount: rear = where it ends behind the grip (along the barrel, negative), top = its highest point above the grip (m) */
   setFit(rear, top) { if (rear === this.fitRear && top === this.fitTop) return; this.fitRear = rear; this.fitTop = top; for (const n in this.holders) this._depth(this.holders[n]); }
@@ -292,7 +300,7 @@ export class WeaponLayer {
     if (!this.ready) return;
     const T = TUNE;
     // ---- hand or holder. With a holder the hand fetches the weapon (reach, then swing into the stance) and puts it back the same way.
-    const holder = o.body && KINDS[o.kind] ? this.holders[SLOT[o.kind]] || null : null;
+    const slot = SLOT[o.kind], holder = o.body && KINDS[o.kind] ? this.holders[slot === 'back' && this.rucksack ? 'pack' : slot] || null : null;
     this.holder = holder;
     if (o.snap || !holder) { this.hs = o.armed ? 'hand' : 'body'; this.u = 0; }
     else if (this.hs === 'hand' && !o.armed) { this.hs = 'stow'; this.hT = 0; }
