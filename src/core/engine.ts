@@ -315,6 +315,9 @@ export function warmScene(label: string, prime: null | (() => void) = null, maxM
       warm.frei = grund;
       if (grund !== 'fertig') console.info(`Vorwärmen „${label}“ nach ${Math.round(performance.now() - t0)} ms freigegeben (${grund}): ${warm.prog[0]} von ${warm.prog[1]} Shadern fertig`);
       const t2 = performance.now();
+      // alle Detailstufen (LOD) hochladen, nicht nur die gerade gültige: Schiffe vor dem Tor wechseln während der Landung die Stufe, das waren
+      // nach einem neuen Spiel 118 Formen in einem Bild (1 s, gemessen 2026-11-30)
+      try { const lods: THREE.Object3D[] = []; scene.traverse((o: any) => { if (o.isLOD) lods.push(o); }); for (const l of lods) uploadAll(l); } catch (e) { console.warn('Vorwärmen (Detailstufen):', e); }
       try { primeFrame(); } catch (e) { console.warn('Vorwärmen:', e); }
       warm.parts = [t1 - tb, t2 - t1, performance.now() - t2];
       warm.hold = false; warm.ms = performance.now() - t0; warm.count++;
