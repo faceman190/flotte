@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { scene, camera, glowMat, ambient, sun, rim, bloomPass } from '../core/engine';
+import { scene, camera, glowMat, ambient, sun, rim, bloomPass, teilVorwaermen } from '../core/engine';
 import { puff } from './fx';
 import { applyKit, kitMeta, loadKitMeta, KIT_GLOW, kitHoloFlicker, setCityLight, cityLook, probeLit } from '../models/kit';
 import { setSkyDusk } from '../core/sky';
@@ -95,7 +95,10 @@ interface Walker { lc?: THREE.Color; c: ReturnType<typeof charInstance>; path: [
 interface Vendor { lc?: THREE.Color; c: ReturnType<typeof charInstance>; x: number; z: number }
 interface Guard { lc?: THREE.Color; a: Avatar; x: number; z: number; yaw: number }
 const wacheTracht = (i: number): Tracht => ({ figur: i % 2 ? 3 : 1, teile: { helm: 'helm_01', weste: 'weste_01', overall: 'overall_01', handschuh: 'handschuh_01', stiefel: 'stiefel_01' } });
-interface Flyer { m: ShipModel; t: number; dur: number; a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; out: boolean }
+// kalt: Shader, Bilder und Formen des Schiffs werden noch vorbereitet (seit 2026-11-30, engine.ts teilVorwaermen): so lange unsichtbar und es
+// fliegt noch nicht los. Vorher stand beim Anflug auf Talstadt das Bild, in dem es erschien (2,8 s mit 4 Shadern und 167 Formen auf einem
+// Rechner ohne gespeicherte Shader).
+interface Flyer { m: ShipModel; t: number; dur: number; a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; out: boolean; kalt?: boolean }
 export const CITY = { st: null as Station | null, name: '', walk: false };
 let life: THREE.Group | null = null, walkers: Walker[] = [], vendors: Vendor[] = [], guards: Guard[] = [], flyers: Flyer[] = [], flyT = 8;
 export const cityTargets: { x: number; z: number; r: number; label: string; act: () => void }[] = [];
@@ -418,12 +421,16 @@ function updateFlyers(dt: number, st: Station, visible: boolean) {
       const far = toWorld(st, tr.far[0] + side, tr.far[1] + Math.random() * 60, tr.far[2]), front = toWorld(st, side * 0.08, 16, 170), inside = toWorld(st, tr.in[0], tr.in[1], tr.in[2]);
       const sm = buildShipModel(cls[Math.floor(Math.random() * cls.length)]);
       (sm.shield.material as THREE.MeshBasicMaterial).opacity = 0;
-      scene.add(sm.g);
-      flyers.push(out ? { m: sm, t: 0, dur: 26, a: inside, b: front, c: far, out } : { m: sm, t: 0, dur: 26, a: far, b: front, c: inside, out });
+      sm.g.visible = false; scene.add(sm.g);
+      const f: Flyer = out ? { m: sm, t: 0, dur: 26, a: inside, b: front, c: far, out, kalt: true } : { m: sm, t: 0, dur: 26, a: far, b: front, c: inside, out, kalt: true };
+      flyers.push(f);
+      void teilVorwaermen(sm.g).then(() => { f.kalt = false; });
     }
   }
   for (let i = flyers.length - 1; i >= 0; i--) {
-    const f = flyers[i]; f.t += dt;
+    const f = flyers[i];
+    if (f.kalt) { f.m.g.visible = false; continue; }
+    f.t += dt;
     const u = Math.min(1, f.t / f.dur), e = f.out ? u * u : 1 - (1 - u) * (1 - u);       // hinein: abbremsen, hinaus: beschleunigen
     // quadratische Bahn a → b → c
     const q = (k: 'x' | 'y' | 'z') => (1 - e) * (1 - e) * f.a[k] + 2 * (1 - e) * e * f.b[k] + e * e * f.c[k];
