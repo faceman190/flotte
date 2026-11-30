@@ -95,7 +95,7 @@
         <div class="ccNameBox"><input id="ngName" class="ccName" maxlength="16" value="Falke" autocomplete="off" spellcheck="false"><span class="ccCount" id="ngCount">5/16</span></div>
         <p class="ccHint">So rufen dich Funk, Crew und andere Piloten.</p></section>
       <div id="ngLook"></div>
-      <section class="ccSec"><div class="ccSecH"><i>03</i>Dienstantritt</div>
+      <section class="ccSec"><div class="ccSecH"><i>05</i>Dienstantritt</div>
         <ul class="ccKit">
           <li><span>Einsatzort</span><b>Hangar der Bastion</b></li>
           <li><span>Sektor</span><b>Heimstatt</b></li>
@@ -104,13 +104,13 @@
           <li><span>Kleidung</span><b>Unteranzug</b></li>
           <li><span>Guthaben</span><b class="amb">300 Credits</b></li>
         </ul>
-        <p class="ccHint">Helm, Weste, Anzug, Handschuhe und Stiefel gibt es beim Ausrüster. Du siehst sie an der Figur, sobald du sie anlegst. Die Figur wechselst du später an der Garderobe in jeder Station.</p></section>
+        <p class="ccHint">Helm, Weste, Anzug, Handschuhe und Stiefel gibt es beim Ausrüster. Du siehst sie an der Figur, sobald du sie anlegst.</p></section>
     </div>
   </div>
   <div class="ccFoot"><p class="ccWarn" id="ngWarn"></p><button id="ngBack">Zurück</button><button class="pri" id="ngGo">Dienst antreten</button></div>
 </div></div>
 
-<!-- Garderobe: Gesicht und Uniform ändern (Flottenband, Ausrüstung) -->
+<!-- Garderobe: Spiegel der Figur (Flottenband, Ausrüstung). Das Gesicht steht seit der Personalakte fest; nur alte Spielstände ohne Gesicht wählen hier Figur 1–3 -->
 <div id="garderobe" class="overlay hidden ccOv"><div class="ccWin">
   <div class="ccHead"><div><div class="ccKick">Quartier · Spind</div><h2>Garderobe</h2></div>
     <div class="ccStamp">Figur</div></div>
@@ -188,12 +188,12 @@
 <!-- Steuerung -->
 <div id="controls" class="overlay hidden"><div class="card narrow">
   <h2>STEUERUNG</h2>
-  <p class="hint ctrlTravel"><b>Reisen im All, drei Stufen:</b> Für kurze Wege <b>Umschalt</b> (Reiseflug bis 300 m/s). Für weite Wege im Sektor erst <b>N</b>: setzt Kurs auf den Ort im Fadenkreuz oder, wenn dort nichts ist, auf das Ziel deines Auftrags. Dann <b>H</b>: Der Kurzsprung fliegt dich in Sekunden hin (nicht im Gefecht, nicht direkt an der Station). In einen anderen Sektor: Route auf der Karte (<b>M</b>) setzen, dann <b>J</b>.</p>
+  <p class="hint ctrlTravel"><b>Reisen im All, drei Stufen:</b> Für kurze Wege <b>Umschalt</b> (Navigationsflug bis 300 m/s, zeigt die Marken der Stationen). Für weite Wege im Sektor erst <b>N</b>: setzt Kurs auf den Ort im Fadenkreuz oder, wenn dort nichts ist, auf das Ziel deines Auftrags. Dann <b>H</b>: Der Kurzsprung fliegt dich in Sekunden hin (nicht im Gefecht, nicht direkt an der Station). In einen anderen Sektor: Route auf der Karte (<b>M</b>) setzen, dann <b>J</b>.</p>
   <div class="ctrl">
     <kbd>Maus</kbd><span>Lenken (Zeiger weg von der Mitte)</span>
     <kbd>W / S</kbd><span>Schub / Bremsen</span>
-    <kbd>J</kbd><span>Sprungantrieb: springt von überall im All in den nächsten Sektor der Route (Karte: M). Lädt 6 Sekunden und schaltet dabei den Reiseflug ein, nicht nahe an Stationen</span>
-    <kbd>Umschalt</kbd><span>Reiseflug ein/aus: schneller (Jäger bis 300 m/s), dafür träge; Manöverflug bis 140 m/s</span>
+    <kbd>J</kbd><span>Sprungantrieb: springt von überall im All in den nächsten Sektor der Route (Karte: M). Lädt 6 Sekunden und schaltet dabei den Navigationsflug ein, nicht nahe an Stationen</span>
+    <kbd>Umschalt</kbd><span>Navigationsflug ein/aus: zeigt die Marken der Stationen und Orte, schneller (Jäger bis 300 m/s), dafür träge; Manöverflug bis 140 m/s ohne Stationsmarken</span>
     <kbd>H</kbd><span>Schnellflug: lädt 3,5 Sekunden, dann bis 8 km/s für weite Strecken im Sektor. Mit Navigationsziel ist es ein Kurzsprung (Autopilot, hält gut 1 km vor dem Ziel). S oder H beendet ihn, ein Treffer auch</span>
     <kbd>N</kbd><span>Navigationsziel: Ort im Fadenkreuz wählen, ohne Ort im Fadenkreuz das Ziel des Auftrags (noch einmal: Ziel löschen). Auf der Sektorkarte (M) per Klick</span>
     <kbd>G</kbd><span>Aufstehen (Kormoran, Wisent, im All): Der Autopilot hält Kurs und bremst vor Hindernissen, du gehst durchs Schiff. Am Pilotensitz E übernimmt wieder, am Rampenschalter E geht es Außenbord (Schiff muss stehen)</span>

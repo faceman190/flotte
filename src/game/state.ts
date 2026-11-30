@@ -70,6 +70,7 @@ export interface Player {
   dungeons?: Record<string, { t: number; open: number[]; sw?: boolean; sws?: number[] }>;
   crewMem?: { kills: number; mined: number; earned: number; cls: string; done: string[] };   // Stand beim letzten Betreten einer Station (Stimmen der Crew, crewStimmen.ts)
   figur?: number;                                           // gewählte Spielerfigur (game/figur.ts FIGUREN; fehlt in alten Spielständen = 1)
+  gesicht?: string;                                         // eigenes Gesicht aus dem Gesichts-Editor (Code, data/gesicht.ts; seit 2026-11-27). Gesetzt: gilt statt figur
   look?: { kopf: number; farbe: number };                   // Aussehen: Kopf und Uniformfarbe (Charaktererstellung, Garderobe; mineArt.ts LOOK_*)
   smgStart?: boolean;                                       // ältere Spielstände: SMG einmal in den leeren Waffenplatz gelegt (loadGame)
   akademie?: { ring?: number; schuss?: number; med: { ring: number; schuss: number } };   // Übungsgelände Heimstatt: Bestzeiten (s), Abzeichen 0–3 (src/game/akademie.ts)
@@ -217,11 +218,11 @@ export const G = {
   cruise: false,
   rollOff: 0,      // mit Q/E gehaltene Rolllage
   eBusy: false,    // E wird gerade zum Andocken/Landen gebraucht (dann rollt E nicht)
-  jd: 0, jdTo: null as string | null,   // Sprungantrieb: verbleibende Ladezeit (0 = aus) und Zielsektor   // Reiseflug (Umschalt): schneller, träger; sonst Manöverflug
+  jd: 0, jdTo: null as string | null,   // Sprungantrieb: verbleibende Ladezeit (0 = aus) und Zielsektor   // Navigationsflug (Umschalt, früher Reiseflug; zeigt die Stationsmarken): schneller, träger; sonst Manöverflug
   heat: 0, overheat: false,
   inside: false,      // zu Fuß in einer Station
   transT: 0, transTo: null as null | 'surface' | 'orbit',
 };
 
-// Flugstufen: Manöverflug bis zur halben Höchstgeschwindigkeit (Jäger: 140 m/s), Reiseflug etwas darüber (Jäger: 300 m/s)
+// Flugstufen: Manöverflug bis zur halben Höchstgeschwindigkeit (Jäger: 140 m/s), Navigationsflug etwas darüber (Jäger: 300 m/s)
 export const flightMax = () => Math.round(stats().max * (G.cruise ? 1.07 : 0.5));
