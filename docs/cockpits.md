@@ -12,6 +12,7 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Harpyie | 2 | `HarpyieCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/harpyie/har_cockpit.py`, siehe `docs/harpyie.md` |
 | Würger | 2, eigene Form, Bernstein | `WuergerCockpit.glb` | `asset-src/neu/cockpit/cp_wuerger.py` |
 | Elster | 2, eigene Form, Petrol | `ElsterCockpit.glb` | `asset-src/neu/cockpit/cp_elster.py` |
+| Wisent | 2, Brücke, Weiß | `WisentCockpit.glb` (Brücke hinten aus dem Modell) | `asset-src/neu/cockpit/cp_wisent.py` |
 
 ## Würger: eigene Jäger-Form (seit 30.11.2026)
 
@@ -50,6 +51,28 @@ Einsitziges Bergbauschiff, Rundumsicht ist ihr Merkmal. Rahmen und Glas der Kupp
 
 - In der Sonne ist die Kabine unter der Glasblase hell; das kommt vom Sonnenlicht, `fill` ändert daran kaum etwas.
 - Die Beine des Piloten sind für den hohen Sitz lang: Das Pult hat unten einen schmalen Sockel weit vorn, die Füße stehen darunter.
+
+## Wisent: Pilotenplatz auf der großen Brücke (seit 30.11.2026)
+
+Wunsch: „richtig Mühe, nicht so simpel wie bisher, sehr detailreich“. Die Ich-Sicht sitzt im linken Pilotensitz der 13 m breiten Brücke. Neu gebaut ist alles, was der Pilot vor sich hat; die hintere Brücke (Kommandantenplatz, Seitenstationen, Rückwand) sowie Innenhaut, Fensterrahmen und Glas kommen aus dem Schiffsmodell.
+
+![Wisent im Spiel](bilder/wisent-cockpit-spiel.jpg)
+![Wisent, Blick nach unten in der Kurve](bilder/wisent-cockpit-unten.jpg)
+
+| Was | Wie |
+|---|---|
+| Lage | Augpunkt über dem alten linken Sitz (−1,25 / 2,66 / −31,3). Die neuen Sitze stehen genau an der Stelle der alten, denn deren rote Teile (`Lack Signalrot`, auch außen am Rumpf) lassen sich nicht ausblenden und müssen bedeckt sein: Lehnenwangen, Bedienköpfe vorn an den Armlehnen, rote Triebwerkshebel 1/2 auf dem Buckel der Mittelkonsole |
+| Flugpult je Pilot | Blendschutz bei −12° (das Glas beginnt vorn bei −10°), Flugführungsleiste mit Kursband (`Schirm Band`), Drehreglern, Tasten, WARNUNG/ACHTUNG; drei Anzeigen mit Tasten rundum (Systeme, Lage, Antrieb), drei Ersatzinstrumente, Kniebrett (Energie, Funk, Schalterfelder), erhöhte Pedalbox mit Gitterrost |
+| Steuerung | Steuerhorn auf einer Säule mit Balg (linke Hand, `joch` in `COCKPITS`: Hebel 0 rollt und nickt, dreht sich in der Kurve kräftig um die Säule), Schubgriff vorn auf der inneren Armlehne (rechte Hand, nur Schub) |
+| Mittelkonsole | vier Triebwerkshebel in Kulissen, Umkehr- und Bremsklappenhebel, Trimmräder, zwei Bordrechner mit Tastatur (Fracht, Ziel), Funkteil, Parkbremse, Fahrwerkshebel mit drei grünen Meldern, Karte, Schiff, Bordzeit, Autopilot- und Warnfelder |
+| Decke | Deckenpaneel mit 48 Schalterfeldern (Kippschalter mit roten Schutzklappen, Drehregler mit Ziffern, Melder, Sicherungsreihen, SPRUNG unter gelb-schwarzer Klappe), eigene Deckenverkleidung vor den Köpfen (`himmel()`, schmiegt sich 3 cm unter die Innenhaut), Lichtbänder, Lüfter, Sonnenblenden auf Schienen, Augenbrauen-Paneel mit Kompass und Uhr |
+| Sitze und Seiten | weiße Schalen mit roter Kante wie im Modell, Wabenpolster, Gurte mit Schloss, Kopfstütze mit Rettungsscheibe, Schienen mit Zahnleisten, Gasfeder; Seitenkonsolen mit Bugradlenkung, Schalterfeld, Sauerstoffmaske, Kopfhörer, Lampe, Tablet am Arm; Feuerlöscher und Notausstieg an den Wänden |
+| Licht | `farbe: 'weiss'`: weißes Anzeigen- und Lichtbandlicht, warme Fußleisten |
+
+- Übernahme aus dem Modell (`bruecke_uebernehmen`): vor Bau-Y 29,9 nur, was an der Außenhaut liegt (Innenhaut, Rahmen, Lichtband, Wandgitter; gemessen am nächsten Eckpunkt, nicht an der Flächenmitte, sonst fehlt jedes zweite Dreieck), dahinter alles. Das alte Hauptpult und die alte Deckenkonsole bleiben draußen. Die Fensterlaibung wird hell. Die Tür zum Mannschaftsgang ist zu, denn im Rumpf sind in der Ich-Sicht alle Innenmaterialien ausgeblendet (`aus`).
+- Plattenfugen auf der übernommenen Haut: Netz an Ebenen schneiden, an den Schnittkanten dunkle Streifen (`fugen()`).
+- Gebackenes Licht: Die Eckwerte waren je Dreieck verrauscht, auf Weiß sah das fleckig aus. `cp_export.py` hat dafür ein drittes Argument (Glätten über die Kanten, Wisent: 3). Die übernommenen Brückenteile heißen `Bruecke haut/weiss/grau`; der Export teilt sie nicht, `cp_wisent.py` teilt sie vorn selbst fein. Ergebnis: 454.000 Dreiecke, 5,5 MB im Spiel.
+- Beim Laufen über die Brücke steht noch die alte Einrichtung des Schiffsmodells (andere Sitze und Pulte als in der Ich-Sicht).
 
 ## Stil 2
 
@@ -125,6 +148,6 @@ cd ../../.. && npm run assets
 ## Offen
 
 - Milan auf Stil 2 heben.
-- Cockpits für Wisent und Pfeil (Würger und Elster seit 30.11.2026).
+- Cockpit für den Pfeil (Würger, Elster, Wisent seit 30.11.2026). Die begehbare Brücke im Wisent-Modell an die neue Einrichtung angleichen.
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).

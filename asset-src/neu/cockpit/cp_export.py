@@ -14,6 +14,7 @@ B = os.path.dirname(os.path.abspath(__file__)); SC = bpy.context.scene
 NAME = sys.argv[sys.argv.index('--') + 1]; T0 = time.time()
 _a = sys.argv[sys.argv.index('--') + 1:]
 KANTE = float(_a[1]) if len(_a) > 1 else 0.09      # längste Kante nach dem Teilen (zweites Argument)
+GLATT = int(_a[2]) if len(_a) > 2 else 0            # drittes Argument: so oft die gebackenen Werte über die Kanten glätten (Wisent: 3)
 cp = bpy.data.collections['Cockpit']
 for o in bpy.data.objects: o.select_set(False)
 GLASIG = ('CP Glas', 'CP Schirm Holo')
@@ -30,7 +31,7 @@ for o in list(SC.collection.all_objects):
 J = join(fest, NAME + 'Cockpit'); Gl = join(glas, NAME + 'CockpitGlas') if glas else None
 me = J.data
 # ---- Netz: Kantenstreifen merken, Dreiecke, lange Kanten teilen, Glättung ----
-grob = {i for i, m in enumerate(me.materials) if m and m.name in ('CP Rumpf innen', 'CP Rahmen')}      # Außenhaut und Streben: nur dunkel und Schattenwerfer, nicht teilen
+grob = {i for i, m in enumerate(me.materials) if m and m.name in ('CP Rumpf innen', 'CP Rahmen', 'CP Formteil boden', 'CP Bruecke haut', 'CP Bruecke weiss', 'CP Bruecke grau')}      # Außenhaut und Streben: nur dunkel und Schattenwerfer, nicht teilen; Wisent: übernommene Brücke (vorn schon in cp_wisent.py geteilt)
 bm = bmesh.new(); bm.from_mesh(me); L = bm.faces.layers.int.new('streif')
 for f in bm.faces:
     ar = f.calc_area()
@@ -118,6 +119,15 @@ for p in me.polygons:
         i = li * 4
         cols[i] = ao[i] if ok.get('ao') else 1.0; cols[i + 1] = g
         cols[i + 2] = min(1.0, math.sqrt(max(0.0, (ka[i] + ka[i + 1] + ka[i + 2]) / 3))); cols[i + 3] = min(1.0, math.sqrt(max(0.0, (wa[i] + wa[i + 1] + wa[i + 2]) / 3)))
+if GLATT:      # gebackene Werte je Punkt mitteln und über die Kanten glätten (sonst fleckige Dreiecke aus verrauschten Einzelwerten, auf hellen Flächen deutlich)
+    import numpy as np
+    C = np.array(cols, dtype=np.float32).reshape(-1, 4); lv = np.zeros(n, dtype=np.int64); me.loops.foreach_get('vertex_index', lv)
+    nv = len(me.vertices); s = np.zeros((nv, 3), np.float64); k = np.zeros(nv); np.add.at(s, lv, C[:, [0, 2, 3]]); np.add.at(k, lv, 1)
+    vv = s / np.maximum(k, 1)[:, None]; ed = np.zeros(len(me.edges) * 2, dtype=np.int64); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    for _ in range(GLATT):
+        ns = np.zeros_like(vv); dg = np.zeros(nv); np.add.at(ns, ed[:, 0], vv[ed[:, 1]]); np.add.at(ns, ed[:, 1], vv[ed[:, 0]]); np.add.at(dg, ed[:, 0], 1); np.add.at(dg, ed[:, 1], 1)
+        vv = np.where(dg[:, None] > 0, 0.5 * vv + 0.5 * ns / np.maximum(dg, 1)[:, None], vv)
+    C[:, [0, 2, 3]] = vv[lv]; cols = C.reshape(-1).tolist()
 for a in list(me.color_attributes): me.color_attributes.remove(a)
 ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); ca.data.foreach_set('color', cols); me.color_attributes.active_color = ca
 try: me.color_attributes.render_color_index = 0
