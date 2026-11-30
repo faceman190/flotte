@@ -10,6 +10,27 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Kranich | 2 | `KranichCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/kranich/kra_cockpit.py`, siehe `docs/kranich.md` |
 | Möwe | 2 | `MoeweCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/moewe/moe_cockpit.py`, siehe `docs/moewe.md` |
 | Harpyie | 2 | `HarpyieCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/harpyie/har_cockpit.py`, siehe `docs/harpyie.md` |
+| Würger | 2, eigene Form, Bernstein | `WuergerCockpit.glb` | `asset-src/neu/cockpit/cp_wuerger.py` |
+
+## Würger: eigene Jäger-Form (seit 30.11.2026)
+
+Wunsch des Nutzers: „Sie sollen nicht in jedem Flieger gleich aussehen, ergibt auch keinen Sinn, alle sind verschieden groß.“ Dohle, Möwe und Harpyie
+sahen aus dem Sitz fast gleich aus (dieselben vier Anzeigen, zwei Seitenknüppel, blaue Palette). Der Würger ist das erste Cockpit mit eigener Form:
+
+![Würger im Spiel](bilder/wuerger-cockpit-spiel.jpg)
+
+| Was | Wie |
+|---|---|
+| Raum | enge Wanne unter der Blasenkanzel (lichte Breite 1,28 m), Brüstung 31–40 cm unter dem Auge; Augpunkt über dem Schleudersitz des Außenmodells |
+| Sitz | Schleudersitz, 18° zurückgelehnt: hoher Kopfkasten mit zweitem Zuggriff, Seitenschienen, gelber Zuggriff vorn an der Sitzwanne |
+| Steuerung | Mittelknüppel zwischen den Knien (rechte Hand), Schubhebel in einer Längskulisse links (linke Hand, eigener Drehpunkt `fuss` in `COCKPITS`) |
+| Anzeigen | drei Anzeigen mit Tasten rundum direkt unter dem Blendschutz: Waffen (neu: Munition, Wärme, Flugkörper, Erfassung), Lage, Systeme; Eingabefeld darunter, Warnleuchten und Ersatzinstrumente außen, HUD-Glas auf dem Blendschutz |
+| Konsolen | links Triebwerksschalter und Fahrwerkshebel, rechts Kippschalter unter roten Schutzklappen, Funkteil mit Drehschaltern |
+| Licht | `farbe: 'bernstein'`: Anzeigen und gebackenes Anzeigenlicht bernstein, Bodenleisten rot (`lichtFarbe`, `palette` in cockpit.ts) |
+
+- Höhen nach dem Blick des Spiels: Die Cockpitkamera schaut geradeaus mit 76° senkrecht, alles tiefer als etwa 35° unter dem Auge liegt außerhalb. Die erste Fassung hatte die Anzeigen bei 40° (in Blender-Bildern mit −12° Neigung sahen sie gut aus). Prüfbild `bild:spiel` (Kamera geradeaus).
+- Die Kanzelstreben vorn laufen zur Spitze zusammen. Sie gehören zum Außenmodell (Material `Schwarzmetall`, das auch große Teile des Rumpfs trägt) und lassen sich in der Cockpit-Sicht nicht getrennt ausblenden.
+- Nach `npm run assets` immer `node scripts/build-gesicht.mjs`: build-assets kennt die Dateien des Gesichts-Editors nicht und nimmt sie sonst aus der Paketliste.
 
 ## Stil 2
 
@@ -85,6 +106,6 @@ cd ../../.. && npm run assets
 ## Offen
 
 - Milan auf Stil 2 heben.
-- Cockpits für Wisent, Würger, Elster, Pfeil.
+- Cockpits für Wisent, Elster, Pfeil (Würger seit 30.11.2026).
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).

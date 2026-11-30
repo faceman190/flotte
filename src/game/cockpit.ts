@@ -32,7 +32,9 @@ import { keys } from '../core/input';
 // stil 1: Milan (helle Tafel, Sonneneinfall gerechnet). stil 2: dunkle Formteile, gebackenes Licht, Sonnenschatten aus eigener Schattenkarte
 //   (asset-src/neu/cockpit, cockpitStil2.ts). aus: Materialien des Schiffsmodells, die in der Cockpit-Sicht verschwinden (altes Cockpit, Glas).
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]] }
+// farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger).
+// fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein'; fuss?: [[number, number, number] | null, [number, number, number] | null] }
 const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
@@ -44,6 +46,8 @@ const COCKPITS: Record<string, CockpitDef> = {
   harpyie: { datei: 'HarpyieCockpit', auge: [-0.62, 0.269, -15.459], laenge: 37.57, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1, -0.053, -15.778], [-0.24, -0.053, -15.778]] },
   moewe: { datei: 'MoeweCockpit', auge: [-0.78, 3.285, -16.961], laenge: 36.88, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1.16, 2.963, -17.28], [-0.4, 2.963, -17.28]] },
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
+  // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
+  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.2, 0.15], griff: [[-0.522, 0.8083, -6.3994], [0, 0.502, -6.8052]], fuss: [[-0.53, 0.698, -6.38], null], farbe: 'bernstein' },
 };
 export const COCKPIT = { an: false, sicht: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild
 let grp: THREE.Group | null = null, grpCls = '', laedt = false, teileAus = false, teileVon: THREE.Object3D | null = null;
@@ -65,11 +69,17 @@ const GROESSE: Record<string, [number, number]> = { 'Schirm L': [384, 384], 'Sch
 // Stil 2 (Schirm 2 …): [Breite, Höhe] in Bildpunkten und die Höhe in Zeicheneinheiten
 const GROESSE2: Record<string, [number, number, number]> = { 'Schirm Lage': [816, 480, 250], 'Schirm Systeme': [654, 460, 250], 'Schirm Ziel': [654, 460, 250], 'Schirm Antrieb': [582, 460, 250],
   'Schirm Fracht': [582, 460, 250], 'Schirm Band': [800, 200, 100], 'Schirm Funk': [432, 180, 100], 'Schirm Energie': [424, 240, 200], 'Schirm Funk2': [424, 240, 200], 'Schirm Holo': [1536, 500, 500],
-  'Schirm Karte': [720, 480, 250], 'Schirm Schiff': [654, 460, 250] };
+  'Schirm Karte': [720, 480, 250], 'Schirm Schiff': [654, 460, 250], 'Schirm Waffen': [654, 460, 250] };
 const FM = '"Share Tech Mono",Consolas,monospace';
 let PET = '#5fe8dc', BERN = '#ffb347', ROT = '#ff5a48', GRUEN = '#6dff9a', DIM = 'rgba(95,232,220,.45)', LIN = 'rgba(95,232,220,.35)', BG = '#031012', BG2 = '#021008', RAD = 'rgba(109,255,154,';
-function palette(stil: number) {
-  if (stil === 2) { PET = '#d6ecff'; BERN = '#ffc978'; ROT = '#ff6a58'; GRUEN = '#9fd4ff'; DIM = 'rgba(150,200,255,.55)'; LIN = 'rgba(140,195,255,.4)'; BG = '#06182b'; BG2 = '#051423'; RAD = 'rgba(150,205,255,'; }
+// Farbe des gebackenen Lichts (Stil 2): kalt = Anzeigen und Lichtleisten, warm = Bodenleuchten. Bernstein: Anzeigenlicht bernstein, Bodenlicht rot.
+function lichtFarbe(farbe?: string) {
+  if (farbe === 'bernstein') { U2.kalt.value.set(1.0, 0.6, 0.24); U2.warm.value.set(1.0, 0.16, 0.07); }
+  else { U2.kalt.value.set(0.42, 0.72, 1.0); U2.warm.value.set(1.0, 0.52, 0.16); }
+}
+function palette(stil: number, farbe?: string) {
+  if (stil === 2 && farbe === 'bernstein') { PET = '#ffd7a0'; BERN = '#ffb347'; ROT = '#ff5a40'; GRUEN = '#ffc56a'; DIM = 'rgba(255,190,110,.55)'; LIN = 'rgba(255,175,90,.38)'; BG = '#140a03'; BG2 = '#0e0702'; RAD = 'rgba(255,190,105,'; }
+  else if (stil === 2) { PET = '#d6ecff'; BERN = '#ffc978'; ROT = '#ff6a58'; GRUEN = '#9fd4ff'; DIM = 'rgba(150,200,255,.55)'; LIN = 'rgba(140,195,255,.4)'; BG = '#06182b'; BG2 = '#051423'; RAD = 'rgba(150,205,255,'; }
   else { PET = '#5fe8dc'; BERN = '#ffb347'; ROT = '#ff5a48'; GRUEN = '#6dff9a'; DIM = 'rgba(95,232,220,.45)'; LIN = 'rgba(95,232,220,.35)'; BG = '#031012'; BG2 = '#021008'; RAD = 'rgba(109,255,154,'; }
 }
 function grund(s: Schirm, col = BG) { const x = s.x; x.fillStyle = col; x.fillRect(0, 0, s.w, s.h); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.lineWidth = 2; }
@@ -195,6 +205,17 @@ function zSysteme2(s: Schirm) {
   reihe2(s, 168, G.overheat ? 'ÜBERHITZT' : 'WÄRME', G.heat / 100, `${Math.round(G.heat)} %`, G.overheat ? ROT : G.heat > 70 ? BERN : PET);
   reihe2(s, 218, 'MUNITION', S.maxAmmo ? P.ammo / S.maxAmmo : 0, `${P.ammo}`, P.ammo < S.maxAmmo * 0.15 ? BERN : PET);
 }
+// Waffen (Würger): Kanonen, Flugkörper, Wärme, Erfassung
+function zWaffen2(s: Schirm) {
+  const S = stats(), x = s.x, lk: any = G.lockT; kopf2(s, 'WAFFEN', P.tool === 'laser' ? 'LASER' : 'KANONEN');
+  reihe2(s, 68, 'MUNITION', S.maxAmmo ? P.ammo / S.maxAmmo : 0, `${P.ammo}`, P.ammo < S.maxAmmo * 0.15 ? ROT : PET);
+  reihe2(s, 118, G.overheat ? 'ÜBERHITZT' : 'WÄRME', G.heat / 100, `${Math.round(G.heat)} %`, G.overheat ? ROT : G.heat > 70 ? BERN : PET);
+  x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('FLUGKÖRPER', 12, 168);
+  const n = Math.max(1, S.maxRockets || 0);
+  for (let i = 0; i < n; i++) { const w = (s.w - 24 - (n - 1) * 10) / n, bx = 12 + i * (w + 10); x.strokeStyle = BERN; x.lineWidth = 2; x.strokeRect(bx, 180, w, 26); if (i < P.rockets) { x.fillStyle = BERN; x.fillRect(bx + 4, 184, w - 8, 18); } }
+  x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('ERFASST', 12, 236);
+  x.textAlign = 'right'; x.font = `700 22px ${FM}`; x.fillStyle = lk ? ROT : DIM; x.fillText(lk ? fmtD(d3(lk.x, lk.y, lk.z, P.x, P.y, P.z)).toUpperCase() : 'KEIN ZIEL', s.w - 12, 236); x.textAlign = 'left';
+}
 function zZiel2(s: Schirm) {
   const x = s.x, nt = navTarget(), lk: any = G.lockT; kopf2(s, 'ZIEL', (SECTOR[P.sector]?.name || P.sector || '').toUpperCase().slice(0, 12));
   x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('KURS AUF', 12, 62);
@@ -257,12 +278,12 @@ function zHolo(s: Schirm) {      // Sichtgerät Stil 2: schwebt vor dem Piloten.
   x.textAlign = 'left';
 }
 let reihe = 0, hudT = 0, stilJetzt = 1;
-const REIHE2 = ['Schirm Lage', 'Schirm Systeme', 'Schirm Lage', 'Schirm Ziel', 'Schirm Lage', 'Schirm Antrieb', 'Schirm Lage', 'Schirm Fracht', 'Schirm Band', 'Schirm Lage', 'Schirm Energie', 'Schirm Funk', 'Schirm Band', 'Schirm Funk2', 'Schirm Schiff', 'Schirm Karte'];
+const REIHE2 = ['Schirm Lage', 'Schirm Waffen', 'Schirm Lage', 'Schirm Systeme', 'Schirm Lage', 'Schirm Ziel', 'Schirm Lage', 'Schirm Antrieb', 'Schirm Lage', 'Schirm Fracht', 'Schirm Band', 'Schirm Lage', 'Schirm Energie', 'Schirm Funk', 'Schirm Band', 'Schirm Funk2', 'Schirm Schiff', 'Schirm Karte'];
 function schirmeZeichnen2(dt: number) {
   hudT -= dt;
   if (hudT <= 0 && SCH['Schirm Holo']) { hudT = 0.05; zHolo(SCH['Schirm Holo']); SCH['Schirm Holo'].t.needsUpdate = true; }
   const n = REIHE2[reihe++ % REIHE2.length], s = SCH[n]; if (!s) return;
-  if (n === 'Schirm Lage' || n === 'Schirm Karte') zLage(s); else if (n === 'Schirm Systeme' || n === 'Schirm Schiff') zSysteme2(s); else if (n === 'Schirm Ziel') zZiel2(s); else if (n === 'Schirm Antrieb') zAntrieb(s);
+  if (n === 'Schirm Lage' || n === 'Schirm Karte') zLage(s); else if (n === 'Schirm Systeme' || n === 'Schirm Schiff') zSysteme2(s); else if (n === 'Schirm Ziel') zZiel2(s); else if (n === 'Schirm Waffen') zWaffen2(s); else if (n === 'Schirm Antrieb') zAntrieb(s);
   else if (n === 'Schirm Fracht') zFracht(s); else if (n === 'Schirm Band') zBand(s); else if (n === 'Schirm Energie') zEnergie(s);
   else if (n === 'Schirm Funk') zFunk(s, 'KANAL 07', 'FUNK · BASTION'); else zFunk(s, new Date().toLocaleTimeString('de-DE'), 'BORDZEIT');
   s.t.needsUpdate = true;
@@ -366,7 +387,7 @@ function material(src: THREE.MeshStandardMaterial): THREE.Material {
 function bauen(cls: string) {
   const C = COCKPITS[cls], v = decoVorlage(C.datei); if (!v || !v.children[0]) return null;
   const g = new THREE.Group(), inner = v.children[0].clone(true); g.add(inner); g.name = 'Cockpit';
-  palette(C.stil);
+  palette(C.stil, C.farbe);
   inner.traverse((o: any) => { o.layers.set(BODY_LAYER); if (o.isMesh) { o.frustumCulled = false; o.material = C.stil === 2 ? material2(o.material) : material(o.material); o.renderOrder = /Holo|HUD/.test(o.material.name) ? 6 : /Glas$/.test(o.material.name) ? 5 : 0; o.castShadow = false; o.receiveShadow = false; } });
   g.layers.set(BODY_LAYER);
   schattenModell(C.stil === 2 ? inner : null);
@@ -408,7 +429,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
   for (let i = 0; i < 2; i++) {
     const w = KN.w[i]; w[0] += (soll[i][0] - w[0]) * k; w[1] += (soll[i][1] - w[1]) * k;
     _kq.setFromEuler(_ke.set(w[0], 0, w[1])); U2.knQ.value[i].set(_kq.x, _kq.y, _kq.z, _kq.w);
-    const g = C.griff[i], pv = U2.knP.value[i].set(g[0], g[1] - 0.14, g[2] - 0.021);      // Fußpunkt unter dem Griff (cp_teile.py knueppel)
+    const g = C.griff[i], fu = C.fuss?.[i], pv = fu ? U2.knP.value[i].set(fu[0], fu[1], fu[2]) : U2.knP.value[i].set(g[0], g[1] - 0.14, g[2] - 0.021);      // Fußpunkt unter dem Griff (cp_teile.py knueppel) oder eigener Drehpunkt
     if (ps && ps.haende && ps.handQ) {
       const T = PILOT_TUNE; ps.handQ[i].copy(_kq);
       ps.haende[i].set(g[0] + (i ? 1 : -1) * T.hand[0], g[1] + T.hand[1], g[2] + T.hand[2]).sub(pv).applyQuaternion(_kq).add(pv);
@@ -421,7 +442,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe und Harpyie.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie und Würger.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && !decoVorlage(COCKPITS[P.cls].datei)) radio('SYSTEM', 'Cockpit wird geladen …');
 }
@@ -442,7 +463,7 @@ export function cockpitUpdate(dt: number, flug: boolean) {
   if (!sicht) { if (sitz) { pilotWeg(); sitz = null; } KN.neu = true; return; }
   { const ps = pilotSitz(C, grp!); if (ps) pilotUpdate(ps, dt); if (C.stil === 2) knueppel(C, ps, dt); }
   bodyPass.on = true;
-  stilJetzt = C.stil; palette(C.stil);
+  stilJetzt = C.stil; palette(C.stil, C.farbe); lichtFarbe(C.farbe);
   U.fill.value = C.fill ? C.fill[world.surface ? 1 : 0] * CP_TUNE.fill2 : world.surface ? CP_TUNE.fillPlanet : CP_TUNE.fillAll; U2.kaltK.value = CP_TUNE.kalt; U2.warmK.value = CP_TUNE.warm; U.abrieb.value = CP_TUNE.abrieb; U.ao.value = CP_TUNE.ao; U.schein.value = CP_TUNE.schein * (world.surface ? 0.6 : 1);      // im All mehr Kabinenlicht als am Tag über einem Planeten
   schirmeZeichnen(dt);
 }
