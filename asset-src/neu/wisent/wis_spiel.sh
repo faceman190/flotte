@@ -4,7 +4,7 @@
 # Wisent.glb (nah, volles Modell mit Innenräumen), WisentFern.glb (stark vereinfacht, ab sechs Schiffslängen), Laufkarte aus dem
 # offenen Zustand (Heckrampe begehbar; das Spiel sperrt die Rampenzellen, solange die Rampe nicht ganz offen ist).
 set -e
-D="$(cd "$(dirname "$0")" && pwd)"; R="$D/../../.."; BL="C:/EXTRA/Blender/blender.exe"
+D="$(cd "$(dirname "$0")" && pwd)"; R="$D/../../.."; BL="${BLENDER:-C:/EXTRA/Blender 5.3/blender.exe}"
 cd "$D"
 "$BL" -b --python wis_lauf.py > wis-konsole.txt 2>&1; tail -1 wis.txt
 "$BL" -b Wisent.blend --python wis_export.py > wis-konsole-export.txt 2>&1; head -4 wis-export.txt

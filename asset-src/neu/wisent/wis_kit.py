@@ -479,7 +479,7 @@ def build():
     for s, bm in ((1, nl), (-1, nr)): mesh_obj('Gondel ' + ('links' if s > 0 else 'rechts'), bm, HULL_MATS, True, C_HULL)
     for s in (1, -1): nacelle_parts(s)
     fins(); hull_details(paths); lights_misc()
-    for nm in ('wis_waffen.py', 'wis_bruecke.py', 'wis_raeume.py', 'wis_rampe.py'):
+    for nm in ('wis_waffen.py', 'wis_bruecke.py', 'wis_cockpit.py', 'wis_raeume.py', 'wis_rampe.py'):
         p = os.path.join(HERE_W, nm)
         if os.path.exists(p): exec(compile(open(p, encoding='utf-8').read(), p, 'exec'), globals())
     stages_wisent(); markings(); world('grau'); place_cams()
