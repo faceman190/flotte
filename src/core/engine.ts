@@ -217,7 +217,11 @@ export function uploadAll(root: THREE.Object3D) {
     }
   });
   try { for (const t of texs) renderer.initTexture(t); } catch (e) { console.warn('Bilder vorab hochladen:', e); }
-  if (!geos.size) return;
+  formenHoch([...geos]);
+}
+// Formen über Stellvertreter (schlichtes Material, winziges Bild) auf die Grafikkarte laden
+function formenHoch(geos: THREE.BufferGeometry[]) {
+  if (!geos.length) return;
   UP_RT = UP_RT || new THREE.WebGLRenderTarget(4, 4); UP_MAT = UP_MAT || new THREE.MeshBasicMaterial();
   const sc = new THREE.Scene();
   for (const g of geos) { const m = new THREE.Mesh(g, UP_MAT); m.frustumCulled = false; m.matrixAutoUpdate = false; sc.add(m); }
@@ -270,6 +274,11 @@ export async function teilVorwaermen(root: THREE.Object3D, maxMs = 8000): Promis
     while (liste.length && performance.now() - t0 < 6) { try { renderer.initTexture(liste.shift()!); } catch (e) { console.warn('Teil vorwärmen:', e); } }
     if (liste.length) await new Promise(r => setTimeout(r, 0));
   }
+  // Formen ebenso in Portionen (ein Schiff des Stadtverkehrs bringt 167 mit; Netze mit Knochen lädt three erst beim Zeichnen)
+  const geos = new Set<THREE.BufferGeometry>();
+  root.traverse((o: any) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && !o.geometry.userData?.freed) geos.add(o.geometry); });
+  const gl2 = [...geos];
+  for (let i = 0; i < gl2.length; i += 24) { formenHoch(gl2.slice(i, i + 24)); if (i + 24 < gl2.length) await new Promise(r => setTimeout(r, 0)); }
   await Promise.race([compileFor(root, scene).catch(() => {}), new Promise<void>(r => setTimeout(r, maxMs))]);
 }
 // warmScene: die ganze Szene vorwärmen und so lange nichts rechnen und nichts zeichnen (warm.hold; die Hauptschleife fragt es ab). Darüber

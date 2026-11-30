@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, camera, ux, view } from '../../core/engine';
+import { scene, camera, ux, view, teilVorwaermen } from '../../core/engine';
 import { gunShot, sfxAny } from '../../core/audio';
 import { MANIFEST } from '../../core/assets';
 import { hashStr } from '../../core/util';
@@ -63,7 +63,9 @@ interface Pl {
   nx?: number; ny?: number; nz?: number; nb?: number;    // Netzstand (Mitspieler)
 }
 
-interface Lager { key: string; sector: string; seed: number; plan: LagerPlan; quader: Quader[]; deck: Deckung[]; navi: Navi | null; g: THREE.Group; pl: Pl[]; trupp: Freigabe; alarmT: number; idBase: number }
+// kalt: Shader und Bilder von Lager und Plünderern werden noch vorbereitet (seit 2026-11-30): so lange unsichtbar und ohne KI. Vorher kam
+// alles in einem Bild dazu – auf einem Rechner ohne gespeicherte Shader 8,3 s Standbild beim Aufstellen eines Lagers (Bericht des Nutzers).
+interface Lager { kalt?: boolean; key: string; sector: string; seed: number; plan: LagerPlan; quader: Quader[]; deck: Deckung[]; navi: Navi | null; g: THREE.Group; pl: Pl[]; trupp: Freigabe; alarmT: number; idBase: number }
 let L: Lager | null = null;
 
 const danger = () => (SECTOR[P.sector] && SECTOR[P.sector].danger) || 1;
@@ -120,8 +122,13 @@ export function lagerAufstellen(x: number, z: number, seed: number, n = 0, melde
     if (a) { a.tracht = tracht(i + seed); scene.add(a.s.g); p.av = a; }
     L.pl.push(p);
   }
-  // Wegfindung im Hintergrund laden und bauen; bis dahin laufen die Plünderer geradeaus
+  // erst zeigen und denken lassen, wenn Shader und Bilder bereit sind
   const lager = L;
+  lager.kalt = true; g.visible = false;
+  const vor: THREE.Object3D[] = [g]; for (const p of lager.pl) if (p.av) vor.push(p.av.s.g);
+  void Promise.all(vor.map(o => teilVorwaermen(o)))
+    .then(() => { if (L !== lager) return; lager.kalt = false; g.visible = true; });
+  // Wegfindung im Hintergrund laden und bauen; bis dahin laufen die Plünderer geradeaus
   ladeRecast(MANIFEST?.files['lazy/Recast']?.url).then(() => {
     if (L !== lager || !recastBereit()) return;
     const t0 = performance.now();
@@ -525,6 +532,7 @@ function update(dt: number, me: { x: number; y: number; z: number; active: boole
   if (!L) return;
   if (L.sector !== P.sector) { lagerWeg(); return; }
   ME = { x: me.x, y: me.y, z: me.z, ok: me.active && !me.down, geduckt: !!me.geduckt, vx: me.vx || 0, vz: me.vz || 0, lehnt: !!me.lehnt };      // gelehnt: x, z sind schon die Kopfstelle (onfoot.ts)
+  if (L.kalt) { for (const p of L.pl) if (p.av) p.av.s.g.visible = false; return; }
   const k = feldKoop(), sim = !k.client;
   for (const p of L.pl) {
     if (p.tot) { p.totT += dt; zeichnen(p, dt); if (p.totT < dt * 1.5) koerper('ki-pl-' + p.id, null); if (p.totT > 25 && p.av) { freeAvatar(p.av); p.av = null; } continue; }
