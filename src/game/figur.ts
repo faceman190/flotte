@@ -31,6 +31,8 @@ export const TEIL_PLATZ = FIGUR_TEILE.teile as Record<string, Platz>;
 // Rückenplatte über die ganze Breite, die Rüstung einen Rückenschild.
 const HALTER_TIEFE: Record<string, [number, number]> = { weste_01: [0.1, 0], overall_02: [0.06, 0.04], overall_01: [0.015, 0.01] };
 const _ht: [number, number] = [0, 0];
+/** trägt die Figur einen Rucksack? Dann hängen Langwaffen seitlich daran (WeaponLayer.js, Halterung pack) */
+export const traegtRucksack = (t?: Tracht | null) => !!t?.teile?.rucksack;
 export function halterTiefe(t?: Tracht | null): [number, number] {
   _ht[0] = _ht[1] = 0;
   if (t) for (const p in t.teile) { const h = HALTER_TIEFE[t.teile[p as Platz] || '']; if (h) { _ht[0] = Math.max(_ht[0], h[0]); _ht[1] = Math.max(_ht[1], h[1]); } }

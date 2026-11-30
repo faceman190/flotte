@@ -5,7 +5,7 @@ import { BODY_LAYER, bodyPass, koerperWurzeln } from '../core/engine';
 import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
-import { Figur, halterTiefe, type Tracht } from './figur';
+import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
 // =====================================================================================
 // Eigene Spielerfigur in der Außensicht: Figur „Spieler“ auf dem UE5-Skelett mit den Bewegungen des Manny-Satzes.
@@ -327,7 +327,7 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
   // Lyras Waffe bewegt sich selbst: Verschluss bei jedem Schuss, Magazin beim Nachladen (im Takt der Nachladebewegung der Figur)
   const LG = gun.shown ? gun.lyra : null;
   if (LG && wp) driveLyraGun(LG, wp.shots, wp.reload, dtc);
-  if (anim.weapon?.ready) { const ht = halterTiefe(mannyHooks.tracht?.()); anim.weapon.setDepth(ht[0], ht[1]); }      // Halterung: über Weste und Rüstung
+  if (anim.weapon?.ready) { const tr = mannyHooks.tracht?.(), ht = halterTiefe(tr); anim.weapon.setDepth(ht[0], ht[1]); anim.weapon.setRucksack(traegtRucksack(tr)); }      // Halterung: über Weste und Rüstung
   anim.fpView = st.fp;      // Ich-Sicht: die Waffe sinkt weniger tief (WeaponLayer), sonst verschwindet sie aus dem Bild
   anim.lateAdd = true;      // Rückstoß und Zucken erst nach dem Ausrichten des Laufs (unten)
   const out = anim.update(dtc, {

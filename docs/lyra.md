@@ -104,9 +104,15 @@ Der Nutzer am 27.11.2026: „Wie richten wir ein das man gewehre auf den rücken
 danach: „Kannst du schon mal bauen, ich schicke bald ein paket mit rucksäcken, du bracusht keine eigenen zu machen“. Gebaut ist Stufe 1
 (ein Waffenplatz, tragen und wegstecken). Stufe 2 (zweiter Waffenplatz, zwei Langwaffen) ist offen.
 
+**Neu am 30.11.2026** nach Bildern aus GTA und PUBG, die der Nutzer geschickt hat („mit rucksack soll es wie auf den bildern sein, dann
+soll die waffe seitlich am rucksack sein. ohne rucksack ähnlich wie auf den bildern die waffe am rücken“): Ohne Rucksack liegt die Langwaffe
+flach und schräg auf dem Rücken wie am Trageriemen, mit Rucksack ist sie rechts außen an den Packsack geschnallt. Die Werte sind im
+Testfenster an beiden Rucksäcken (Feldrucksack, Lastengestell) und an Sturmgewehr, Kampfgewehr, Trommelflinte und Granatwerfer
+abgeglichen (WeaponLayer.js `HOLSTER.back` und `HOLSTER.pack`, umgeschaltet über `setRucksack`, figur.ts `traegtRucksack`).
+
 | Was | Wie |
 |---|---|
-| Wo die Waffe hängt | Langwaffen (Gewehr, Flinte, Granatwerfer) rechts neben der Wirbelsäule, Mündung nach unten, um 42° aus der Rückenebene gedreht (halb hochkant). Die Mitte des Rückens bleibt für einen Rucksack frei. Pistolen außen am rechten Oberschenkel, Mündung nach unten, Griff nach hinten |
+| Wo die Waffe hängt | **Ohne Rucksack:** Langwaffen (Gewehr, Flinte, Granatwerfer) flach auf dem Rücken, schräg um rund 27°: Kolben oben hinter der rechten Schulter, Mündung zur linken Hüfte, Oberseite zur Wirbelsäule (Magazin nach außen). **Mit Rucksack** (Feldrucksack, Lastengestell): rechts außen am Packsack, fast senkrecht, Kolben über dem Rucksack, flach an der Seitenwand; Weste oder Rüstung verschieben sie dort nicht. Umhängetasche und Manövrierrucksack haben kein Modell und zählen nicht als Rucksack. Pistolen außen am rechten Oberschenkel, Mündung nach unten, Griff nach hinten |
 | Wann | Überall, wo die Waffe bisher verschwand (Station, Schiff zu Fuß), hängt sie am Körper. Auf Planet und in der Mine steckt **H** sie weg und zieht sie wieder; Schießen und Zielen ziehen sie von selbst |
 | Ziehen | 0,6 s: Die rechte Hand greift in 0,24 s zur Halterung, dann schwingt die Waffe in 0,36 s in den Anschlag. Erst danach fällt der Schuss (`footgun.ts` `GUN.zieh`) |
 | Wegstecken | derselbe Weg rückwärts. Ein laufendes Nachladen bricht ab, das Magazin bleibt, wie es war |
