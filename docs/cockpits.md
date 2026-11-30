@@ -72,7 +72,7 @@ Wunsch: „richtig Mühe, nicht so simpel wie bisher, sehr detailreich“. Die I
 - Übernahme aus dem Modell (`bruecke_uebernehmen`): vor Bau-Y 29,9 nur, was an der Außenhaut liegt (Innenhaut, Rahmen, Lichtband, Wandgitter; gemessen am nächsten Eckpunkt, nicht an der Flächenmitte, sonst fehlt jedes zweite Dreieck), dahinter alles. Das alte Hauptpult und die alte Deckenkonsole bleiben draußen. Die Fensterlaibung wird hell. Die Tür zum Mannschaftsgang ist zu, denn im Rumpf sind in der Ich-Sicht alle Innenmaterialien ausgeblendet (`aus`).
 - Plattenfugen auf der übernommenen Haut: Netz an Ebenen schneiden, an den Schnittkanten dunkle Streifen (`fugen()`).
 - Gebackenes Licht: Die Eckwerte waren je Dreieck verrauscht, auf Weiß sah das fleckig aus. `cp_export.py` hat dafür ein drittes Argument (Glätten über die Kanten, Wisent: 3). Die übernommenen Brückenteile heißen `Bruecke haut/weiss/grau`; der Export teilt sie nicht, `cp_wisent.py` teilt sie vorn selbst fein. Ergebnis: 454.000 Dreiecke, 5,5 MB im Spiel.
-- Beim Laufen über die Brücke steht noch die alte Einrichtung des Schiffsmodells (andere Sitze und Pulte als in der Ich-Sicht).
+- Die begehbare Brücke hat seit 30.11.2026 dieselbe Einrichtung (asset-src/neu/wisent/wis_cockpit.py, docs/wisent.md).
 
 ## Stil 2
 
@@ -148,6 +148,6 @@ cd ../../.. && npm run assets
 ## Offen
 
 - Milan auf Stil 2 heben.
-- Cockpit für den Pfeil (Würger, Elster, Wisent seit 30.11.2026). Die begehbare Brücke im Wisent-Modell an die neue Einrichtung angleichen.
+- Cockpit für den Pfeil (Würger, Elster, Wisent seit 30.11.2026).
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).
