@@ -35,8 +35,9 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 //   (asset-src/neu/cockpit, cockpitStil2.ts). aus: Materialien des Schiffsmodells, die in der Cockpit-Sicht verschwinden (altes Cockpit, Glas).
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
 // farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger; 'petrol' für die Gilde, Elster).
+// joch: Steuerhorn in der linken Hand (Hebel 0 rollt und nickt, das Horn dreht sich um die Säule), Schubgriff rechts (Hebel 1, nur Schub)
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol'; fuss?: [[number, number, number] | null, [number, number, number] | null] }
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; fuss?: [[number, number, number] | null, [number, number, number] | null] }
 const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
@@ -52,6 +53,10 @@ const COCKPITS: Record<string, CockpitDef> = {
   wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.2, 0.15], griff: [[-0.522, 0.8083, -6.3994], [0, 0.502, -6.8052]], fuss: [[-0.53, 0.698, -6.38], null], farbe: 'bernstein' },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
+  // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
+  // die Innenmaterialien ausgeblendet (die Tür zum Gang ist im Cockpitmodell zu). Steuerhorn links (joch), Schubgriff vorn auf der Armlehne rechts.
+  wisent: { datei: 'WisentCockpit', auge: [-1.25, 2.66, -31.3], laenge: 83.3, stil: 2, aus: / ~cp|^Sichtbandglas|^Pult |^Taste|^Anzeige|^Kunststoff Weiss|^Lichtband|^Bodenlicht|^Sitzleder|^Gurt|^Gummi|^Kolbenstange|^ext_pan_innen|^ext_pan_boden|^Licht Rot/,
+    fill: [0.22, 0.16], griff: [[-1.43, 2.0872, -31.7903], [-0.88, 2.17, -31.58]], fuss: [[-1.25, 2.085, -31.8], [-0.88, 2.087, -31.58]], farbe: 'weiss', joch: true },
 };
 export const COCKPIT = { an: false, sicht: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild
 let grp: THREE.Group | null = null, grpCls = '', laedt = false, teileAus = false, teileVon: THREE.Object3D | null = null;
@@ -80,6 +85,7 @@ let PET = '#5fe8dc', BERN = '#ffb347', ROT = '#ff5a48', GRUEN = '#6dff9a', DIM =
 function lichtFarbe(farbe?: string) {
   if (farbe === 'bernstein') { U2.kalt.value.set(1.0, 0.6, 0.24); U2.warm.value.set(1.0, 0.16, 0.07); }
   else if (farbe === 'petrol') { U2.kalt.value.set(0.3, 0.95, 0.85); U2.warm.value.set(1.0, 0.82, 0.58); }
+  else if (farbe === 'weiss') { U2.kalt.value.set(0.82, 0.9, 1.0); U2.warm.value.set(1.0, 0.72, 0.45); }
   else { U2.kalt.value.set(0.42, 0.72, 1.0); U2.warm.value.set(1.0, 0.52, 0.16); }
 }
 function palette(stil: number, farbe?: string) {
@@ -481,7 +487,8 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
   if (!C.griff) return;
   let dy = P.yaw - KN.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = P.pitch - KN.pitch; KN.yaw = P.yaw; KN.pitch = P.pitch;
   const k = KN.neu ? 0 : Math.min(1, dt * 7), yr = dt > 1e-4 && !KN.neu ? dy / dt : 0, pr = dt > 1e-4 && !KN.neu ? dp / dt : 0; KN.neu = false;
-  const soll = [[-(G.thrust - 0.35) * 0.4, ((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) * 0.16], [clamp(pr * 0.35, -0.2, 0.2), clamp(yr * 0.25, -0.2, 0.2)]];
+  const schub = [-(G.thrust - 0.35) * 0.4, ((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) * 0.16], lenk = [clamp(pr * 0.35, -0.2, 0.2), clamp(yr * 0.25, -0.2, 0.2)];
+  const soll = C.joch ? [[lenk[0] * 0.6, clamp(yr * 0.8, -0.6, 0.6)], [schub[0], 0]] : [schub, lenk];      // Horn: kaum Nicken, kräftig drehen
   for (let i = 0; i < 2; i++) {
     const w = KN.w[i]; w[0] += (soll[i][0] - w[0]) * k; w[1] += (soll[i][1] - w[1]) * k;
     _kq.setFromEuler(_ke.set(w[0], 0, w[1])); U2.knQ.value[i].set(_kq.x, _kq.y, _kq.z, _kq.w);
@@ -498,7 +505,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger und Elster.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster und Wisent.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && !decoVorlage(COCKPITS[P.cls].datei)) radio('SYSTEM', 'Cockpit wird geladen …');
 }
