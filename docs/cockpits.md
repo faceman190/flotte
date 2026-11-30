@@ -11,6 +11,7 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Möwe | 2 | `MoeweCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/moewe/moe_cockpit.py`, siehe `docs/moewe.md` |
 | Harpyie | 2 | `HarpyieCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/harpyie/har_cockpit.py`, siehe `docs/harpyie.md` |
 | Würger | 2, eigene Form, Bernstein | `WuergerCockpit.glb` | `asset-src/neu/cockpit/cp_wuerger.py` |
+| Elster | 2, eigene Form, Petrol | `ElsterCockpit.glb` | `asset-src/neu/cockpit/cp_elster.py` |
 
 ## Würger: eigene Jäger-Form (seit 30.11.2026)
 
@@ -31,6 +32,24 @@ sahen aus dem Sitz fast gleich aus (dieselben vier Anzeigen, zwei Seitenknüppel
 - Höhen nach dem Blick des Spiels: Die Cockpitkamera schaut geradeaus mit 76° senkrecht, alles tiefer als etwa 35° unter dem Auge liegt außerhalb. Die erste Fassung hatte die Anzeigen bei 40° (in Blender-Bildern mit −12° Neigung sahen sie gut aus). Prüfbild `bild:spiel` (Kamera geradeaus).
 - Die Kanzelstreben vorn laufen zur Spitze zusammen. Sie gehören zum Außenmodell (Material `Schwarzmetall`, das auch große Teile des Rumpfs trägt) und lassen sich in der Cockpit-Sicht nicht getrennt ausblenden.
 - Nach `npm run assets` immer `node scripts/build-gesicht.mjs`: build-assets kennt die Dateien des Gesichts-Editors nicht und nimmt sie sonst aus der Paketliste.
+
+## Elster: Bergbau-Glasblase der Gilde (seit 30.11.2026)
+
+Einsitziges Bergbauschiff, Rundumsicht ist ihr Merkmal. Rahmen und Glas der Kuppel kommen aus dem Rumpfmodell (eigene Materialien `Kanzelrahmen` und `Kuppelglas`, ohne die alte HUD-Scheibe), alles darunter ist neu.
+
+![Elster im Spiel](bilder/elster-cockpit-spiel.jpg)
+
+| Was | Wie |
+|---|---|
+| Raum | Plattform 1,30 m unter dem Auge, Wand senkrecht von der Unterkante der Kuppel hinunter (Ring mit cp_glas.py gemessen), Brüstung 0,3–0,5 m unter dem Auge; Rückwand mit Durchstieg zum Laderaum, zwei Spinde, Helm am Haken |
+| Sitz | hoher, aufrechter Arbeitssessel auf einer Säule mit Drehkranz und Fußstütze (Auge 1,70 m über dem Rumpfboden), damit der Pilot über die Brüstung auf den Fels sieht |
+| Steuerung | rechts Knüppel mit Laser-Abzug in der Armlehne (`griff[1]`); links kein Knüppel, sondern die Abbaukonsole: Drehregler LEISTUNG und FOKUS, Hitzeband, vier Tasten unter roten Klappen (Sprengladungen), Handballenauflage (`fuss` = `griff[0]`, die Hand ruht) |
+| Anzeigen | flaches Pult mit Fußraum darunter: große Anzeige `Schirm Scanner` (Felsen von oben in der Farbe ihres Hauptbestandteils, rechts der Fels im Laser mit Zusammensetzung und Restertrag); zwei kleine Anzeigen an Armen: `Schirm Kanister` (vier Röhren der häufigsten Rohstoffe, Laserwärme mit Kühlfenster, Sprengladungen) und `Schirm Systeme`; Sichtgerät über dem Pult |
+| Wände | links vier leuchtende Füllstandsröhren der Erzkanister, rechts Probenfach und gelb-roter Griff FRACHT ABWERFEN |
+| Licht | `farbe: 'petrol'`: Anzeigen türkis, gebackenes Anzeigenlicht türkis, Bodenlicht warmweiß. Helle Kabine: Formteile und Verkleidung im Bauskript über `umfaerben()` aufgehellt (statt `mat()` neu aufzurufen, das legt Doppel an) |
+
+- In der Sonne ist die Kabine unter der Glasblase hell; das kommt vom Sonnenlicht, `fill` ändert daran kaum etwas.
+- Die Beine des Piloten sind für den hohen Sitz lang: Das Pult hat unten einen schmalen Sockel weit vorn, die Füße stehen darunter.
 
 ## Stil 2
 
@@ -106,6 +125,6 @@ cd ../../.. && npm run assets
 ## Offen
 
 - Milan auf Stil 2 heben.
-- Cockpits für Wisent, Elster, Pfeil (Würger seit 30.11.2026).
+- Cockpits für Wisent und Pfeil (Würger und Elster seit 30.11.2026).
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).
