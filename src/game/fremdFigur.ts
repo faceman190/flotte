@@ -48,7 +48,7 @@ export class FremdFigur {
       if (this.gone || !sk) return;
       sk.traverse(o => { o.userData.sh = false; o.userData.shared = true; });
       this.anim = base.spawn(sk);
-      this.fig = new Figur(sk);
+      this.fig = new Figur(sk); this.fig.vorwaermen = true;
       this.fig.onChange = () => { this.onDress?.(sk); };
     }).catch(e => { console.warn('Fremde Figur nicht geladen – es bleibt beim Soldaten:', e); });
   }

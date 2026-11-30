@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MANIFEST } from '../core/assets';
-import { renderer } from '../core/engine';
+import { renderer, teilVorwaermen } from '../core/engine';
 import { FIGUR_TEILE } from '../data/figurTeile';
 import { gesichtAus, neuesGesicht, haarDatei, hautFaktor, HAAR_PLAETZE, HAARFARBEN, KOPF_DATEI, FORM_KEYS, type Gesicht } from '../data/gesicht';
 
@@ -184,6 +184,12 @@ export class Figur {
   fertig = false;
   /** nach jedem Wechsel von Netzen (z. B. um die Zeichenebene neu zu setzen) */
   onChange: (() => void) | null = null;
+  /**
+   * Neue Netze erst anhängen, wenn ihre Shader übersetzt und ihre Bilder hochgeladen sind (seit 2026-11-30, engine.ts teilVorwaermen). Für
+   * Figuren in der Spielwelt (eigene Figur, Mitspieler, Wachen, Schaupuppen); die Vorschauen der Menüs zeichnen in eine eigene Szene und
+   * lassen es aus. Ohne: Das Bild, in dem ein Teil zum ersten Mal zu sehen ist, steht, bis sein Shader fertig ist.
+   */
+  vorwaermen = false;
   private inst: Inst[] = [];
   private files: string[] = [];
   private key = '';
@@ -214,13 +220,24 @@ export class Figur {
     const want = [...def.teile.map(k => ({ f: k.f, weg: k.weg || null, nur: k.nur || null })), ...teile.map(x => ({ f: teilDatei(x[1]), weg: null as Record<string, string> | null, nur: null as string[] | null }))]
       .map(w => ({ ...w, wk: JSON.stringify(w.weg) + (pu ? 'P' : '') + (g ? 'G' : '') }));
     const got = want.map(w => holen(w.f));
-    Promise.all(got.map(c => c.p)).then(ds => {
+    Promise.all(got.map(c => c.p)).then(async ds => {
       if (gen !== this.gen) { for (const w of want) lassen(w.f); return; }      // inzwischen etwas anderes gewünscht
+      // Neue Netze bauen (noch nicht angehängt). Mit vorwaermen hängen sie dafür kurz in einer unsichtbaren Gruppe an der Figur.
+      const neu: Inst[] = [], vorhanden = new Set(this.inst.map(i => i.file + i.wk));
+      want.forEach((w, k) => { const d = ds[k]; if (d && !vorhanden.has(w.f + w.wk)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) { const i = this.make(w.f, w.wk, n, w.weg?.[n.name] || null, pu, !!g); if (i) neu.push(i); } });
+      if (this.vorwaermen && neu.length) {
+        const tmp = new THREE.Group(); tmp.visible = false;
+        for (const i of neu) tmp.add(i.mesh);
+        this.root.add(tmp);
+        await teilVorwaermen(tmp);
+        tmp.removeFromParent(); for (const i of neu) i.mesh.removeFromParent();
+        if (gen !== this.gen) { for (const i of neu) this.drop(i); for (const w of want) lassen(w.f); return; }
+      }
       // alte Netze ab, neue an (Dateien, die bleiben, behalten ihre Netze)
       const keep = new Set(want.map(w => w.f + w.wk));
       this.inst = this.inst.filter(i => { if (keep.has(i.file + i.wk)) return true; this.drop(i); return false; });
       const have = new Set(this.inst.map(i => i.file));
-      want.forEach((w, k) => { const d = ds[k]; if (d && !have.has(w.f)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) this.add(w.f, w.wk, n, w.weg?.[n.name] || null, pu, !!g); });
+      for (const i of neu) { if (have.has(i.file)) { this.drop(i); continue; } this.root.add(i.mesh); this.inst.push(i); }
       for (const f of this.files) lassen(f);
       this.files = want.map(w => w.f);
       this.maskieren(new Set(teile.map(x => x[0])));
@@ -230,8 +247,9 @@ export class Figur {
       this.onChange?.();
     });
   }
-  private add(file: string, wk: string, n: Netz, weg: string | null, puppe = false, gesicht = false) {
-    if (puppe && n.name === 'haare') return;
+  // ein Netz für diese Figur bauen (noch nicht an der Figur): null, wenn es nicht passt oder hier nicht gebraucht wird
+  private make(file: string, wk: string, n: Netz, weg: string | null, puppe = false, gesicht = false): Inst | null {
+    if (puppe && n.name === 'haare') return null;
     let geo = n.geo, base: Inst['base'] = null;
     if (n.koerper || n.name === 'haare') {
       // eigene Flächenliste über denselben Eckpunkten: so lassen sich Flächen je Figur ausblenden
@@ -260,10 +278,10 @@ export class Figur {
     if (n.morph) m.morphTargetDictionary = n.morph;
     // Jedes Netz bringt seine eigenen Bindematrizen mit (beim Packen steckt darin auch die Umrechnung seiner verdichteten Eckpunkte)
     const bones = n.bones.map(b => this.bones[b]);
-    if (bones.some(b => !b)) { console.warn('Figur: ' + file + ' passt nicht zum Skelett'); return; }
-    this.root.add(m);
+    const i: Inst = { file, wk, netz: n, mesh: m, base, weg, eigen };
+    if (bones.some(b => !b)) { console.warn('Figur: ' + file + ' passt nicht zum Skelett'); this.drop(i); return null; }
     m.bind(new THREE.Skeleton(bones, n.inv.map(x => x.clone())), new THREE.Matrix4());
-    this.inst.push({ file, wk, netz: n, mesh: m, base, weg, eigen });
+    return i;
   }
   private drop(i: Inst) {
     i.mesh.removeFromParent();

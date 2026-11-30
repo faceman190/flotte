@@ -81,7 +81,7 @@ function figurLaden() {
   loading = true;
   neuesSkelett().then(s => {
     loading = false; if (!s) return;
-    sk = s; fig = new Figur(s); fig.setzen(figTracht());
+    sk = s; fig = new Figur(s); fig.vorwaermen = true; fig.setzen(figTracht());
     for (const b of Object.values(fig.bones)) rest.set(b, b.quaternion.clone());
   }).catch(() => { loading = false; });
 }

@@ -915,7 +915,16 @@ export function enterInterior(st: Station, mode: boolean | 'city' = false) {
   // Shader des Innenraums im Hintergrund übersetzen, so lange steht das Spiel hinter einer kurzen Blende (statt eines Standbilds mitten in der Landung)
   // Hinter der Blende: Spiegelungen und alle Bilder und Formen des Innenraums (auch gerade unsichtbare). Den Zustand „an Bord“ wärmt
   // prewarmShipRoom erst nach der Landung vor (updateWalk): Hinter der Blende passt die Szene noch nicht dazu (gemessen: 14 Shader beim Einsteigen).
-  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); if (group) uploadAll(group); });
+  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); if (group) uploadAll(group); meVorbereiten(); });
+}
+// Eigene Figur (Körper, Ausrüstung, Waffe) schon hinter der Blende unsichtbar in die Szene hängen (seit 2026-11-30): Sonst kam sie erst im
+// ersten Laufbild dazu, und ihre Shader für das Licht des Innenraums wurden dann übersetzt – nach dem Weiterspielen auf einem Rechner ohne
+// gespeicherte Shader stand dieses Bild 6 s. Die Figur selbst ist schon im Hauptmenü geladen, nur ihre Fassung für dieses Licht fehlte.
+function meVorbereiten() {
+  try {
+    me = syncAvatar(meHolder, me, figGear());
+    if (me) driveAvatar(me, 0, { x: IN.x, y: IN.fy + IN.jy, z: IN.z, yaw: IN.yaw, pitch: IN.pitch, vx: 0, vz: 0, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: false, ground: null, fp: !VIEW.tp });
+  } catch (e) { console.warn('Figur vorbereiten:', e); }
 }
 // ---------- Schiffsinnenraum vorwärmen (seit 2026-11-18) ----------
 // Beim Einsteigen kommen die Lampen des Innenraums als neue Lichter in die Szene, dazu eine andere Umgebungsspiegelung. Danach brauchten alle
