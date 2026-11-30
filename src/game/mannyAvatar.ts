@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MANIFEST, whenIdle } from '../core/assets';
-import { BODY_LAYER, bodyPass } from '../core/engine';
+import { BODY_LAYER, bodyPass, koerperWurzeln } from '../core/engine';
 // @ts-ignore – reines JavaScript (aus der Manny-Demo übernommen), ohne Typen
 import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
@@ -62,8 +62,8 @@ function ensure() {
   loading = true;
   new MannyAnimator().load(url, undefined, body).then((a: any) => {
     a.model.traverse((o: any) => { o.userData.sh = false; o.userData.shared = true; });
-    fig = new Figur(a.model); fig.onChange = () => { st.layer = -1; };      // neue Netze: Zeichenebene neu setzen
-    anim = a; loading = false; dress();
+    fig = new Figur(a.model); fig.vorwaermen = true; fig.onChange = () => { st.layer = -1; };      // neue Netze: Zeichenebene neu setzen
+    anim = a; loading = false; dress(); koerperWurzeln.add(a.model);      // Körperbild der Ich-Sicht: Shader-Fassung mit vorwärmen (engine.ts)
     console.info(`Spielerfigur geladen: ${a.clips.names.length} Bewegungen, Analyse ${a.analyseMs} ms`);
   }).catch((e: unknown) => { failed = true; loading = false; console.warn('Spielerfigur nicht geladen – es bleibt beim Soldaten:', e); });
 }
