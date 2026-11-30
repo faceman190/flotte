@@ -1,7 +1,7 @@
 import { schritt, sprungLaut, landeLaut, grundInnen } from './schritte';
 import { drawPrompt, drawPlaceLine, drawSpeechBubble } from '../ui/footHud';
 import * as THREE from 'three';
-import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll } from '../core/engine';
+import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll, teilVorwaermen } from '../core/engine';
 import { texMat, std, boxUV, lightmapTex, WHITE_TEX } from '../core/textures';
 import { keys, mouse } from '../core/input';
 import { rng, hashStr, clamp, fmtN } from '../core/util';
@@ -1693,7 +1693,7 @@ export function updateWalk(dt: number) {
     // was vom Standort aus nicht zu sehen ist, wird nicht gezeichnet: der Hangar hinter der Schleuse und Figuren in anderen Räumen
     const hs = deck.hangarSeen();
     if (hangarBody) hangarBody.visible = hs;
-    for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z);
+    for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
     puppenUpdate(IN.x, IN.z, on, deck.seen);
   }
@@ -2161,6 +2161,10 @@ export function storyNpc(name: string, title: string, label: string, act: () => 
   const x = at ? at.x : IN.x - 2.5, z = at ? at.z : IN.z - 7;   // ohne Ortsangabe: vor dem Spieler (Blick zum Korridor)
   const p = storyPerson(look);
   stationGroup.add(p.g);
+  // Erst zeigen, wenn Shader und Bilder bereit sind (seit 2026-11-30): Achterberg erscheint mit dem Prolog nach dem Vorwärmen, und ihr Shader
+  // wurde im Bild übersetzt, in dem man bei der Landung zu ihr schaut (auf einem Rechner ohne gespeicherte Shader ein langes Standbild).
+  p.g.visible = false; p.g.userData.kalt = true;
+  void teilVorwaermen(p.g).then(() => { delete p.g.userData.kalt; p.g.visible = true; });
   const settle = () => {
     const face = Math.atan2(IN.x - x, IN.z - z);
     p.g.position.set(x, 0, z);
