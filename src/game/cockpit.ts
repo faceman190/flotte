@@ -13,6 +13,8 @@ import { radio } from '../ui/radio';
 import { pilotUpdate, pilotWeg, pilotNeu, pilotArme, type Sitz } from './fahrer';
 import { U2, schattenModell, schattenUpdate, shaderHaken2, musterVon, pilotMaterial } from './cockpitStil2';
 import { keys } from '../core/input';
+import { ITEMS } from '../data/items';
+import { MINE, SCAN, COOL_WIN } from './mining';
 
 // =====================================================================================
 // Cockpit-Sicht im Flug (seit 2026-11-26). Nutzer: „Ich möchte auch im Schiff auf Firstperson-Cockpit-Sicht schalten. Dazu brauchen wir ein
@@ -32,9 +34,9 @@ import { keys } from '../core/input';
 // stil 1: Milan (helle Tafel, Sonneneinfall gerechnet). stil 2: dunkle Formteile, gebackenes Licht, Sonnenschatten aus eigener Schattenkarte
 //   (asset-src/neu/cockpit, cockpitStil2.ts). aus: Materialien des Schiffsmodells, die in der Cockpit-Sicht verschwinden (altes Cockpit, Glas).
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
-// farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger).
+// farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger; 'petrol' für die Gilde, Elster).
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein'; fuss?: [[number, number, number] | null, [number, number, number] | null] }
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol'; fuss?: [[number, number, number] | null, [number, number, number] | null] }
 const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
@@ -48,6 +50,8 @@ const COCKPITS: Record<string, CockpitDef> = {
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
   wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.2, 0.15], griff: [[-0.522, 0.8083, -6.3994], [0, 0.502, -6.8052]], fuss: [[-0.53, 0.698, -6.38], null], farbe: 'bernstein' },
+  // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
+  elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
 };
 export const COCKPIT = { an: false, sicht: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild
 let grp: THREE.Group | null = null, grpCls = '', laedt = false, teileAus = false, teileVon: THREE.Object3D | null = null;
@@ -69,16 +73,18 @@ const GROESSE: Record<string, [number, number]> = { 'Schirm L': [384, 384], 'Sch
 // Stil 2 (Schirm 2 …): [Breite, Höhe] in Bildpunkten und die Höhe in Zeicheneinheiten
 const GROESSE2: Record<string, [number, number, number]> = { 'Schirm Lage': [816, 480, 250], 'Schirm Systeme': [654, 460, 250], 'Schirm Ziel': [654, 460, 250], 'Schirm Antrieb': [582, 460, 250],
   'Schirm Fracht': [582, 460, 250], 'Schirm Band': [800, 200, 100], 'Schirm Funk': [432, 180, 100], 'Schirm Energie': [424, 240, 200], 'Schirm Funk2': [424, 240, 200], 'Schirm Holo': [1536, 500, 500],
-  'Schirm Karte': [720, 480, 250], 'Schirm Schiff': [654, 460, 250], 'Schirm Waffen': [654, 460, 250] };
+  'Schirm Karte': [720, 480, 250], 'Schirm Schiff': [654, 460, 250], 'Schirm Waffen': [654, 460, 250], 'Schirm Scanner': [816, 474, 250], 'Schirm Kanister': [654, 436, 250] };
 const FM = '"Share Tech Mono",Consolas,monospace';
 let PET = '#5fe8dc', BERN = '#ffb347', ROT = '#ff5a48', GRUEN = '#6dff9a', DIM = 'rgba(95,232,220,.45)', LIN = 'rgba(95,232,220,.35)', BG = '#031012', BG2 = '#021008', RAD = 'rgba(109,255,154,';
 // Farbe des gebackenen Lichts (Stil 2): kalt = Anzeigen und Lichtleisten, warm = Bodenleuchten. Bernstein: Anzeigenlicht bernstein, Bodenlicht rot.
 function lichtFarbe(farbe?: string) {
   if (farbe === 'bernstein') { U2.kalt.value.set(1.0, 0.6, 0.24); U2.warm.value.set(1.0, 0.16, 0.07); }
+  else if (farbe === 'petrol') { U2.kalt.value.set(0.3, 0.95, 0.85); U2.warm.value.set(1.0, 0.82, 0.58); }
   else { U2.kalt.value.set(0.42, 0.72, 1.0); U2.warm.value.set(1.0, 0.52, 0.16); }
 }
 function palette(stil: number, farbe?: string) {
   if (stil === 2 && farbe === 'bernstein') { PET = '#ffd7a0'; BERN = '#ffb347'; ROT = '#ff5a40'; GRUEN = '#ffc56a'; DIM = 'rgba(255,190,110,.55)'; LIN = 'rgba(255,175,90,.38)'; BG = '#140a03'; BG2 = '#0e0702'; RAD = 'rgba(255,190,105,'; }
+  else if (stil === 2 && farbe === 'petrol') { PET = '#c8fff4'; BERN = '#ffc978'; ROT = '#ff6a58'; GRUEN = '#5fffd0'; DIM = 'rgba(110,235,215,.55)'; LIN = 'rgba(95,225,205,.38)'; BG = '#031615'; BG2 = '#021211'; RAD = 'rgba(100,240,210,'; }
   else if (stil === 2) { PET = '#d6ecff'; BERN = '#ffc978'; ROT = '#ff6a58'; GRUEN = '#9fd4ff'; DIM = 'rgba(150,200,255,.55)'; LIN = 'rgba(140,195,255,.4)'; BG = '#06182b'; BG2 = '#051423'; RAD = 'rgba(150,205,255,'; }
   else { PET = '#5fe8dc'; BERN = '#ffb347'; ROT = '#ff5a48'; GRUEN = '#6dff9a'; DIM = 'rgba(95,232,220,.45)'; LIN = 'rgba(95,232,220,.35)'; BG = '#031012'; BG2 = '#021008'; RAD = 'rgba(109,255,154,'; }
 }
@@ -216,6 +222,56 @@ function zWaffen2(s: Schirm) {
   x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('ERFASST', 12, 236);
   x.textAlign = 'right'; x.font = `700 22px ${FM}`; x.fillStyle = lk ? ROT : DIM; x.fillText(lk ? fmtD(d3(lk.x, lk.y, lk.z, P.x, P.y, P.z)).toUpperCase() : 'KEIN ZIEL', s.w - 12, 236); x.textAlign = 'left';
 }
+// Scanner (Elster): Felsen vor dem Schiff von oben, erfasste in der Farbe ihres Hauptbestandteils; rechts der Fels im Laser mit Zusammensetzung und Restertrag
+function zScanner(s: Schirm) {
+  const x = s.x, W = s.w, H = s.h, RW = Math.max(600, SCAN.range || 1200), cx = W * 0.31, cy = H * 0.56, R = H * 0.42;
+  grund(s, BG2); x.fillStyle = PET; x.font = `700 22px ${FM}`; x.fillText('SCANNER', 12, 26);
+  x.strokeStyle = RAD + '.3)'; x.lineWidth = 1.5; for (const k of [0.5, 1]) { x.beginPath(); x.arc(cx, cy, R * k, 0, Math.PI * 2); x.stroke(); }
+  x.font = `15px ${FM}`; x.fillStyle = DIM; x.textAlign = 'center'; x.fillText(fmtD(RW).toUpperCase(), cx, cy - R - 6);
+  const cyaw = Math.cos(P.yaw), syaw = Math.sin(P.yaw); let erfasst = 0;
+  for (const a of world.asteroids) {
+    const dx = a.x - P.x, dz = a.z - P.z; if (Math.abs(dx) > RW || Math.abs(dz) > RW) continue;
+    const rx = dx * cyaw - dz * syaw, fz = -(dx * syaw + dz * cyaw); if (Math.hypot(rx, fz) > RW) continue;
+    const px = cx + rx / RW * R, py = cy - fz / RW * R, gr = clamp(a.r / RW * R, 2, 9);
+    if (a.scanT > 0 && a.yld > 0) { erfasst++; const k = a.comp[0]?.k; x.fillStyle = k ? ITEMS[k].c : PET; x.globalAlpha = a.yld / a.max * 0.6 + 0.4; x.beginPath(); x.arc(px, py, gr, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+    else { x.strokeStyle = RAD + '.45)'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, gr, 0, Math.PI * 2); x.stroke(); }
+    if (a === MINE.target) { x.strokeStyle = BERN; x.lineWidth = 2; x.strokeRect(px - gr - 5, py - gr - 5, 2 * gr + 10, 2 * gr + 10); }
+  }
+  x.fillStyle = GRUEN; x.beginPath(); x.moveTo(cx, cy - 8); x.lineTo(cx + 6, cy + 6); x.lineTo(cx - 6, cy + 6); x.closePath(); x.fill();
+  x.font = `16px ${FM}`; x.fillStyle = DIM; x.fillText(SCAN.cool > 0 ? `BEREIT IN ${Math.ceil(SCAN.cool)} S` : 'SCAN · [R]', cx, H - 8); x.textAlign = 'left';
+  // rechts: Fels im Laser
+  const lx = W * 0.62, a = MINE.target;
+  x.strokeStyle = LIN; x.beginPath(); x.moveTo(lx - 14, 40); x.lineTo(lx - 14, H - 10); x.stroke();
+  x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText(`ERFASST ${erfasst}`, lx, 28);
+  if (!a) { x.font = `700 24px ${FM}`; x.fillStyle = DIM; x.fillText('KEIN FELS', lx, 80); x.font = `16px ${FM}`; x.fillText('LASER AUSRICHTEN', lx, 106); return; }
+  x.font = `700 30px ${FM}`; x.fillStyle = BERN; x.fillText(fmtD(MINE.dist).toUpperCase(), lx, 72);
+  if (a.scanT > 0) a.comp.slice(0, 3).forEach((o, i) => { const it = ITEMS[o.k], y = 104 + i * 36;
+    x.font = `700 20px ${FM}`; x.fillStyle = it.c; x.fillText(it.short, lx, y); x.textAlign = 'right'; x.fillText(`${Math.round(o.p * 100)} %`, W - 12, y); x.textAlign = 'left';
+    x.fillStyle = LIN; x.fillRect(lx, y + 7, W - 12 - lx, 8); x.fillStyle = it.c; x.fillRect(lx, y + 7, (W - 12 - lx) * o.p, 8); });
+  else { x.font = `700 20px ${FM}`; x.fillStyle = DIM; x.fillText('NICHT GESCANNT', lx, 108); }
+  x.font = `16px ${FM}`; x.fillStyle = DIM; x.fillText('ERTRAG', lx, H - 34); x.fillStyle = LIN; x.fillRect(lx, H - 26, W - 12 - lx, 12); x.fillStyle = PET; x.fillRect(lx, H - 26, (W - 12 - lx) * clamp(a.yld / a.max, 0, 1), 12);
+}
+// Erzkanister (Elster): Rohstoffe im Laderaum als vier Röhren, Laserwärme mit Kühlfenster, Sprengladungen
+function zKanister(s: Schirm) {
+  const x = s.x, S = stats(), W = s.w; kopf2(s, 'KANISTER', `${cargoUsed()} / ${S.cargo}`);
+  const roh = Object.entries(P.cargo as Record<string, number>).filter(([k, n]) => n > 0 && (ITEMS as Record<string, { cat: string }>)[k]?.cat === 'raw').sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const voll = Math.max(1, S.cargo / 4), bw = 52, top = 50, hoch = 120;
+  for (let i = 0; i < 4; i++) {
+    const bx = 18 + i * (bw + 22), e = roh[i], it = e ? ITEMS[e[0] as keyof typeof ITEMS] : null, f = e ? clamp(e[1] / voll, 0, 1) : 0;
+    x.strokeStyle = LIN; x.lineWidth = 2; x.strokeRect(bx, top, bw, hoch);
+    if (it) { x.fillStyle = it.c; x.globalAlpha = 0.85; x.fillRect(bx + 4, top + hoch - 4 - (hoch - 8) * f, bw - 8, (hoch - 8) * f); x.globalAlpha = 1; }
+    x.font = `700 18px ${FM}`; x.textAlign = 'center'; x.fillStyle = it ? it.c : DIM; x.fillText(it ? it.short : '—', bx + bw / 2, top + hoch + 22);
+    x.font = `16px ${FM}`; x.fillStyle = DIM; x.fillText(e ? String(e[1]) : '', bx + bw / 2, top + hoch + 42); x.textAlign = 'left';
+  }
+  const rx = 18 + 4 * (bw + 22) + 4, rw = W - 12 - rx, hy = 74, hh = 104, hf = clamp(G.heat / 100, 0, 1), hc = G.overheat ? ROT : G.heat >= COOL_WIN[0] ? BERN : PET;
+  x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText(G.overheat ? 'ÜBERHITZT' : 'LASER', rx, 62);
+  x.strokeStyle = LIN; x.strokeRect(rx, hy, rw, hh);
+  x.fillStyle = BERN; x.globalAlpha = 0.18; x.fillRect(rx + 1, hy + hh * (1 - COOL_WIN[1] / 100), rw - 2, hh * (COOL_WIN[1] - COOL_WIN[0]) / 100); x.globalAlpha = 1;
+  x.fillStyle = hc; x.fillRect(rx + 4, hy + hh - 2 - (hh - 4) * hf, rw - 8, (hh - 4) * hf);
+  x.font = `700 22px ${FM}`; x.textAlign = 'center'; x.fillText(`${Math.round(G.heat)} %`, rx + rw / 2, hy + hh + 24); x.textAlign = 'left';
+  x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('LADUNGEN', 18, s.h - 14);
+  for (let i = 0; i < Math.max(4, P.charges); i++) { x.globalAlpha = i < P.charges ? 1 : 0.2; x.fillStyle = ROT; x.fillRect(130 + i * 24, s.h - 30, 16, 18); } x.globalAlpha = 1;
+}
 function zZiel2(s: Schirm) {
   const x = s.x, nt = navTarget(), lk: any = G.lockT; kopf2(s, 'ZIEL', (SECTOR[P.sector]?.name || P.sector || '').toUpperCase().slice(0, 12));
   x.font = `18px ${FM}`; x.fillStyle = DIM; x.fillText('KURS AUF', 12, 62);
@@ -278,12 +334,12 @@ function zHolo(s: Schirm) {      // Sichtgerät Stil 2: schwebt vor dem Piloten.
   x.textAlign = 'left';
 }
 let reihe = 0, hudT = 0, stilJetzt = 1;
-const REIHE2 = ['Schirm Lage', 'Schirm Waffen', 'Schirm Lage', 'Schirm Systeme', 'Schirm Lage', 'Schirm Ziel', 'Schirm Lage', 'Schirm Antrieb', 'Schirm Lage', 'Schirm Fracht', 'Schirm Band', 'Schirm Lage', 'Schirm Energie', 'Schirm Funk', 'Schirm Band', 'Schirm Funk2', 'Schirm Schiff', 'Schirm Karte'];
+const REIHE2 = ['Schirm Lage', 'Schirm Waffen', 'Schirm Lage', 'Schirm Systeme', 'Schirm Lage', 'Schirm Ziel', 'Schirm Lage', 'Schirm Antrieb', 'Schirm Lage', 'Schirm Fracht', 'Schirm Band', 'Schirm Lage', 'Schirm Energie', 'Schirm Funk', 'Schirm Band', 'Schirm Funk2', 'Schirm Schiff', 'Schirm Karte', 'Schirm Scanner', 'Schirm Kanister', 'Schirm Scanner'];
 function schirmeZeichnen2(dt: number) {
   hudT -= dt;
   if (hudT <= 0 && SCH['Schirm Holo']) { hudT = 0.05; zHolo(SCH['Schirm Holo']); SCH['Schirm Holo'].t.needsUpdate = true; }
   const n = REIHE2[reihe++ % REIHE2.length], s = SCH[n]; if (!s) return;
-  if (n === 'Schirm Lage' || n === 'Schirm Karte') zLage(s); else if (n === 'Schirm Systeme' || n === 'Schirm Schiff') zSysteme2(s); else if (n === 'Schirm Ziel') zZiel2(s); else if (n === 'Schirm Waffen') zWaffen2(s); else if (n === 'Schirm Antrieb') zAntrieb(s);
+  if (n === 'Schirm Lage' || n === 'Schirm Karte') zLage(s); else if (n === 'Schirm Systeme' || n === 'Schirm Schiff') zSysteme2(s); else if (n === 'Schirm Ziel') zZiel2(s); else if (n === 'Schirm Waffen') zWaffen2(s); else if (n === 'Schirm Scanner') zScanner(s); else if (n === 'Schirm Kanister') zKanister(s); else if (n === 'Schirm Antrieb') zAntrieb(s);
   else if (n === 'Schirm Fracht') zFracht(s); else if (n === 'Schirm Band') zBand(s); else if (n === 'Schirm Energie') zEnergie(s);
   else if (n === 'Schirm Funk') zFunk(s, 'KANAL 07', 'FUNK · BASTION'); else zFunk(s, new Date().toLocaleTimeString('de-DE'), 'BORDZEIT');
   s.t.needsUpdate = true;
@@ -442,7 +498,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie und Würger.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger und Elster.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && !decoVorlage(COCKPITS[P.cls].datei)) radio('SYSTEM', 'Cockpit wird geladen …');
 }
