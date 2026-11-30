@@ -32,7 +32,7 @@ export class Fahrer {
         this.loading = true;
         neuesSkelett().then(s => {
           this.loading = false; if (!s || this.dead) return;
-          this.sk = s; this.fig = new Figur(s); this.fig.setzen(this.tracht());
+          this.sk = s; this.fig = new Figur(s); this.fig.vorwaermen = true; this.fig.setzen(this.tracht());
           for (const b of Object.values(this.fig.bones)) this.rest.set(b, b.quaternion.clone());
         }).catch(() => { this.loading = false; });
       }

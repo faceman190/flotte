@@ -68,15 +68,24 @@ export async function openCover() {
 
 /** Warten, bis hinter der Abdeckung alles geladen und vorgewärmt ist. Danach laufen ein paar Bilder: Tauscht ein Innenraum dabei noch
  *  ein nachgeladenes Modell aus (Hangar, Deck), beginnt ein neues Vorwärmen, und das wird auch noch abgewartet. */
-export async function settled(maxMs = 14000) {
+// Seit 2026-11-30 ohne feste Grenze von 14 s: Das Vorwärmen gibt selbst frei, wenn es nicht mehr vorangeht (engine.ts, warmScene). Vorher
+// ging die Abdeckung auf einem Rechner ohne gespeicherte Shader nach 14 s auf, und das erste Bild stand danach noch Sekunden. maxMs bleibt
+// als äußerste Grenze. Solange es länger dauert, zeigt die wartende Zeile des Systemstarts den Fortschritt („lädt 40 %“).
+export async function settled(maxMs = 150000) {
   if (!START.on) return;
-  const t0 = performance.now();
-  for (;;) {
-    const w = warm.last;
-    if (warm.hold && w) await Promise.race([w, wait(maxMs)]);
-    await wait(280);
-    if ((!warm.hold && warm.last === w) || performance.now() - t0 > maxMs) break;
-  }
+  const t0 = performance.now(), zeile = lastState;
+  const anz = setInterval(() => {
+    const [f, a] = warm.prog;
+    if (zeile && zeile === lastState && warm.hold && a >= 12 && performance.now() - t0 > 1200) zeile.textContent = `lädt ${Math.round((f / a) * 100)} %`;
+  }, 250);
+  try {
+    for (;;) {
+      const w = warm.last;
+      if (warm.hold && w) await Promise.race([w, wait(Math.max(0, maxMs - (performance.now() - t0)))]);
+      await wait(280);
+      if ((!warm.hold && warm.last === w) || performance.now() - t0 > maxMs) break;
+    }
+  } finally { clearInterval(anz); }
 }
 
 // ---------- Anzeige erst nach dem Bild ----------

@@ -43,19 +43,20 @@ def exp_mat(m, tag='', has_uv=True, art=''):
     if pan: art = ''
     key = (m.name, tag, bool(pan), art)
     if key in CACHE: return CACHE[key]
-    bk = json.loads(m['bk']) if 'bk' in m.keys() else {}
+    cp = 'cp' in m.keys()      # Einrichtung aus wis_cockpit.py (Cockpit-Baukasten): Kennung „ ~cp“, in der Ich-Sicht ausgeblendet
+    bk = json.loads(m['cp'] if cp else m['bk']) if (cp or 'bk' in m.keys()) else {}
     if bk.get('stripes'): col = [(a + c) / 2 for a, c in zip(bk['a'], bk['c'])]
     else: col = bk.get('col') or [0.05, 0.06, 0.1]
     metal, rough = float(bk.get('metal', 0.3)), float(bk.get('rough', 0.5))
     emit, es = bk.get('emit'), float(bk.get('es', 0.0))
     if bk.get('stripes') and es: emit = col
-    name = (pan[0] if pan else m.name + ' (Spiel)') + (' ~i' + art if art else '') + (' |' + tag if tag else '')
+    name = (pan[0] if pan else m.name + ' (Spiel)') + (' ~i' + art if art else '') + (' ~cp' if cp else '') + (' |' + tag if tag else '')
     e = bpy.data.materials.new(name); e.use_nodes = True
     if tag: rough = min(1.0, rough + 0.0013 * (1 + TAGS.index(tag)))      # nicht mit gleichen Materialien zusammenlegen
     b = next(n for n in e.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     b.inputs['Base Color'].default_value = (*col[:3], 1); b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
     if emit and es:
-        b.inputs['Emission Color'].default_value = (*emit[:3], 1); b.inputs['Emission Strength'].default_value = min(3.0, es * 0.3)
+        b.inputs['Emission Color'].default_value = (*emit[:3], 1); b.inputs['Emission Strength'].default_value = min(3.0, es * ((0.05 if m.name.startswith('CP Schirm') else 0.5) if cp else 0.3))
     if m.name in GLASS:
         b.inputs['Base Color'].default_value = (0.2, 0.24, 0.27, 1); b.inputs['Alpha'].default_value = 0.2; b.inputs['Roughness'].default_value = 0.04; b.inputs['Metallic'].default_value = 0.0
         for k, v in (('surface_render_method', 'BLENDED'), ('blend_method', 'BLEND')):

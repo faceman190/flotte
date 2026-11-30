@@ -350,11 +350,14 @@ def bridge_details():
         slab('Bodenkantenlicht', (29.5, s * (half_w(29.5, FL + 0.02) - 0.08), FL + 0.008), (1, 0, 0), (0, 1, 0), (8.0, 0.02, 0.006), M['i_boden_licht'], 0)
     for k in range(8): slab('Gangleuchte', (25.6 + k * 0.7, 0, FL + 0.006), (1, 0, 0), (0, 1, 0), (0.18, 0.06, 0.004), M['i_boden_licht'], 0)
     o = text('BRÜCKE  ·  WS 12', 0.11, (XB0 + 0.025, 0.55, FL + 2.45), (0, -1, 0), (0, 0, 1), M['g_rot'], align='CENTER', name='Wandschrift')
+NEUES_COCKPIT = True      # seit 30.11.2026: Pilotenplätze vorn aus wis_cockpit.py (wie die Ich-Sicht, ../cockpit/cp_wisent.py)
 def bridge():
-    inner_shell(); main_dash(); center_pedestal(); overhead(); ceiling_lights(); back_wall(); commander(); bridge_details()
+    inner_shell(); ceiling_lights(); back_wall(); commander(); bridge_details()
+    if not NEUES_COCKPIT: main_dash(); center_pedestal(); overhead()
     for s in (1, -1):
-        seat('Pilotensitz', T(32.7, s * 1.25, FL), 'g_rot', True, True)
-        floor_rail(31.6, 33.4, s * 1.25); floor_ring(32.7, s * 1.25, 0.62)
+        if not NEUES_COCKPIT:
+            seat('Pilotensitz', T(32.7, s * 1.25, FL), 'g_rot', True, True)
+            floor_rail(31.6, 33.4, s * 1.25); floor_ring(32.7, s * 1.25, 0.62)
         side_station(s)
     floor_rail(27.0, 28.8, 0.0) if False else None
     cam('Bruecke', (24.95, 0.7, FL + 1.85), (35.5, -0.3, FL + 0.95), 15); VIEWS['bruecke'] = ('Bruecke', 'weltraum', False, 0.4, 0.0)

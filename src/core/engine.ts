@@ -166,6 +166,10 @@ export const overlay: { scene: THREE.Scene | null; camera: THREE.Camera | null }
 // Nahgrenze des Hauptbilds (0,5 m auf Planeten) schneidet die Hände nicht ab. on setzt die Figur in jedem Bild neu.
 export const BODY_LAYER = 7;
 export const bodyPass = { on: false, was: false, near: 0.03, far: 30 };
+// Was im Körperbild gezeichnet werden kann (mannyAvatar.ts trägt das Modell der eigenen Figur ein): Das Körperbild zeichnet direkt auf den
+// Bildschirm, nicht ins Zwischenbild – three braucht dafür eine eigene Shader-Fassung (Filmkurve, Farbraum). warmScene übersetzt sie mit
+// (seit 2026-11-30; vorher stand nach dem Weiterspielen in der Ich-Sicht das erste Bild 6 s auf einem Rechner ohne gespeicherte Shader).
+export const koerperWurzeln = new Set<THREE.Object3D>();
 /** Licht nur für den Körper der Ich-Sicht (beleuchtet die Welt nicht) */
 export function bodyOnly<T extends THREE.Light>(l: T): T { l.layers.set(BODY_LAYER); return l; }      // was: im letzten gezeichneten Bild an (für renderStill)
 let bodyLightT = 0;
@@ -213,14 +217,21 @@ export function uploadAll(root: THREE.Object3D) {
     }
   });
   try { for (const t of texs) renderer.initTexture(t); } catch (e) { console.warn('Bilder vorab hochladen:', e); }
-  if (!geos.size) return;
+  formenHoch([...geos]);
+}
+// Formen über Stellvertreter (schlichtes Material, winziges Bild) auf die Grafikkarte laden
+function formenHoch(geos: THREE.BufferGeometry[]) {
+  if (!geos.length) return;
   UP_RT = UP_RT || new THREE.WebGLRenderTarget(4, 4); UP_MAT = UP_MAT || new THREE.MeshBasicMaterial();
   const sc = new THREE.Scene();
   for (const g of geos) { const m = new THREE.Mesh(g, UP_MAT); m.frustumCulled = false; m.matrixAutoUpdate = false; sc.add(m); }
   const rt0 = renderer.getRenderTarget();
   try { renderer.setRenderTarget(UP_RT); renderer.render(sc, camera); } catch (e) { console.warn('Formen vorab hochladen:', e); } finally { renderer.setRenderTarget(rt0); }
 }
-export function compileFor(root: THREE.Object3D, target: THREE.Scene | null = null, toTarget = view.hiQ && !!composer): Promise<void> {
+// onProg(fertig, alle): Fortschritt (Materialien mit fertigem Shader). Aufgegeben wird erst, wenn 20 s lang keiner mehr fertig wurde – auf einem
+// Rechner ohne gespeicherte Shader (erster Start, neuer Browser) dauert das Übersetzen aller Shader eines Decks gut eine halbe Minute
+// (gemessen 2026-11-30 auf einer RTX 3060 Ti: rund 1 s je Shader). Vorher galten 20 s insgesamt.
+export function compileFor(root: THREE.Object3D, target: THREE.Scene | null = null, toTarget = view.hiQ && !!composer, onProg: ((fertig: number, alle: number) => void) | null = null): Promise<void> {
   padLights();
   const rt0 = renderer.getRenderTarget();
   let mats = new Set<THREE.Material>();
@@ -229,17 +240,46 @@ export function compileFor(root: THREE.Object3D, target: THREE.Scene | null = nu
   // Selbst nachfragen, ob alles fertig ist (nicht renderer.compileAsync): Dessen Abfrage wirft, sobald ein Material in der Zwischenzeit
   // entsorgt wurde (Figur verschwindet, Innenraum wieder verlassen), und meldet dann nie mehr, dass es fertig ist.
   return new Promise<void>(res => {
-    const t0 = performance.now();
+    const alle = mats.size;
+    let rest = -1, tFort = performance.now();
     const check = () => {
       for (const m of [...mats]) {
         let ready = true;
         try { const p = (renderer.properties.get(m) as any).currentProgram; ready = !p || p.isReady(); } catch (e) { /* gilt als fertig */ }
         if (ready) mats.delete(m);
       }
-      if (!mats.size || performance.now() - t0 > 20000) res(); else setTimeout(check, 10);
+      if (mats.size !== rest) { rest = mats.size; tFort = performance.now(); try { onProg?.(alle - rest, alle); } catch (e) { /* nur Anzeige */ } }
+      if (!mats.size || performance.now() - tFort > 20000) res(); else setTimeout(check, 10);
     };
     check();
   });
+}
+/**
+ * Ein Teil, das mitten im Spiel dazukommt (Figur, Ausrüstung, Schaupuppe), vorab bereit machen: Bilder hochladen und Shader nebenläufig übersetzen.
+ * Erst danach sichtbar schalten – sonst steht das Bild, in dem es zum ersten Mal vor die Kamera kommt (gemessen 2026-11-30: Figur und Waffe
+ * nach dem Weiterspielen 6,5 s, weil ihre Shader hinter dem noch laufenden Vorwärmen anstanden; Schaupuppen im Forum 0,6 s).
+ * maxMs: spätestens dann gilt es als fertig.
+ */
+export async function teilVorwaermen(root: THREE.Object3D, maxMs = 8000): Promise<void> {
+  // Bilder in kleinen Portionen hochladen (höchstens rund 6 ms am Stück): Die Ausrüstung einer Schaupuppe bringt fast 40 Bilder mit
+  const texs = new Set<THREE.Texture>();
+  root.traverse((o: any) => {
+    for (const m of (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) as any[]) {
+      for (const v of Object.values(m)) if ((v as any)?.isTexture && !(v as any).isRenderTargetTexture) texs.add(v as THREE.Texture);
+    }
+  });
+  const liste = [...texs];
+  while (liste.length) {
+    const t0 = performance.now();
+    while (liste.length && performance.now() - t0 < 6) { try { renderer.initTexture(liste.shift()!); } catch (e) { console.warn('Teil vorwärmen:', e); } }
+    if (liste.length) await new Promise(r => setTimeout(r, 0));
+  }
+  // Formen ebenso in Portionen (ein Schiff des Stadtverkehrs bringt 167 mit; Netze mit Knochen lädt three erst beim Zeichnen)
+  const geos = new Set<THREE.BufferGeometry>();
+  root.traverse((o: any) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && !o.geometry.userData?.freed) geos.add(o.geometry); });
+  const gl2 = [...geos];
+  for (let i = 0; i < gl2.length; i += 24) { formenHoch(gl2.slice(i, i + 24)); if (i + 24 < gl2.length) await new Promise(r => setTimeout(r, 0)); }
+  await Promise.race([compileFor(root, scene).catch(() => {}), new Promise<void>(r => setTimeout(r, maxMs))]);
 }
 // warmScene: die ganze Szene vorwärmen und so lange nichts rechnen und nichts zeichnen (warm.hold; die Hauptschleife fragt es ab). Darüber
 // liegt eine schwarze Blende, die nach dem ersten fertigen Bild wieder aufgeht; dauert es länger als eine halbe Sekunde, zeigt sie ein Wort.
@@ -247,7 +287,9 @@ export function compileFor(root: THREE.Object3D, target: THREE.Scene | null = nu
 // Von Hand gerechnete Bilder (Tests, lf.tick) laufen weiter, außer warm.strict ist gesetzt.
 // cover: Das Bild ist schon abgedeckt (Übergang aus dem Hauptmenü, ui/startfx.ts) – dann ohne eigene Blende und ohne Ladewort.
 // wait: Das Spiel steht weiter (wie hold), bis die Abdeckung aufgeht. last: das zuletzt begonnene Vorwärmen.
-export const warm = { hold: false, strict: false, ms: 0, count: 0, parts: [0, 0, 0], cover: false, wait: false, last: null as Promise<void> | null };      // parts: Vorarbeit, Übersetzen, erstes Bild (ms, zuletzt)
+// prog: [fertig, alle] des laufenden Vorwärmens (die Startabdeckung zeigt daraus den Fortschritt, ui/startfx.ts); frei: wodurch das letzte
+// Vorwärmen endete ('fertig' oder 'stillstand': so lange kein Shader mehr fertig geworden ist)
+export const warm = { hold: false, strict: false, ms: 0, count: 0, parts: [0, 0, 0], cover: false, wait: false, last: null as Promise<void> | null, prog: [0, 0] as [number, number], frei: '' };      // parts: Vorarbeit, Übersetzen, erstes Bild (ms, zuletzt)
 let warmEl: HTMLElement | null = null, warmN = 0;
 // Ein Bild ohne Sichtkegelprüfung zeichnen: lädt die Netze und Bilder von allem, was sichtbar geschaltet ist, in den Grafikspeicher.
 // Sonst geschähe das in dem Bild, in dem ein Teil zum ersten Mal vor die Kamera kommt (am Ende der Landung: das ganze Deck, 0,6 s).
@@ -257,6 +299,10 @@ function primeFrame() {
   try { render(); } finally { for (const o of off) o.frustumCulled = true; }
 }
 // quiet: ohne eigene schwarze Blende, wenn schon etwas anderes das Bild deckt (Sprung- oder Eintrittsblitz, seit 2026-11-18)
+// maxMs: Notfreigabe, wenn so lange kein Shader mehr fertig geworden ist (seit 2026-11-30; vorher nach maxMs insgesamt). Auf einem Rechner
+// ohne gespeicherte Shader brauchte das Deck der Bastion länger als 9 s: Die Blende ging auf, und das erste Bild wartete dann bis zu 14 s auf
+// die restlichen Shader (Bericht des Nutzers, RTX 3060 Ti). Jetzt bleibt die Blende so lange zu, wie es vorangeht, und zeigt den Fortschritt.
+const WARM_MAX = 120000;      // insgesamt höchstens (falls der Treiber ewig weiter einzelne Shader fertig meldet)
 export function warmScene(label: string, prime: null | (() => void) = null, maxMs = 9000, quiet = false): Promise<void> {
   const n = ++warmN, t0 = performance.now();
   if (!warmEl) { warmEl = document.createElement('div'); warmEl.id = 'warm'; warmEl.appendChild(document.createElement('span')); document.body.appendChild(warmEl); }
@@ -264,10 +310,23 @@ export function warmScene(label: string, prime: null | (() => void) = null, maxM
   warm.hold = true;
   return (warm.last = new Promise<void>(res => {
     let begun = false, fin = false, tb = t0, t1 = t0;
-    const done = () => {
+    let tFort = t0;      // wann zuletzt ein Shader fertig wurde
+    const zeigen = (f: number, a: number) => {
+      tFort = performance.now();
+      if (n !== warmN) return;
+      warm.prog = [f, a];
+      // erst nach einer Sekunde und nur bei vielen Shadern: Sonst flackert eine Zahl in der kurzen Blende
+      if (!quiet && label && a >= 12 && performance.now() - t0 > 1000) warmEl!.firstElementChild!.textContent = `${label} · ${Math.round((f / a) * 100)} %`;
+    };
+    const done = (grund = 'fertig') => {
       if (fin) return; fin = true;
       if (n !== warmN) { res(); return; }      // inzwischen läuft ein neueres Vorwärmen, das gibt frei
+      warm.frei = grund;
+      if (grund !== 'fertig') console.info(`Vorwärmen „${label}“ nach ${Math.round(performance.now() - t0)} ms freigegeben (${grund}): ${warm.prog[0]} von ${warm.prog[1]} Shadern fertig`);
       const t2 = performance.now();
+      // alle Detailstufen (LOD) hochladen, nicht nur die gerade gültige: Schiffe vor dem Tor wechseln während der Landung die Stufe, das waren
+      // nach einem neuen Spiel 118 Formen in einem Bild (1 s, gemessen 2026-11-30)
+      try { const lods: THREE.Object3D[] = []; scene.traverse((o: any) => { if (o.isLOD) lods.push(o); }); for (const l of lods) uploadAll(l); } catch (e) { console.warn('Vorwärmen (Detailstufen):', e); }
       try { primeFrame(); } catch (e) { console.warn('Vorwärmen:', e); }
       warm.parts = [t1 - tb, t2 - t1, performance.now() - t2];
       warm.hold = false; warm.ms = performance.now() - t0; warm.count++;
@@ -284,8 +343,17 @@ export function warmScene(label: string, prime: null | (() => void) = null, maxM
       if (n !== warmN) { res(); return; }
       tb = performance.now();
       try { if (prime) prime(); } catch (e) { console.warn('Vorwärmen:', e); }
-      t1 = performance.now();
-      compileFor(scene).then(done); setTimeout(done, maxMs);
+      t1 = performance.now(); tFort = t1; warm.prog = [0, 0];
+      const inSzene = (o: THREE.Object3D) => { let p = o; while (p.parent) p = p.parent; return p === scene; };
+      const koerper = [...koerperWurzeln].filter(inSzene).map(r => compileFor(r, scene, false, () => { tFort = performance.now(); }));
+      Promise.all([compileFor(scene, null, undefined, zeigen), ...koerper]).then(() => done());
+      // Wächter: frei erst, wenn maxMs lang nichts mehr fertig wurde (oder nach WARM_MAX insgesamt)
+      const wache = () => {
+        if (fin) return;
+        const now = performance.now();
+        if (now - tFort > maxMs) done('stillstand'); else if (now - t0 > WARM_MAX) done('zu lang'); else setTimeout(wache, 250);
+      };
+      setTimeout(wache, 250);
     };
     requestAnimationFrame(() => requestAnimationFrame(begin)); setTimeout(begin, 150);
   }));

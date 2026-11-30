@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Figur, neuesSkelett, type Platz } from './figur';
 import { mannyAnim } from './mannyAvatar';
+import { teilVorwaermen } from '../core/engine';
 import type { DeckPuppe } from './deck';
 
 // =====================================================================================
@@ -21,7 +22,8 @@ const LICHT = { value: new THREE.Color(0.42, 0.45, 0.5) };
 const NO_ROOT = new Set(['root']);
 const HUELLE = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3);
 
-interface Puppe { d: DeckPuppe; holder: THREE.Group; fig: Figur | null; steht: boolean }
+// warm: Shader und Bilder der angezogenen Puppe sind bereit (erst dann sichtbar, seit 2026-11-30: vorher stand das Bild beim ersten Blick ins Forum 0,6 s)
+interface Puppe { d: DeckPuppe; holder: THREE.Group; fig: Figur | null; steht: boolean; warm: boolean }
 let puppen: Puppe[] = [], parent: THREE.Object3D | null = null, laedt = false, gen = 0;
 const mats = new Map<THREE.Material, THREE.Material>();
 
@@ -74,7 +76,7 @@ async function laden() {
     root.traverse(o => { o.userData.sh = false; o.userData.shared = true; });
     p.holder.add(root);
     p.fig = new Figur(root);
-    p.fig.onChange = () => anziehen(p);
+    p.fig.onChange = () => { anziehen(p); p.warm = false; void teilVorwaermen(p.holder).then(() => { if (g === gen) p.warm = true; }); };
     p.fig.setzen({ figur: 1, teile: p.d.teile as Partial<Record<Platz, string>>, puppe: true });
     // Die Stehhaltung wird mit dem Mixer gesetzt und sofort wieder gelöst: Dafür braucht das Skelett bewegliche Knochen, danach stehen sie fest
     const mx = () => stellen(p, root, i);
@@ -89,7 +91,7 @@ export function puppenAufbau(list: DeckPuppe[] | undefined, g: THREE.Object3D) {
   parent = g;
   puppen = list.map(d => {
     const holder = new THREE.Group(); holder.position.set(d.x, d.y, d.z); holder.rotation.y = d.yaw; holder.visible = false; g.add(holder);
-    return { d, holder, fig: null, steht: false };
+    return { d, holder, fig: null, steht: false, warm: false };
   });
 }
 /** je Bild: laden, sobald der Pilot nahe ist; zeigen, was in Sichtweite steht. seen: Sichtprüfung des Decks */
@@ -98,7 +100,7 @@ export function puppenUpdate(x: number, z: number, aufDeck: boolean, seen: (x: n
   for (const p of puppen) {
     const d = Math.hypot(p.d.x - x, p.d.z - z);
     if (aufDeck && d < NAH && !laedt) void laden();
-    p.holder.visible = aufDeck && d < FERN && !!p.fig?.bereit && seen(p.d.x, p.d.z);
+    p.holder.visible = aufDeck && d < FERN && !!p.fig?.bereit && p.warm && seen(p.d.x, p.d.z);
   }
 }
 /** beim Verlassen des Innenraums: Figuren und ihre Dateien freigeben */

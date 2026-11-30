@@ -1,7 +1,7 @@
 import { schritt, sprungLaut, landeLaut, grundInnen } from './schritte';
 import { drawPrompt, drawPlaceLine, drawSpeechBubble } from '../ui/footHud';
 import * as THREE from 'three';
-import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll } from '../core/engine';
+import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll, teilVorwaermen } from '../core/engine';
 import { texMat, std, boxUV, lightmapTex, WHITE_TEX } from '../core/textures';
 import { keys, mouse } from '../core/input';
 import { rng, hashStr, clamp, fmtN } from '../core/util';
@@ -915,7 +915,16 @@ export function enterInterior(st: Station, mode: boolean | 'city' = false) {
   // Shader des Innenraums im Hintergrund übersetzen, so lange steht das Spiel hinter einer kurzen Blende (statt eines Standbilds mitten in der Landung)
   // Hinter der Blende: Spiegelungen und alle Bilder und Formen des Innenraums (auch gerade unsichtbare). Den Zustand „an Bord“ wärmt
   // prewarmShipRoom erst nach der Landung vor (updateWalk): Hinter der Blende passt die Szene noch nicht dazu (gemessen: 14 Shader beim Einsteigen).
-  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); if (group) uploadAll(group); });
+  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); if (group) uploadAll(group); meVorbereiten(); });
+}
+// Eigene Figur (Körper, Ausrüstung, Waffe) schon hinter der Blende unsichtbar in die Szene hängen (seit 2026-11-30): Sonst kam sie erst im
+// ersten Laufbild dazu, und ihre Shader für das Licht des Innenraums wurden dann übersetzt – nach dem Weiterspielen auf einem Rechner ohne
+// gespeicherte Shader stand dieses Bild 6 s. Die Figur selbst ist schon im Hauptmenü geladen, nur ihre Fassung für dieses Licht fehlte.
+function meVorbereiten() {
+  try {
+    me = syncAvatar(meHolder, me, figGear());
+    if (me) driveAvatar(me, 0, { x: IN.x, y: IN.fy + IN.jy, z: IN.z, yaw: IN.yaw, pitch: IN.pitch, vx: 0, vz: 0, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: false, ground: null, fp: !VIEW.tp });
+  } catch (e) { console.warn('Figur vorbereiten:', e); }
 }
 // ---------- Schiffsinnenraum vorwärmen (seit 2026-11-18) ----------
 // Beim Einsteigen kommen die Lampen des Innenraums als neue Lichter in die Szene, dazu eine andere Umgebungsspiegelung. Danach brauchten alle
@@ -1684,7 +1693,7 @@ export function updateWalk(dt: number) {
     // was vom Standort aus nicht zu sehen ist, wird nicht gezeichnet: der Hangar hinter der Schleuse und Figuren in anderen Räumen
     const hs = deck.hangarSeen();
     if (hangarBody) hangarBody.visible = hs;
-    for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z);
+    for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
     puppenUpdate(IN.x, IN.z, on, deck.seen);
   }
@@ -2099,7 +2108,7 @@ function updateOthers(dt: number) {
     if (r.av) {
       // Laufrichtung relativ zur Blickrichtung des Piloten ergibt die Richtungsclips (vor, seitlich, zurück)
       r.fire -= dt;
-      driveAvatar(r.av, dt, { x: r.x, y: r.y, air: r.air, dead: r.dead, z: r.z, yaw: r.tyaw, pitch: 0, vx: Math.abs(r.vx) < 0.05 ? 0 : r.vx, vz: Math.abs(r.vz) < 0.05 ? 0 : r.vz, wid: r.wid, crouch: r.crouch, hit: r.hit, fire: r.fire > 0, shots: r.shots });
+      driveAvatar(r.av, dt, { x: r.x, y: r.y, air: r.air, dead: r.dead, z: r.z, yaw: r.tyaw, pitch: 0, vx: Math.abs(r.vx) < 0.05 ? 0 : r.vx, vz: Math.abs(r.vz) < 0.05 ? 0 : r.vz, wid: r.wid, crouch: r.crouch, hit: r.hit, fire: r.fire > 0, shots: r.shots, halter: r.halter });
       continue;
     }
     if (!r.p) continue;
@@ -2152,6 +2161,10 @@ export function storyNpc(name: string, title: string, label: string, act: () => 
   const x = at ? at.x : IN.x - 2.5, z = at ? at.z : IN.z - 7;   // ohne Ortsangabe: vor dem Spieler (Blick zum Korridor)
   const p = storyPerson(look);
   stationGroup.add(p.g);
+  // Erst zeigen, wenn Shader und Bilder bereit sind (seit 2026-11-30): Achterberg erscheint mit dem Prolog nach dem Vorwärmen, und ihr Shader
+  // wurde im Bild übersetzt, in dem man bei der Landung zu ihr schaut (auf einem Rechner ohne gespeicherte Shader ein langes Standbild).
+  p.g.visible = false; p.g.userData.kalt = true;
+  void teilVorwaermen(p.g).then(() => { delete p.g.userData.kalt; p.g.visible = true; });
   const settle = () => {
     const face = Math.atan2(IN.x - x, IN.z - z);
     p.g.position.set(x, 0, z);
