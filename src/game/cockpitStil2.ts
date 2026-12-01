@@ -56,9 +56,9 @@ export function schattenUpdate(L: THREE.Vector3) {
   U2.schAn.value = 1;
 }
 
-/** Muster je Material: 0 glatt, 1 Wabenstoff, 2 Lochrost, 3 Gummi, 4 Formteil (feine Körnung) */
+/** Muster je Material: 0 glatt, 1 Wabenstoff, 2 Lochrost, 3 Gummi, 4 Formteil (feine Körnung), 5 feines Gewebe (Rauten, 4 mm) */
 export function musterVon(name: string): number {
-  return /^Stoff/.test(name) ? 1 : /^Bodenrost/.test(name) ? 2 : /^Gummi/.test(name) ? 3 : /^Formteil|^Verkleidung|^Rahmen/.test(name) ? 4 : 0;
+  return /^Stoff fein/.test(name) ? 5 : /^Stoff/.test(name) ? 1 : /^Bodenrost/.test(name) ? 2 : /^Gummi/.test(name) ? 3 : /^Formteil|^Verkleidung|^Rahmen/.test(name) ? 4 : 0;
 }
 export interface Gemeinsam { fill: { value: number }; ldir: { value: THREE.Vector3 }; inv: { value: THREE.Matrix4 }; invI?: { value: THREE.Matrix4 }; abrieb: { value: number }; ao: { value: number } }
 
@@ -77,6 +77,7 @@ const DETAILS: [RegExp, Detail][] = [
   [/^Metall blank/, { art: 'metall', s: 0.25, k: 0.6, r: 0.9, c: 0.0 }],
   [/^Metall/, { art: 'metall', s: 0.3, k: 0.5, r: 0.8, c: 0.2 }],
   [/^Gummi|^Kabel/, { art: 'gummi', s: 0.12, k: 0.8, r: 0.6, c: 0.4 }],
+  [/^Stoff fein/, { art: 'stoff', s: 0.045, k: 0.5, r: 0.3, c: 0.0 }],
   [/^Stoff/, { art: 'leder', s: 0.35, k: 1.0, r: 1.0, c: 0.5 }],
   [/^Taste/, { art: 'lack', s: 0.25, k: 0.3, r: 0.5, c: 0.2 }],
 ];
@@ -141,6 +142,9 @@ vec3 cpDN, cpDv; float cpDR, cpDC;`)
       diffuseColor.rgb *= mix(1.0, 0.08, cpLoch) * (0.9 + 0.2 * n1);
     } else if (cpMuster < 3.5 && cpMuster > 2.5) { // Gummi: Narbung
       diffuseColor.rgb *= 0.8 + 0.5 * n3; cpRau = 0.08 * n3;
+    } else if (cpMuster > 4.5) {                   // feines Gewebe: kleine Rauten, matt
+      vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * 170.0, f = abs(fract(q) - 0.5); float w = smoothstep(0.12, 0.46, max(f.x, f.y));
+      diffuseColor.rgb *= mix(1.12, 0.62, w) * (0.9 + 0.2 * n3); cpRau = 0.12;
     } else if (cpMuster > 3.5) {                   // Formteil: feine Körnung, weiche Wolken
       diffuseColor.rgb *= (0.86 + 0.22 * n3) * (0.9 + 0.2 * n2); cpRau = (n3 - 0.5) * 0.12 + (n2 - 0.5) * 0.1;
     }
@@ -183,7 +187,7 @@ vec3 cpDN, cpDv; float cpDR, cpDC;`)
     reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a * a;
     reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit; }`);
   };
-  m.customProgramCacheKey = () => 'cockpitS2e';
+  m.customProgramCacheKey = () => 'cockpitS2f';
 }
 // Pilot in der Kabine: eigene Fassung der Figurmaterialien. Die Sonne erreicht die Figur nur, wo die Schattenkarte es erlaubt, das Umgebungslicht
 // ist gedämpft (die Kabine ist dunkel), dazu etwas vom kalten Licht der Anzeigen. Sonst leuchteten die Hände hell aus dem dunklen Cockpit.

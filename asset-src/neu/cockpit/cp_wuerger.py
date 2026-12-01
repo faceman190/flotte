@@ -52,6 +52,10 @@ def tragwerk():
                 with Platz((s * (WB + 0.035), (ya + yb) / 2, (zu + zo) / 2), 0, 0, -90 * s):
                     quader('Verkleidung', (yb - ya, 0.012, zo - zu + 0.3), (0, 0.006, -0.1), 0)
                     feld(yb - ya - 0.1, (zo - zu) * 0.5, (0, -0.002, (zo - zu) * 0.16), DKL, 'Verkleidung', 0.012, 0.004, True, 0.01)
+            for ya, yb in zip(PFOSTEN, PFOSTEN[1:]):      # Rippen auf der Haut und ein Rohr unter dem oberen Holm
+                for t in (0.33, 0.67):
+                    y = ya + (yb - ya) * t; balken(DKL, (s * (WB + 0.03), y, zu + 0.05), (s * (WB + 0.03), y, sill(y) - 0.16), 0.014, 0.02, 0.004, 1)
+                rohr('Metall blank', [(s * (WB + 0.026), ya + 0.04, sill(ya) - 0.165), (s * (WB + 0.026), yb - 0.04, sill(yb) - 0.165)], 0.006, 8)
             # Holme oben und unten, den Pfosten folgend
             for ya, yb in zip(PFOSTEN, PFOSTEN[1:]):
                 traeger(ROT, (xa, ya, sill(ya) - 0.105), (xa, yb, sill(yb) - 0.105), 0.042, 0.07, 3)
@@ -130,17 +134,17 @@ def schleudersitz():
             profil(DKL, [(-0.3, -0.13), (0.3, -0.13), (0.32, -0.02), (0.31, 0.07), (0.27, 0.075), (0.25, 0.0), (-0.25, 0.0), (-0.27, 0.075), (-0.31, 0.07), (-0.32, -0.02)], 0.5, (0, 0.03, 0), 0.012, 2, achse='Y')
             block(HELL, (0.5, 0.46, 0.11), (0, 0.03, -0.19), 0.014, 2)
             for sx in (-1, 1): bolzenreihe((sx * 0.322, -0.18, -0.06), (sx * 0.322, 0.24, -0.06), 4, 0.005, 'X' if sx > 0 else '-X')
-            polster('Stoff', 0.26, 0.42, 0.06, (0, 0.04, 0.03)); aufkleber('sitz', 0.2, (0, 0.06, 0.0615), rx=-90)
-            for sx in (-1, 1): polster('Stoff rot', 0.1, 0.44, 0.085, (sx * 0.185, 0.04, 0.04), 0.03)
-            polster('Stoff rot', 0.26, 0.1, 0.07, (0, 0.24, 0.03), 0.028)
+            polster('Stoff fein', 0.26, 0.42, 0.06, (0, 0.04, 0.03)); aufkleber('sitz', 0.2, (0, 0.06, 0.0615), rx=-90)
+            for sx in (-1, 1): polster('Stoff fein rot', 0.1, 0.44, 0.085, (sx * 0.185, 0.04, 0.04), 0.03)
+            polster('Stoff fein rot', 0.26, 0.1, 0.07, (0, 0.24, 0.03), 0.028)
             rohr('Warngelb', [(-0.08, 0.3, -0.03), (-0.08, 0.345, -0.07), (0.08, 0.345, -0.07), (0.08, 0.3, -0.03)], 0.012, 10, rund=0.025)
             for k in range(5): zyl('Schrift dunkel', 0.0125, 0.014, (-0.056 + k * 0.028, 0.345, -0.07), 'X', 10)
             # Lehne 18° zurück: Schale mit Seitenwangen, Polster zweifarbig, Schienen, Gurte, Kopfkasten
             with Platz((0, -0.21, 0.02), 18, 0, 0):
                 profil(DKL, [(-0.27, 0.0), (0.27, 0.0), (0.29, 0.26), (0.27, 0.62), (-0.27, 0.62), (-0.29, 0.26)], 0.08, (0, -0.045, 0), 0.014, 2, achse='Y')
-                for k in range(3): polster('Stoff', 0.26, 0.05, 0.17, (0, 0.006, 0.11 + k * 0.185), 0.02)
+                for k in range(3): polster('Stoff fein', 0.26, 0.05, 0.17, (0, 0.006, 0.11 + k * 0.185), 0.02)
                 for sx in (-1, 1):
-                    polster('Stoff rot', 0.085, 0.1, 0.56, (sx * 0.2, 0.02, 0.32), 0.03)
+                    polster('Stoff fein rot', 0.085, 0.1, 0.56, (sx * 0.2, 0.02, 0.32), 0.03)
                     balken('Metall', (sx * 0.31, -0.065, -0.1), (sx * 0.31, -0.065, 0.98), 0.036, 0.06, 0.006, 2)
                     for k in range(7): bolzen((sx * 0.329, -0.065, 0.0 + k * 0.15), 0.006, 'X' if sx > 0 else '-X')
                     balken('Gummi', (sx * 0.1, 0.04, 0.63), (sx * 0.075, 0.045, 0.16), 0.046, 0.005, 0.0015, 1)
@@ -149,7 +153,7 @@ def schleudersitz():
                 zyl('Metall', 0.034, 0.014, (0, 0.2, 0.05), 'Y', 24, 0.003); zyl('Warnrot', 0.017, 0.006, (0, 0.191, 0.05), 'Y', 16, 0.002)
                 # Kopfkasten: Block mit Polster, Zugschlaufe gelb-schwarz, Schilder
                 block(HELL, (0.46, 0.2, 0.36), (0, -0.075, 0.83), 0.026, 3)
-                polster('Stoff', 0.24, 0.06, 0.2, (0, 0.042, 0.77), 0.026)
+                polster('Stoff fein', 0.24, 0.06, 0.2, (0, 0.042, 0.77), 0.026)
                 rohr('Warngelb', [(-0.13, 0.02, 1.0), (-0.13, 0.08, 1.05), (0.13, 0.08, 1.05), (0.13, 0.02, 1.0)], 0.011, 10, rund=0.03)
                 for k in range(7): zyl('Schrift dunkel', 0.0115, 0.016, (-0.096 + k * 0.032, 0.08, 1.05), 'X', 10)
                 aufkleber('rettung', 0.17, (0, 0.0262, 0.94)); aufkleber('gefahr', 0.07, (-0.17, 0.0262, 0.92)); aufkleber('schild_sich', 0.09, (0.17, 0.0262, 0.93))
@@ -167,8 +171,11 @@ def anzeige8(art, b, h, ort, rx=0.0, rz=0.0, rippe=True, tasten=(5, 4)):
     with Platz(ort, rx, 0, rz):
         r = 0.03; gb, gh = b + 2 * r, h + 2 * r; c = 0.02
         um = [(-gb / 2 + c, -gh / 2), (gb / 2 - c, -gh / 2), (gb / 2, -gh / 2 + c), (gb / 2, gh / 2 - c), (gb / 2 - c, gh / 2), (-gb / 2 + c, gh / 2), (-gb / 2, gh / 2 - c), (-gb / 2, -gh / 2 + c)]
-        profil(DKL, [(x * 1.04, z * 1.05) for x, z in um], 0.05, (0, 0.035, 0), 0.008, 2, achse='Y')
-        profil(HELL, um, 0.014, (0, 0.003, 0), 0.004, 2, achse='Y')
+        profil(DKL, [(x * 0.94, z * 0.92) for x, z in um], 0.05, (0, 0.03, 0), 0.006, 2, achse='Y')      # Gerätekörper, schmaler als die Blende
+        profil('Fuge', [(x * 1.02, z * 1.03) for x, z in um], 0.004, (0, 0.012, 0), 0, 1, achse='Y')      # Schattenfuge
+        profil('Formteil matt', um, 0.016, (0, 0.002, 0), 0.005, 3, achse='Y')
+        for sx in (-1, 1):
+            for sz in (-1, 1): zyl('Metall', 0.006, 0.03, (sx * (gb / 2 - 0.02), 0.03, sz * (gh / 2 - 0.016)), 'Y', 8)
         quader('Schirmglas', (b + 0.008, 0.004, h + 0.008), (0, -0.0035, 0), 0)
         flaeche('Schirm ' + art, [(-b / 2, -0.0062, -h / 2), (b / 2, -0.0062, -h / 2), (b / 2, -0.0062, h / 2), (-b / 2, -0.0062, h / 2)], uv=True)
         for k in range(tasten[0]):
@@ -197,7 +204,9 @@ def instrumente():
         lichtleiste('Licht Kalt', (-0.46, yf - 0.1, zt - 0.004), (0.46, yf - 0.1, zt - 0.004), 0.004, 0.003)
         with Platz((0, yf, (zt + zu) / 2), -14, 0, 0):
             H = zt - zu - 0.04
-            block(HELL, (1.0, 0.014, H), (0, 0.004, 0), 0.008, 2)
+            block(DKL, (1.0, 0.012, H), (0, 0.05, 0), 0.008, 2)      # Rückwand des Trägers, Geräte stehen 4 cm davor
+            for z in (0.07, -0.135): balken(ALU, (-0.49, 0.036, z), (0.49, 0.036, z), 0.014, 0.03, 0.004, 2)      # Tragschienen hinter den Geräten
+            for sx in (-1, 1): balken(ALU, (sx * 0.15, 0.036, -H / 2 + 0.01), (sx * 0.15, 0.036, H / 2 - 0.03), 0.014, 0.024, 0.004, 2)
             for sx in (-1, 1): bolzenreihe((sx * 0.485, -0.003, -H / 2 + 0.02), (sx * 0.485, -0.003, H / 2 - 0.02), 5, 0.0045)
             # Melderzeile unter dem Blendschutz
             for k in range(10): melder(-0.27 + k * 0.06, H / 2 - 0.022, ('Licht Rot', 'Licht Warm', HELL, 'Licht Gruen', HELL, HELL, 'Licht Warm', HELL, 'Licht Gruen', 'Licht Rot')[k], 0.044, 0.014)
@@ -347,8 +356,11 @@ def steuerung():
     return gl, gr, pl
 
 def baue():
-    sc = neu_szene(); stil_materialien(akzent=(0.15, 0.016, 0.014), kalt=(1.0, 0.62, 0.25), warm=(1.0, 0.45, 0.12))
-    mat('Stoff rot', (0.055, 0.006, 0.006), 0.0, 0.9); mat('Fuge', (0.01, 0.01, 0.012), 0.2, 0.8); mat('Formteil alu', (0.05, 0.052, 0.056), 0.45, 0.36)      # grau lackiertes Aluminium. Dunkel gewählt: der Shader verstärkt das gebackene Licht (für fast schwarze Flächen ausgelegt), mittleres Grau brennt aus; blankes Metall spiegelte die Umgebung weiß
+    sc = neu_szene(); stil_materialien(akzent=(0.07, 0.009, 0.008), kalt=(0.5, 0.78, 1.0), warm=(1.0, 0.55, 0.2))
+    # matt statt glänzend: Pulverlack rau, Formteile seidenmatt bis matt; Polster aus feinem Gewebe (im Spiel Muster „Stoff fein“)
+    umfaerben('Akzent', metal=0.0, rough=0.66); umfaerben('Formteil', rough=0.58); umfaerben('Formteil hell', (0.02, 0.021, 0.023), rough=0.52); umfaerben('Verkleidung', rough=0.75)
+    mat('Stoff fein', (0.022, 0.023, 0.026), 0.0, 0.95); mat('Stoff fein rot', (0.045, 0.006, 0.006), 0.0, 0.95); mat('Formteil matt', (0.03, 0.031, 0.034), 0.05, 0.62)
+    mat('Fuge', (0.01, 0.01, 0.012), 0.2, 0.8); mat('Formteil alu', (0.05, 0.052, 0.056), 0.45, 0.36)      # grau lackiertes Aluminium. Dunkel gewählt: der Shader verstärkt das gebackene Licht (für fast schwarze Flächen ausgelegt), mittleres Grau brennt aus; blankes Metall spiegelte die Umgebung weiß
     a = mat('Aufkleber', (0.8, 0.8, 0.78), 0.0, 0.6)
     try:      # für die Blender-Bilder: Atlas als Farbe und Alpha (das Spiel lädt ihn selbst)
         img = bpy.data.images.load(os.path.join(B, '..', '..', 'tex-world', 'cp_aufkleber@2048.png')); t = a.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img

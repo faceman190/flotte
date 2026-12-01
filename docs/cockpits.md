@@ -32,7 +32,11 @@ Der Nutzer war mit dem Look noch nicht zufrieden und zeigte ein Jäger-Cockpit a
 | Licht | `lampen`: Bernstein von den Anzeigen, weiches Weiß von oben, zwei Konsolenlichter; `fill` niedrig (dunkle Kabine) |
 
 - Helle Farben brennen aus: Der Shader verstärkt das gebackene Licht siebenfach (für fast schwarze Flächen ausgelegt). Aluminiumgrau deshalb mit Grundfarbe 0,05, Rot 0,15. Blankes Metall spiegelt die Umgebung und wird fast weiß.
-- 248.000 Dreiecke, Export mit Glätten (`cp_export.py -- Wuerger 0.09 3`).
+- 325.000 Dreiecke, Export mit Glätten (`cp_export.py -- Wuerger 0.09 3`).
+- Zweite Runde (01.12.2026) nach Rückmeldung „Formen, Farben und Material, Bildschirme“:
+  - **Bildschirme**: neue Bedienoberfläche `src/game/cockpitUiFein.ts` (`ui: 'fein'` in `COCKPITS`): dünne Linien, kleine Schrift, Kästen mit Eckwinkeln, Segmentbalken, Bogenanzeigen, Kontaktliste, Draufsicht mit Aufhängungen, Betriebsarten; kühles Blau-Weiß, Bernstein und Rot nur für Warnungen. Das Kabinenlicht ist dafür blau-weiß statt Bernstein (kein `farbe`).
+  - **Farben und Material**: Rot dunkler und matt (Grundfarbe 0,07, Rauheit 0,66), Formteile matter, Spiegelung schwächer (`SPIEGEL_TUNE.staerke` 0,6), Polster aus feinem Gewebe (Muster 5 „Stoff fein“ im Shader: Rauten von 4 mm statt der großen Waben).
+  - **Formen**: `traeger()` baut gefräste Doppel-T-Träger (Gurte, Steg, Rippen, Erleichterungslöcher) statt Kästen, Knotenbleche mit Nabe; Anzeigen als einzelne Geräte mit Schattenfuge und Abstandshaltern vor einer Rückwand mit Tragschienen; Rippen und Rohr auf der Wandhaut.
 
 ## Würger: eigene Jäger-Form (erste Fassung, 30.11.2026)
 

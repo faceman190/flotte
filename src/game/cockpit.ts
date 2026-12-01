@@ -13,6 +13,7 @@ import { radio } from '../ui/radio';
 import { pilotUpdate, pilotWeg, pilotNeu, pilotArme, type Sitz } from './fahrer';
 import { U2, schattenModell, schattenUpdate, shaderHaken2, musterVon, pilotMaterial, detailTuneAnwenden, DETAIL_TUNE } from './cockpitStil2';
 import { keys } from '../core/input';
+import { zeichneFein } from './cockpitUiFein';
 import { ITEMS } from '../data/items';
 import { MINE, SCAN, COOL_WIN } from './mining';
 
@@ -36,9 +37,10 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
 // farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger; 'petrol' für die Gilde, Elster).
 // joch: Steuerhorn in der linken Hand (Hebel 0 rollt und nickt, das Horn dreht sich um die Säule), Schubgriff rechts (Hebel 1, nur Schub)
+// ui: 'fein' = neue Bedienoberfläche der Anzeigen (cockpitUiFein.ts: dünne Linien, kleine Schrift, mehr Inhalt)
 // lampen: bis zu vier Kabinenlampen mit Glanzlicht [x, y, z (Modell), Farbe 0xRRGGBB, Stärke]
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null] }
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; ui?: 'fein'; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null] }
 const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
@@ -51,8 +53,8 @@ const COCKPITS: Record<string, CockpitDef> = {
   moewe: { datei: 'MoeweCockpit', auge: [-0.78, 3.285, -16.961], laenge: 36.88, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1.16, 2.963, -17.28], [-0.4, 2.963, -17.28]] },
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
-  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.478, 0.8134, -6.403], [0, 0.509, -6.8052]], fuss: [[-0.49, 0.65, -6.38], null], farbe: 'bernstein',
-    lampen: [[0, 0.87, -6.8, 0xffa040, 4], [0, 1.6, -6.6, 0xdfe8ff, 2.6], [-0.42, 0.95, -6.42, 0xffe2c4, 2.2], [0.42, 0.95, -6.42, 0xffe2c4, 2.2]] },
+  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.478, 0.8134, -6.403], [0, 0.509, -6.8052]], fuss: [[-0.49, 0.65, -6.38], null], ui: 'fein',
+    lampen: [[0, 0.87, -6.8, 0x8fd0ff, 3.2], [0, 1.6, -6.6, 0xdfe8ff, 2.2], [-0.42, 0.95, -6.42, 0xe6efff, 1.8], [0.42, 0.95, -6.42, 0xe6efff, 1.8]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
   // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
@@ -342,12 +344,13 @@ function zHolo(s: Schirm) {      // Sichtgerät Stil 2: schwebt vor dem Piloten.
   feld(W - 350, 'SCHILD', P.shield > 1); feld(W - 230, 'ZIEL', !!G.lockT, true); feld(W - 110, 'FRACHT', cargoUsed() > 0);
   x.textAlign = 'left';
 }
-let reihe = 0, hudT = 0, stilJetzt = 1;
+let reihe = 0, hudT = 0, stilJetzt = 1, uiFein = false;
 const REIHE2 = ['Schirm Lage', 'Schirm Waffen', 'Schirm Lage', 'Schirm Systeme', 'Schirm Lage', 'Schirm Ziel', 'Schirm Lage', 'Schirm Antrieb', 'Schirm Lage', 'Schirm Fracht', 'Schirm Band', 'Schirm Lage', 'Schirm Energie', 'Schirm Funk', 'Schirm Band', 'Schirm Funk2', 'Schirm Schiff', 'Schirm Karte', 'Schirm Scanner', 'Schirm Kanister', 'Schirm Scanner'];
 function schirmeZeichnen2(dt: number) {
   hudT -= dt;
   if (hudT <= 0 && SCH['Schirm Holo']) { hudT = 0.05; zHolo(SCH['Schirm Holo']); SCH['Schirm Holo'].t.needsUpdate = true; }
   const n = REIHE2[reihe++ % REIHE2.length], s = SCH[n]; if (!s) return;
+  if (uiFein && zeichneFein(n, s)) { s.t.needsUpdate = true; return; }
   if (n === 'Schirm Lage' || n === 'Schirm Karte') zLage(s); else if (n === 'Schirm Systeme' || n === 'Schirm Schiff') zSysteme2(s); else if (n === 'Schirm Ziel') zZiel2(s); else if (n === 'Schirm Waffen') zWaffen2(s); else if (n === 'Schirm Scanner') zScanner(s); else if (n === 'Schirm Kanister') zKanister(s); else if (n === 'Schirm Antrieb') zAntrieb(s);
   else if (n === 'Schirm Fracht') zFracht(s); else if (n === 'Schirm Band') zBand(s); else if (n === 'Schirm Energie') zEnergie(s);
   else if (n === 'Schirm Funk') zFunk(s, 'KANAL 07', 'FUNK · BASTION'); else zFunk(s, new Date().toLocaleTimeString('de-DE'), 'BORDZEIT');
@@ -553,7 +556,7 @@ export function cockpitUpdate(dt: number, flug: boolean) {
   if (!sicht) { if (sitz) { pilotWeg(); sitz = null; } KN.neu = true; return; }
   { const ps = pilotSitz(C, grp!); if (ps) pilotUpdate(ps, dt); if (C.stil === 2) knueppel(C, ps, dt); }
   bodyPass.on = true;
-  stilJetzt = C.stil; palette(C.stil, C.farbe); lichtFarbe(C.farbe);
+  stilJetzt = C.stil; uiFein = C.ui === 'fein'; palette(C.stil, C.farbe); lichtFarbe(C.farbe);
   U.fill.value = C.fill ? C.fill[world.surface ? 1 : 0] * CP_TUNE.fill2 : world.surface ? CP_TUNE.fillPlanet : CP_TUNE.fillAll; U2.kaltK.value = CP_TUNE.kalt; U2.warmK.value = CP_TUNE.warm; U.abrieb.value = CP_TUNE.abrieb; U.ao.value = CP_TUNE.ao; U.schein.value = CP_TUNE.schein * (world.surface ? 0.6 : 1);      // im All mehr Kabinenlicht als am Tag über einem Planeten
   schirmeZeichnen(dt);
 }
@@ -584,7 +587,7 @@ export function cockpitKamera(yaw: number, pitch: number): boolean {
 // BODY_LAYER: Cockpit, Pilot, dazu der Himmel). Glänzende Flächen und die Scheibe spiegeln damit Anzeigen, Lichtleisten und Fenster statt nur den Himmel.
 export const LAMPEN_TUNE = { an: true, staerke: 1 };
 const _lc = new THREE.Color();
-export const SPIEGEL_TUNE = { an: true, staerke: 0.9, glas: 1.6 };
+export const SPIEGEL_TUNE = { an: true, staerke: 0.6, glas: 1.6 };
 let spiegelVon: THREE.Group | null = null, spiegelWarte = 0, cubeRT: THREE.WebGLCubeRenderTarget | null = null, cubeCam: THREE.CubeCamera | null = null;
 let pmrem: THREE.PMREMGenerator | null = null, envRT: THREE.WebGLRenderTarget | null = null;
 function spiegelAufnehmen() {

@@ -45,15 +45,22 @@ def langloch(ort, l, b, achse='X', m='Fuge', hub=0.0012, senkrecht='Y'):
     g = {('X', 'Y'): (l, hub, b), ('Z', 'Y'): (b, hub, l), ('Y', 'X'): (hub, l, b), ('Z', 'X'): (hub, b, l), ('X', 'Z'): (l, b, hub), ('Y', 'Z'): (b, l, hub)}[(achse, senkrecht)]
     quader(m, g, ort, min(l, b) * 0.45, 3)
 
-def traeger(m, p0, p1, b, h, loecher=0, r=0.007, dreh=0.0):
-    """Kastenträger des Tragwerks; loecher: Zahl der Langlöcher je Seite (auf den Flächen der Breite h, also seitlich)"""
-    p0, p1 = Vector(p0), Vector(p1); balken(m, p0, p1, b, h, r, 2, dreh)
-    if loecher:
-        d = p1 - p0; L = d.length; q = d.to_track_quat('Y', 'Z').to_matrix().to_4x4()
-        with Platz(m=Matrix.Translation((p0 + p1) / 2) @ q @ Matrix.Rotation(math.radians(dreh), 4, 'Y')):
-            for i in range(loecher):
-                y = -L / 2 + L * (i + 0.5) / loecher; ll = L / loecher * 0.55
-                for sx in (-1, 1): quader('Fuge', (0.0015, ll, h * 0.42), (sx * b / 2, y, 0), h * 0.18, 3)
+def traeger(m, p0, p1, b, h, loecher=0, r=0.005, dreh=0.0, felder=None):
+    """gefräster Träger (Doppel-T): zwei Gurte, dazwischen ein dünner Steg mit Rippen; loecher > 0: dunkle Erleichterungslöcher in jedem Feld.
+    Von der Seite (quer zum Steg) sieht man Gurte, Rippen und Taschen – nicht mehr einen glatten Kasten."""
+    p0, p1 = Vector(p0), Vector(p1); d = p1 - p0; L = d.length
+    if L < 1e-6: return
+    q = d.to_track_quat('Y', 'Z').to_matrix().to_4x4(); g = h * 0.2; hs = h - 2 * g
+    with Platz(m=Matrix.Translation((p0 + p1) / 2) @ q @ Matrix.Rotation(math.radians(dreh), 4, 'Y')):
+        for sz in (-1, 1): quader(m, (b, L, g), (0, 0, sz * (h - g) / 2), min(r, g * 0.4), 2)
+        quader(m, (b * 0.36, L, hs + 0.002), (0, 0, 0), 0)
+        n = felder if felder is not None else max(1, int(round(L / 0.15)))
+        for i in range(n + 1):
+            y = min(max(-L / 2 + L * i / n, -L / 2 + 0.005), L / 2 - 0.005); quader(m, (b * 0.92, 0.009, hs + 0.002), (0, y, 0), 0.002, 1)
+        if loecher:
+            for i in range(n):
+                y = -L / 2 + L * (i + 0.5) / n; ll = L / n * 0.5
+                for sx in (-1, 1): quader('Fuge', (0.0016, ll, hs * 0.5), (sx * b * 0.181, y, 0), hs * 0.2, 3)
 
 def knoten(ort, g=0.09, achse='X', m='Akzent', dicke=0.006, n=4):
     """Knotenblech: achteckige Platte mit Bolzen, liegt mit der Fläche in Richtung der Achse (X: Fläche zeigt nach ±X)"""
@@ -61,6 +68,8 @@ def knoten(ort, g=0.09, achse='X', m='Akzent', dicke=0.006, n=4):
     um = [(-k + c, -k), (k - c, -k), (k, -k + c), (k, k - c), (k - c, k), (-k + c, k), (-k, k - c), (-k, -k + c)]
     a = achse.strip('+-'); sg = -1 if achse.startswith('-') else 1
     prisma(m, um, dicke, o, 0.0015, 1, achse={'X': 'X', 'Y': 'Y', 'Z': 'Z'}[a])
+    zyl(m, g * 0.2, dicke * 2.6, o + Vector({'X': (sg * dicke * 0.8, 0, 0), 'Y': (0, sg * dicke * 0.8, 0), 'Z': (0, 0, sg * dicke * 0.8)}[a]), a, 18, 0.002)      # Nabe
+    zyl('Metall', g * 0.1, 0.004, o + Vector({'X': (sg * dicke * 2.2, 0, 0), 'Y': (0, sg * dicke * 2.2, 0), 'Z': (0, 0, sg * dicke * 2.2)}[a]), a, 6, 0.001)
     for i in range(n):
         w = PI / 4 + i * 2 * PI / n; u, v = math.cos(w) * k * 0.62, math.sin(w) * k * 0.62
         p = {'X': (sg * dicke / 2, u, v), 'Y': (u, sg * dicke / 2, v), 'Z': (u, v, sg * dicke / 2)}[a]
@@ -111,3 +120,11 @@ def drehgeber(ort, r=0.022, licht='Licht Kalt'):
         zyl('Metall', r, 0.014, (0, -0.011, 0), 'Y', 28, 0.003)
         for k in range(18): quader('Formteil', (0.0022, 0.012, 0.004), (math.cos(k * PI / 9) * r, -0.011, math.sin(k * PI / 9) * r), 0.0008, ry=-k * 20)
         zyl('Formteil', r * 0.62, 0.004, (0, -0.02, 0), 'Y', 20, 0.0012); quader('Schrift', (0.002, 0.0008, r * 0.5), (0, -0.0224, r * 0.3), 0)
+
+def umfaerben(name, col=None, metal=None, rough=None):
+    """vorhandenes Material ändern (mat() erneut aufzurufen legt ein Doppel an)"""
+    m = MAT[name]; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); d = json.loads(m['cp'])
+    if col is not None: b.inputs['Base Color'].default_value = (*col, 1); d['col'] = list(col)
+    if metal is not None: b.inputs['Metallic'].default_value = metal; d['metal'] = metal
+    if rough is not None: b.inputs['Roughness'].default_value = rough; d['rough'] = rough
+    m['cp'] = json.dumps(d)
