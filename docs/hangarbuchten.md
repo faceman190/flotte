@@ -33,6 +33,28 @@ Der Wechsel in eine Bucht ist eine kurze Fahrt mit Blende (wie beim Quartier). W
 - Ablegen mit Gast (`net.ts gastZiele`, Zweig Hangar): Sobald das Schiff des Besitzers fliegt, verlässt der Gast die Station (`main.ts mitAblegen`) und steht an derselben Stelle an Bord des fliegenden Schiffs. Sein Rückfallort ist die Station, an der sein Schiff steht.
 - Anzeige: `ui/dock.ts vQuartier`, Modus `bucht` (Buchtenwahl im Hangar und Aufzug „Hangarbuchten“ auf Deck 3: `interior.ts`, `deck.bucht`).
 
+## An Bord sehen, über die Rampe gehen (01.12.2026)
+
+Spieltest des Nutzers mit einem Freund: Mitfliegen ging, aber an Bord sah man sich nicht, und der Gast musste am Schiff E drücken.
+
+- **Über die Rampe ohne Taste, auch als Gast.** `rampTransit()` in `interior.ts` gilt jetzt für das Schiff, das in der Bucht steht (`hangarSchiff()`:
+  das eigene oder das des Gastgebers). Der Gast läuft am Rampenfuß hinein und innen die Rampe hinunter wieder hinaus; hinein meldet er sich wie bisher
+  bei [E] an (`mitStart`, `gastAnBord`), hinaus ab (`gastVonBord`). Dafür trägt die Laufkarte die Rampe jetzt auch für Gäste
+  (`rampenLokal(Modell)` in `laderaum.ts`; vorher nur für das eigene Schiff, der Gast landete sonst am Startpunkt im Laderaum).
+  Der Innenraum des fremden Schiffs lädt im Hintergrund, sobald man in der Bucht steht. [E] am Schiff und die Luke gehen weiter.
+- **Rampe wie beim Besitzer.** Das Schiff in der fremden Bucht zeigt die Rampe so, wie der Besitzer sie gerade hat (Feld `z`, `buchtRampe()`);
+  vorher stand sie beim Gast immer offen. Ist sie zu, kommt der Gast nur mit [E] an Bord.
+- **Sich an Bord sehen.** Wer in einem Schiff steht, schickt im Feld `w` seine Lage in Schiffskoordinaten: `['sb<Besitzer>', x, y, z, Blick]`.
+  Wer sein Schiff vom Sitz aus fliegt, schickt `['sp<eigene Kennung>', 0, 0, 0, 0]`. Wer im selben Schiff steht, hängt die Figur in seinen Innenraum
+  (`bordFiguren()` in `net.ts`; `bordLokal()`, `bordRaum()` in `interior.ts`), den Piloten am Steuer als Sitzfigur in den Pilotensitz
+  (`sitzFuer()` in `cockpit.ts`, über `netSitz` eingehängt). Vorher schickte im Hangar und im Flug an Bord niemand eine Lage.
+  Das Feld `w` gab es schon, der Server ist unverändert. Ältere Fassungen des Spiels ignorieren die neuen Kennungen.
+- **Geprüft** mit zwei Fenstern gegen einen lokalen Server (Kormoran): Gast läuft hinein, hinaus und wieder hinein; beide sehen die Figur des anderen
+  im Laderaum; nach dem Ablegen sieht der Gast den Besitzer im Pilotensitz. Die Fenster waren verborgen, die Rampe des Besitzers ließ sich dort
+  nicht prüfen (im Testfenster stand ein falsches Schiffsmodell).
+- **Grenzen:** Der Besitzer sieht den Gast nur, wenn er selbst im Schiff steht, nicht vom Pilotensitz aus (Cockpit-Sicht und Außensicht zeichnen den
+  Innenraum nicht). Auf Planeten geht der Gast weiter mit [E] an Bord. Schiffe ohne begehbare Rampe (Dohle) bleiben bei [E]. Geprüft ist nur der Kormoran; Wisent, Kranich, Möwe und Harpyie nutzen denselben Weg.
+
 ## Offen
 
 - Es steht nur das aktive Schiff des Gastgebers in seiner Bucht, nicht seine abgestellten weiteren Schiffe.

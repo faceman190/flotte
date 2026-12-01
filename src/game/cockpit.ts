@@ -13,7 +13,7 @@ import { radio } from '../ui/radio';
 import { pilotUpdate, pilotWeg, pilotNeu, pilotArme, type Sitz } from './fahrer';
 import { U2, schattenModell, schattenUpdate, shaderHaken2, musterVon, pilotMaterial, detailTuneAnwenden, DETAIL_TUNE } from './cockpitStil2';
 import { keys } from '../core/input';
-import { zeichneFein } from './cockpitUiFein';
+import { zeichneFein, feinFarbe } from './cockpitUiFein';
 import { ITEMS } from '../data/items';
 import { MINE, SCAN, COOL_WIN } from './mining';
 
@@ -32,7 +32,7 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 //    HUD-Scheibe), reihum einige Male pro Sekunde neu gezeichnet.
 // Neue Schiffe: Eintrag in COCKPITS (Datei, Augpunkt aus mil-cockpit.json).
 // =====================================================================================
-// stil 1: Milan (helle Tafel, Sonneneinfall gerechnet). stil 2: dunkle Formteile, gebackenes Licht, Sonnenschatten aus eigener Schattenkarte
+// stil 1: bis 2026-12-01 der Milan (helle Tafel, Sonneneinfall gerechnet), seitdem ohne Schiff. stil 2: dunkle Formteile, gebackenes Licht, Sonnenschatten aus eigener Schattenkarte
 //   (asset-src/neu/cockpit, cockpitStil2.ts). aus: Materialien des Schiffsmodells, die in der Cockpit-Sicht verschwinden (altes Cockpit, Glas).
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
 // farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger; 'petrol' für die Gilde, Elster).
@@ -43,7 +43,9 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
 interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; ui?: 'fein'; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null]; hand?: [[number, number, number] | null, [number, number, number] | null]; handDreh?: [number | null, number | null] }
 export const COCKPITS: Record<string, CockpitDef> = {
-  milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
+  // Milan (seit 2026-12-01 Stil 2, cp_milan.py): Seitenknüppel rechts auf der Konsole (griff[1]), zwei Schubhebel links; Anzeigen und Licht in Bernstein.
+  milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/, fill: [0.1, 0.09], griff: [[-0.55, 0.7415, -2.146], [0.554, 0.7222, -2.2106]], fuss: [[-0.55, 0.585, -2.124], [0.554, 0.63, -2.192]], hand: [null, [0.05, 0, 0.09]], handDreh: [null, 0.8], farbe: 'bernstein', ui: 'fein',
+    lampen: [[0, 0.78, -2.55, 0xffd9a8, 3.0], [0, 1.5, -2.35, 0xe8ecff, 2.2], [-0.45, 0.86, -2.17, 0xfff0dc, 1.8], [0.45, 0.86, -2.17, 0xfff0dc, 1.8]] },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
   // Kranich: Cockpit steckt im Schiffsmodell (Kennung „ ~cp“, sichtbar von außen und beim Laufen); in der Ich-Sicht dieselben Teile mit gebackenem
   // Licht aus KranichCockpit.glb (asset-src/neu/kranich/kra_export_cockpit.py). Der Innenraum hinter der Tür bleibt sichtbar.
@@ -523,6 +525,14 @@ function pilotSitz(C: CockpitDef, g: THREE.Group): Sitz | null {
     fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], ebene: BODY_LAYER, ohneKopf: true, lehne: T.lehne, faust: T.faust, handDreh: T.dreh, handDrehJe: C.handDreh,
     handQ: [new THREE.Quaternion(), new THREE.Quaternion()], material: C.stil === 2 ? m => pilotMaterial(m, U.inv) : undefined });
 }
+/** Sitzhaltung des Piloten für eine fremde Figur im Innenraum desselben Schiffs (net.ts: der Besitzer am Steuer, gesehen vom Gast an Bord).
+ *  body: Rahmen in Schiffskoordinaten (der Innenraum). Ohne Griffpunkte im Cockpit gibt es keine Sitzfigur. */
+export function sitzFuer(cls: string, body: THREE.Object3D): Sitz | null {
+  const C = COCKPITS[cls]; if (!C || !C.griff) return null;
+  const [ax, ay, az] = C.auge, T = PILOT_TUNE, h = (i: number) => { const o = C.hand?.[i] || T.hand; return new THREE.Vector3(C.griff![i][0] + (i ? 1 : -1) * o[0], C.griff![i][1] + o[1], C.griff![i][2] + o[2]); };
+  return { body, neu: true, seat: new THREE.Vector3(ax + T.sitz[0], ay + T.sitz[1], az + T.sitz[2]), wheel: new THREE.Vector3(), haende: [h(0), h(1)],
+    fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], lehne: T.lehne, faust: T.faust, handDreh: T.dreh, handDrehJe: C.handDreh };
+}
 // Steuerknüppel bewegen sich mit dem Flug: rechts Nicken und Gieren (aus der Drehung des Schiffs), links Schub und Seitwärtsschub.
 // Der Shader dreht die Flächen der Griffe um ihren Fußpunkt (cockpitStil2.ts), die Hände des Piloten folgen (fahrer.ts arme).
 const KN = { yaw: 0, pitch: 0, w: [[0, 0], [0, 0]] as [number, number][], neu: true };      // w: je Knüppel [Kippen vor/zurück, Kippen links/rechts] in Bogenmaß
@@ -570,7 +580,7 @@ export function cockpitUpdate(dt: number, flug: boolean) {
   if (!sicht) { if (sitz) { pilotWeg(); sitz = null; } KN.neu = true; return; }
   { const ps = pilotSitz(C, grp!); if (ps) pilotUpdate(ps, dt); if (C.stil === 2) knueppel(C, ps, dt); }
   bodyPass.on = true;
-  stilJetzt = C.stil; uiFein = C.ui === 'fein'; palette(C.stil, C.farbe); lichtFarbe(C.farbe);
+  stilJetzt = C.stil; uiFein = C.ui === 'fein'; palette(C.stil, C.farbe); feinFarbe(C.farbe); lichtFarbe(C.farbe);
   U.fill.value = C.fill ? C.fill[world.surface ? 1 : 0] * CP_TUNE.fill2 : world.surface ? CP_TUNE.fillPlanet : CP_TUNE.fillAll; U2.kaltK.value = CP_TUNE.kalt; U2.warmK.value = CP_TUNE.warm; U.abrieb.value = CP_TUNE.abrieb; U.ao.value = CP_TUNE.ao; U.schein.value = CP_TUNE.schein * (world.surface ? 0.6 : 1);      // im All mehr Kabinenlicht als am Tag über einem Planeten
   schirmeZeichnen(dt);
 }

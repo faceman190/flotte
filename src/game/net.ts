@@ -12,7 +12,7 @@ import type { ItemId, RockKind } from '../data/items';
 import { SHIP } from './player';
 import { ROVER, buildRover } from './surface';
 import { buildFahrzeug, fzLaden, fzBereit, normFz, FZ, type FzId, type RoverNeu } from '../models/rover';
-import { IN, syncOtherPilots, bordWelt, enterShip, leaveShip, interiorHooks, walkFree, folgeGast, buchtFahrt, buchtSchiff } from './interior';
+import { IN, syncOtherPilots, bordWelt, bordLokal, bordRaum, enterShip, leaveShip, interiorHooks, walkFree, folgeGast, buchtFahrt, buchtSchiff, buchtRampe } from './interior';
 import { HB, buchtFremd, buchtHooks, buchtEinladung } from './hangarbucht';
 import { turmFremd, GUN, schuetzeAus } from './turm';
 import { hasMeshRoom, meshRoomReady, loadMeshRoom } from './meshRoom';
@@ -21,7 +21,7 @@ import { FOOT, footTargets, footOff } from './onfoot';
 import { DUN, syncMinePilots } from './dungeon';
 import { newRemoteFig, driveRemote, dropRemote, gearFromNet, readNetFlags, netFlags, lookToNet, type RemoteFig } from './avatar';
 import { coopNet, coopReceive, onCoop, coopSend, pack } from './coop';
-import { Fahrer } from './fahrer';
+import { Fahrer, type Sitz } from './fahrer';
 import { koerper, koerperWeg } from './koerper';
 import { setFieldMates } from './fieldfight';
 import { buildShipModel, type ShipModel } from '../models/playerShips';
@@ -48,6 +48,7 @@ export interface Remote {
   ship: ShipModel | null; rover: THREE.Group | null;
   rv?: RoverNeu | null; rk?: string; vv?: (string | number)[] | null; fahrer?: Fahrer;      // fahrer: Sitzfigur im Wiesel (seit 2026-11-25)      // Bodenfahrzeug aus Blender (Art, Lage, Tempo, Lenkung; seit 2026-11-24)
   ls?: number[] | null; dy?: number;      // gelandetes Schiff [x, y, z, Kurs, pitch, roll] (seit 2026-11-25, Neigung seit 2026-11-26); dy: Unterschied der Bodenhöhe hier gegenüber dem Absender
+  bfig?: RemoteFig; bsitz?: Fahrer; bsitzM?: Sitz | null; braum?: THREE.Object3D | null;      // an Bord desselben Schiffs (seit 2026-12-01): Figur im Innenraum bzw. Sitzfigur am Steuer, und der Raum, an dem sie hängen
   z?: number | null; leiter?: { g: THREE.Group | null };      // bewegliche Teile (Bits 1 Fahrwerk, 2 Rampe, 4 Kanzel, 8 Leiter) und die Leiter dazu
   tv?: THREE.Vector3; tt?: number;      // geschätzte Fahrt und Zeit des letzten Stands (seit 2026-11-26: Flug zwischen den Meldungen weiterrechnen)
   tp: THREE.Vector3; tq: THREE.Quaternion; seen: number; fig?: RemoteFig;   // fig: Figur zu Fuß auf dem Planeten
@@ -180,7 +181,7 @@ function onMsg(m: any) {
 quartierHooks.piloten = () => pilotsHere().map(r => ({ id: r.id, name: r.name }));
 quartierHooks.einladen = (id, deko) => { if (NET.status !== 'online') return false; sendMsg({ t: 'qi', to: id, deko }); return true; };
 function disposeObj(o: THREE.Object3D) { scene.remove(o); o.traverse((c: any) => { if (c.isMesh && !c.userData.shared) c.geometry?.dispose(); }); }
-function removeRemote(id: number) { const r = remotes.get(id); if (!r) return; koerper('rs' + id, null); koerper('rv' + id, null); r.leiter?.g?.removeFromParent(); r.fahrer?.frei(); if (r.fig) dropRemote(r.fig); if (r.ship) disposeObj(r.ship.g); if (r.rover) disposeObj(r.rover); remotes.delete(id); }
+function removeRemote(id: number) { const r = remotes.get(id); if (!r) return; koerper('rs' + id, null); koerper('rv' + id, null); r.leiter?.g?.removeFromParent(); r.fahrer?.frei(); r.bsitz?.frei(); if (r.bfig) dropRemote(r.bfig); if (r.fig) dropRemote(r.fig); if (r.ship) disposeObj(r.ship.g); if (r.rover) disposeObj(r.rover); remotes.delete(id); }
 function clearRemotes() { for (const id of [...remotes.keys()]) removeRemote(id); syncOtherPilots([]); koerperWeg('rs'); koerperWeg('rv'); }
 
 // Was gerade sichtbar ist: Schiff, Rover oder nichts (zu Fuß in der Station, angedockt)
@@ -217,7 +218,7 @@ function sendState() {
   const s = myState(), p = s.m === 'schiff' || s.m === 'eva' ? P : s.o.position, q = s.o.quaternion;
   // zu Fuß in einer Station (nicht im eigenen Schiff): Position im Stationsraum mitschicken
   const bw = s.m === 'bord' && !IN.mitflug ? bordWelt() : null;      // an Bord eines gelandeten Schiffs (eigenes oder als Gast): Lage in der Welt
-  const w = bw ? ['bw', ...pack(bw.x, bw.y, bw.z, bw.yaw)] : s.m === 'eva' ? ['eva', EVA.x, EVA.y, EVA.z, EVA.yaw] : DUN.active && DUN.e ? [DUN.e.id, DUN.x, DUN.z, DUN.yaw] : IN.active && IN.station && !IN.ship ? [ortKennung(IN.station.id), IN.x, IN.z, IN.yaw, IN.fy + IN.jy] : null;      // Station: fünfter Eintrag = Höhe (Rampen, Sprung)
+  const w = bw ? ['bw', ...pack(bw.x, bw.y, bw.z, bw.yaw)] : s.m === 'eva' ? ['eva', EVA.x, EVA.y, EVA.z, EVA.yaw] : DUN.active && DUN.e ? [DUN.e.id, DUN.x, DUN.z, DUN.yaw] : IN.active && IN.station && !IN.ship ? [ortKennung(IN.station.id), IN.x, IN.z, IN.yaw, IN.fy + IN.jy] : bordFeld(s.m);      // Station: fünfter Eintrag = Höhe (Rampen, Sprung)
   // Bodenfahrzeug: Art, Tempo, Lenkung, Lage und Drehung des Modells (auch wenn der Pilot daneben zu Fuß ist)
   const rm = world.surface && ROVER.active && ROVER.model ? ROVER.model.g : null;
   const v = rm ? [ROVER.kind, ROVER.speed, ROVER.steer, rm.position.x, rm.position.y, rm.position.z, rm.quaternion.x, rm.quaternion.y, rm.quaternion.z, rm.quaternion.w] : undefined;
@@ -225,6 +226,32 @@ function sendState() {
   const ls = world.surface && (ROVER.active || DUN.active || s.m === 'bord' || s.m === 'fuss') ? [ROVER.ship.x, ROVER.ship.y, ROVER.ship.z, ROVER.ship.yaw, world.ground ? world.ground(ROVER.ship.x, ROVER.ship.z) : ROVER.ship.y, (ROVER.ship.pitch || 0) * 180 / Math.PI, (ROVER.ship.roll || 0) * 180 / Math.PI] : undefined;      // 6./7.: Neigung in Grad (seit 2026-11-26; der Server rundet auf 0,01)
   const gr = P.gear || {}, g = [gr.helm || '', gr.anzug || '', gr.rucksack || '', viewModelId(gr.waffe), netFlags(), lookToNet(), String(P.figur ?? 1), gr.weste || '', gr.handschuh || '', gr.stiefel || '', P.gesicht || ''];      // 11.: Gesicht (Code, seit 2026-11-27)
   sendMsg({ t: 'st', p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], s: Math.hypot(P.vx, P.vy, P.vz), cls: P.cls, paint: P.paint, m: s.m, w, d: myStation(), g, v, ls, z: schiffsTeile() });
+}
+// An Bord (seit 2026-12-01): Wer in einem Schiff steht, schickt seine Lage in Schiffskoordinaten, wer sein Schiff vom Sitz aus fliegt, nur die Meldung
+// „am Steuer“. Erstes Feld: 'sb' bzw. 'sp' + Kennung des Besitzers. So sehen sich Besitzer und Gäste im Hangar und im Flug an Bord (vorher schickte
+// dort niemand eine Lage; nur gelandet auf Planeten gab es 'bw' in Weltkoordinaten). Das Feld w gab es schon, der Server reicht es unverändert durch.
+function bordFeld(m: string) {
+  const b = bordLokal();
+  if (b) return ['sb' + (b.gast || NET.id), b.x, b.y, b.z, b.yaw];
+  return m === 'schiff' && G.mode === 'play' && !world.surface && hasInterior(P.cls) ? ['sp' + NET.id, 0, 0, 0, 0] : null;
+}
+/** Sitzhaltung des Piloten für eine Figur im Innenraum (main.ts setzt sie aus cockpit.ts; hier kein Import, cockpit.ts hängt an vielen Modulen) */
+export const netSitz = { fuer: (_cls: string, _body: THREE.Object3D): Sitz | null => null };
+function bordFiguren(r: Remote, dt: number) {
+  const k0 = r.w && r.w.length >= 5 ? String(r.w[0]) : '', art = k0.slice(0, 2), an = art === 'sb' || art === 'sp' ? +k0.slice(2) : 0;
+  const raum = an ? bordRaum() : null, ich = raum ? IN.ship?.gast || NET.id : 0;
+  if (!an || !raum || an !== ich) { if (r.bfig?.av) dropRemote(r.bfig); r.bsitz?.zeigen(false); return; }
+  if (r.braum !== raum) { if (r.bfig) dropRemote(r.bfig); r.bsitz?.weg(); r.bsitzM = undefined; r.braum = raum; }      // neuer Raum (ein- oder umgestiegen): Figuren neu einhängen
+  if (art === 'sb') {
+    const f = r.bfig || (r.bfig = newRemoteFig()), ng = gearFromNet(r.g);
+    f.gear = ng.gear; f.wid = ng.wid; f.tracht = ng.tracht; readNetFlags(f, r.g?.[4]); f.ohneWaffe = false; f.air = false;
+    f.tx = +r.w![1]; f.ty = +r.w![2]; f.tz = +r.w![3]; f.yaw = +r.w![4];
+    driveRemote(raum, f, dt); r.bsitz?.zeigen(false);
+  } else {
+    if (r.bfig?.av) dropRemote(r.bfig);
+    if (r.bsitzM === undefined) r.bsitzM = netSitz.fuer(r.cls, raum);
+    if (r.bsitzM) (r.bsitz || (r.bsitz = new Fahrer(() => gearFromNet(r.g).tracht))).update(r.bsitzM, dt);
+  }
 }
 // Bewegliche Teile des eigenen Schiffs, wie main.ts sie gerade stellt (gltfShips.ts merkt sich den Wunsch, ausstieg.ts die Leiter)
 function schiffsTeile() { const u = SHIP.g.userData; return (u.zGear ? 1 : 0) | (u.zDoors ? 2 : 0) | (u.zKanzel ? 4 : 0) | (LEITER.an ? 8 : 0); }
@@ -271,6 +298,8 @@ export function netUpdate(dt: number) {
       else { f.ohneWaffe = false; f.tx = r.tp.x; f.ty = r.tp.y; f.tz = r.tp.z; f.yaw = new THREE.Euler().setFromQuaternion(r.tq, 'YXZ').y; }
       driveRemote(scene, f, dt);
     } else if (r.fig) dropRemote(r.fig);
+    bordFiguren(r, dt);
+    if (r.id === HB.id && r.m === 'innen' && buchtFremd()) buchtRampe(r.z == null || !!(r.z & 2), dt);      // in seiner Bucht: die Rampe steht wie bei ihm (offen oder zu)
   }
   gastZiele(dt);
 }
@@ -464,6 +493,20 @@ function driveRemoteRover(r: Remote, dt: number, k: number) {
   if (r.m === 'rover' && m.seat) (r.fahrer || (r.fahrer = new Fahrer(() => gearFromNet(r.g).tracht))).update(m, dt);
   else r.fahrer?.zeigen(false);
   (m.beacon.material as THREE.SpriteMaterial).opacity = Math.sin(performance.now() / 160) > 0 ? 1 : 0.2;
+}
+/** Piloten, denen man etwas geben kann (trade.ts „Geben“): in derselben Station, an Bord desselben Schiffs oder näher als 1 km */
+export function nahePiloten() {
+  const st = myStation(), ich = myState(), mp = ich.m === 'schiff' || ich.m === 'eva' ? P : ich.o.position, out: { id: number; name: string; wo: string; station: boolean }[] = [];
+  for (const r of remotes.values()) {
+    if (st && r.d === st) { out.push({ id: r.id, name: r.name, wo: 'in dieser Station', station: true }); continue; }
+    if (st || r.d) continue;      // einer von beiden ist in einer Station, der andere nicht
+    if (r.bfig?.av || r.bsitz?.holder?.visible) { out.push({ id: r.id, name: r.name, wo: 'an Bord', station: false }); continue; }
+    const fig = (r.m === 'fuss' || r.m === 'eva' || r.m === 'bord') && r.fig?.av ? r.fig : null, o = fig ? null : r.m === 'rover' && r.rover ? r.rover : r.ship?.g;
+    if (!fig && (!o || !o.visible)) continue;
+    const p = fig || o!.position, d = Math.hypot(p.x - mp.x, p.y - mp.y, p.z - mp.z);
+    if (d < 1000) out.push({ id: r.id, name: r.name, wo: `${Math.round(d)} m entfernt`, station: false });
+  }
+  return out;
 }
 // Für Anzeigen: wo sind die anderen gerade sichtbar?
 export function remoteMarkers() {

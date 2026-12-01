@@ -349,7 +349,7 @@ Kamerafahrten in der Spielwelt, dazu eingeblendete Texttafeln:
 | 1 | Quartier, Bastion | Weckruf über den Funk. Achterberg: „Aufstehen, Kadett. Heute wird geflogen.“ Man bekommt das **Flottenband** (noch als Kadettenversion). | Laufen, Flottenband öffnen (B) |
 | 2 | Hangardeck | Achterberg wartet an der Falke. Kurze Ansprache über den Eid. | Mit E einsteigen |
 | 3 | Start | Lotse Brummer gibt die Startfreigabe. Man fliegt drei Wegpunkte ab. | Flugsteuerung, Ablegen |
-| 4 | Asteroidenfeld Heimstatt | „Die Flotte lebt von Erz.“ Scannen, dann 10 Einheiten Eisenerz abbauen. | Scanner (R), Laser, Fracht |
+| 4 | Asteroidenfeld Heimstatt | „Die Flotte lebt von Erz.“ Scannen, dann 8 Einheiten Erz abbauen (jede Sorte zählt, seit 01.12.2026). | Scanner (R), Laser, Fracht |
 | 5 | Frachterroute | Notruf: Ein Ferrox-Späher greift den Frachter „Kompass“ an. Achterberg: „Das ist keine Übung mehr.“ | Waffen wechseln, Kampf |
 | 6 | Bastion | Zurück, andocken, das Erz verkaufen. | Andocken, Markt |
 | 7 | Bastion | **Vereidigung** als Szene: Ratsherr Hollweg spricht, die Crew spricht den Eid. Man wird in die Crew aufgenommen und bekommt das volle Flottenband und 300 Credits. Danach ist das Spiel offen. Kapitel 1 kündigt sich an: Brummer meldet ein seltsames Signal aus dem Sonnenfeld. | – |

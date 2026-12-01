@@ -4,6 +4,7 @@ import { deposit } from './fleet';
 import { NET, netHooks, sendMsg, myStation, pushSave } from './net';
 import { radio } from '../ui/radio';
 import { snd } from '../core/audio';
+import { onCoop, coopSend } from './coop';
 
 // =====================================================================================
 // Handel zwischen Piloten (Client)
@@ -135,4 +136,62 @@ netHooks.trade = (m: any) => {
   }
   changed();
 };
+// =====================================================================================
+// Geben (seit 2026-12-01). Spieltest: „Handel ist noch sehr umständlich zwischen Spielern“ (Anfrage, Annahme, zwei Angebote, zwei Bestätigungen,
+// nur in derselben Station). Wer einem Mitspieler nur etwas zustecken will, gibt es jetzt direkt ab: Pilot wählen, Menge wählen, abgeben.
+// Kein Ja der Gegenseite nötig (sie verliert nichts). Erlaubt in derselben Station, an Bord desselben Schiffs oder näher als 1 km (net.ts nahePiloten).
+// Ablauf über Koop-Meldungen (der Server reicht sie im Raum weiter und ist unverändert): 'gf' Angebot → der Empfänger bucht, was bei ihm Platz hat,
+// und meldet es mit 'gk' zurück → erst dann bucht der Geber genau das ab. Kommt binnen 6 s keine Antwort, bleibt alles beim Geber.
+// Waren, die beim Empfänger nicht in den Frachtraum passen, gehen in sein Stationslager; ohne Station nimmt er nur, was passt.
+// =====================================================================================
+export const GIFT = { to: 0, name: '', items: {} as Partial<Record<ItemId, number>>, cr: 0, wait: 0, nr: '' };
+export function giftStart(id: number, name: string) { GIFT.to = id; GIFT.name = name; GIFT.items = {}; GIFT.cr = 0; GIFT.wait = 0; TRADE.last = ''; changed(); }
+export function giftCancel() { GIFT.to = 0; GIFT.wait = 0; changed(); }
+export function giftSet(k: ItemId | 'cr', n: number) {
+  if (!GIFT.to || GIFT.wait) return;
+  if (k === 'cr') GIFT.cr = Math.max(0, Math.min(Math.floor(P.credits), Math.floor(n) || 0));
+  else { const v = Math.max(0, Math.min(P.cargo[k] || 0, Math.floor(n) || 0)); if (v) GIFT.items[k] = v; else delete GIFT.items[k]; }
+  changed();
+}
+const teile = (o: Offer) => [...ITEM_IDS.filter(k => o.items[k]).map(k => `${o.items[k]}× ${ITEMS[k].n}`), ...(o.cr ? [`${o.cr} Cr`] : [])].join(', ');
+export function giftSend() {
+  if (!GIFT.to || GIFT.wait || NET.status !== 'online') return;
+  for (const k of ITEM_IDS) if ((GIFT.items[k] || 0) > (P.cargo[k] || 0)) GIFT.items[k] = P.cargo[k] || 0;
+  GIFT.cr = Math.min(GIFT.cr, Math.floor(P.credits));
+  if (!offerCount(GIFT) && !GIFT.cr) { TRADE.last = 'Noch nichts ausgewählt.'; changed(); return; }
+  const nr = GIFT.nr = Math.random().toString(36).slice(2, 10); GIFT.wait = performance.now();
+  coopSend('gf', { an: GIFT.to, i: nr, items: GIFT.items, cr: GIFT.cr, n: P.name });
+  setTimeout(() => { if (GIFT.wait && GIFT.nr === nr) { GIFT.wait = 0; TRADE.last = `${GIFT.name} hat nicht geantwortet. Nichts wurde abgegeben.`; changed(); } }, 6000);
+  changed();
+}
+onCoop('gf', (m: any) => {      // jemand gibt mir etwas
+  if (+m.an !== NET.id) return;
+  const o = cleanIn(m), cap = stats().cargo, st = myStation(), got = empty(), name = String(m.n || 'Ein Pilot').slice(0, 24);
+  let lager = 0, zurueck = 0;
+  for (const k of ITEM_IDS) {
+    const n = Math.min(o.items[k] || 0, 9999); if (!n) continue;
+    const fit = Math.max(0, Math.min(n, cap - cargoUsed()));
+    P.cargo[k] += fit;
+    if (n > fit && st) { deposit(st, k, n - fit); lager += n - fit; }
+    const genommen = st ? n : fit; zurueck += n - genommen;
+    if (genommen) got.items[k] = genommen;
+  }
+  got.cr = Math.min(o.cr, 10000000); P.credits += got.cr;
+  coopSend('gk', { an: +m.from, i: String(m.i || '').slice(0, 12), items: got.items, cr: got.cr, n: P.name });
+  if (!offerCount(got) && !got.cr) { radio('HANDEL', `${name} wollte dir etwas geben, aber dein Frachtraum ist voll.`, '#ffb347'); return; }
+  TRADE.last = `${name} hat dir ${teile(got)} gegeben.${lager ? ` ${lager} Einheiten liegen im Stationslager.` : ''}${zurueck ? ` ${zurueck} Einheiten passten nicht in den Frachtraum und blieben bei ${name}.` : ''}`;
+  radio('HANDEL', TRADE.last, '#ffb347');
+  saveGame(); pushSave(true); snd(660, 0.12, 'sine', 0.05, 400); changed();
+});
+onCoop('gk', (m: any) => {      // der Empfänger hat gebucht: jetzt bei mir abbuchen
+  if (+m.an !== NET.id || !GIFT.wait || String(m.i) !== GIFT.nr) return;
+  const o = cleanIn(m), weg = empty();
+  for (const k of ITEM_IDS) { const n = Math.min(o.items[k] || 0, GIFT.items[k] || 0, P.cargo[k] || 0); if (n) { P.cargo[k] -= n; weg.items[k] = n; } }
+  weg.cr = Math.min(o.cr, GIFT.cr, Math.floor(P.credits)); P.credits -= weg.cr;
+  const wollte = offerCount(GIFT), ging = offerCount(weg);
+  TRADE.last = ging || weg.cr ? `An ${GIFT.name} abgegeben: ${teile(weg)}.${ging < wollte ? ` ${wollte - ging} Einheiten passten bei ${GIFT.name} nicht in den Frachtraum.` : ''}` : `Bei ${GIFT.name} ist kein Platz im Frachtraum. Nichts wurde abgegeben.`;
+  radio('HANDEL', TRADE.last, '#ffb347');
+  GIFT.to = 0; GIFT.wait = 0; GIFT.items = {}; GIFT.cr = 0;
+  saveGame(); pushSave(true); snd(660, 0.12, 'sine', 0.05, 400); changed();
+});
 netHooks.lost = () => { const was = TRADE.open; reset(); TRADE.ask = null; TRADE.sent = null; if (was) TRADE.last = 'Verbindung verloren, Handel abgebrochen.'; changed(); };

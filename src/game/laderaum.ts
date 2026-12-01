@@ -216,8 +216,8 @@ export function aufsetzen(x: number, z: number, yaw: number, landeH: number, hAt
 /** Heckrampe des eigenen Schiffs in Schiffskoordinaten (zum Begehen, meshRoom.ts): Innenkante z0/y0, Spitze z1/y1, halbe Breite hw */
 export function rampeLokal() { const R = raum(); return R ? { hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1 } : null; }
 /** alle Rampen (Heck s = +1, Bug s = −1) in Schiffskoordinaten: Innenkante z0/y0, Spitze z1/y1 */
-export function rampenLokal() {
-  const R = raum(); if (!R) return [];
+export function rampenLokal(fremd?: string) {      // fremd: Modellname eines anderen Schiffs (Gast an Bord, interior.ts); sonst das eigene
+  const R = fremd !== undefined ? RAEUME[fremd] || null : raum(); if (!R) return [];
   const out: { hw: number; z0: number; z1: number; y0: number; y1: number; s: 1 | -1 }[] = [{ hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1, s: 1 }];
   if (R.bug) out.push({ hw: R.bug.hw, z0: R.bug.tuer, z1: R.bug.z1, y0: R.bug.y0, y1: R.bug.y1, s: -1 });
   return out;

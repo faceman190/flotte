@@ -321,14 +321,31 @@ function stellen(rig: DoorRig, target: (grp: string) => number, dt: number) {
     const cur = rig.p[g] ?? target(g), want = target(g), d = step / rig.cfg.dur[g];
     rig.p[g] = want > cur ? Math.min(want, cur + d) : Math.max(want, cur - d);
   }
+  posieren(rig);
+}
+function posieren(rig: DoorRig) {
   for (const { d, pivot } of rig.parts) {
-    const k = ease((rig.p[d.grp] - d.t0) / (d.t1 - d.t0));
+    const k = ease(((rig.p[d.grp] ?? 0) - d.t0) / (d.t1 - d.t0));
     if (d.angle !== undefined) { const a = d.angle * (d.inv ? 1 - k : k); pivot.rotation.set(0, 0, 0); pivot.rotation[d.axis || 'x'] = a; }
     if (d.slide) {
       const f = d.retract ? 1 - k : k; pivot.position.set(d.slide[0] * f, d.slide[1] * f, d.slide[2] * f);      // unter einem Gelenk: im Rahmen des Gelenks
-      if (d.retract) pivot.visible = rig.p[d.grp] > d.t0;      // eingezogene Leiter steckt im Schacht hinter dem Deckel
+      if (d.retract) pivot.visible = (rig.p[d.grp] ?? 0) > d.t0;      // eingezogene Leiter steckt im Schacht hinter dem Deckel
     }
   }
+}
+/** Für Messungen (Standhöhe im Hangar, interior.ts measure): das Modell kurz in die Standlage bringen (Fahrwerk aus, Rampen, Luken und Leiter zu),
+ *  fn ausführen und den alten Zustand wiederherstellen. Ohne das hing die Standhöhe davon ab, was beim Messen gerade ausgefahren war:
+ *  Fahrwerk noch eingezogen → Schiff zu tief (Räder im Boden), Rampe offen → zu hoch (seit 2026-12-01). */
+export function inStandlage<T>(root: THREE.Object3D, fn: () => T): T {
+  const rigs: DoorRig[] = [];
+  for (const k of ['gearRig', 'doors'] as const) { let r = root.userData[k] as DoorRig | null | undefined; if (r === undefined) r = root.userData[k] = rigDoors(root, k === 'gearRig'); if (r) rigs.push(r); }
+  const alt = rigs.map(r => r.p);
+  for (const r of rigs) { r.p = {}; for (const gr of Object.keys(r.cfg.dur)) r.p[gr] = 0; posieren(r); }
+  root.updateMatrixWorld(true);
+  const out = fn();
+  rigs.forEach((r, i) => { r.p = alt[i]; posieren(r); });
+  root.updateMatrixWorld(true);
+  return out;
 }
 // Fahrwerk: im Flug eingezogen, am Boden ausgefahren. Modelle mit Fahrwerksgelenken (Milan) fahren es aus und ein (dt = Spielzeit des Bildes,
 // beim ersten Aufruf sofort im Zielzustand); ältere Modelle blenden die Netze mit dem Material „gear“ nur ein und aus.
