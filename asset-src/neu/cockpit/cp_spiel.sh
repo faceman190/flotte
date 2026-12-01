@@ -9,7 +9,7 @@ cd "$D"
 "$BL" -b --python cp_kormoran.py > cp-konsole-kormoran.txt 2>&1
 "$BL" -b CockpitKormoran.blend --python cp_export.py -- Kormoran 0.14 >> cp-konsole-kormoran.txt 2>&1; cat cp-kormoran-export.txt
 "$BL" -b --python cp_wuerger.py > cp-konsole-wuerger.txt 2>&1
-"$BL" -b CockpitWuerger.blend --python cp_export.py -- Wuerger >> cp-konsole-wuerger.txt 2>&1; cat cp-wuerger-export.txt
+"$BL" -b CockpitWuerger.blend --python cp_export.py -- Wuerger 0.09 3 >> cp-konsole-wuerger.txt 2>&1; cat cp-wuerger-export.txt
 "$BL" -b --python cp_elster.py > cp-konsole-elster.txt 2>&1
 "$BL" -b CockpitElster.blend --python cp_export.py -- Elster >> cp-konsole-elster.txt 2>&1; cat cp-elster-export.txt
 "$BL" -b --python cp_wisent.py > cp-konsole-wisent.txt 2>&1
