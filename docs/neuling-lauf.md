@@ -23,7 +23,7 @@ nicht von einem Menschen nachgespielt. Die Kleinigkeiten ab Nr. 8 stehen im näc
 
 ## Kleinigkeiten behoben am 1.12.2026 (zweite Runde, auf test)
 
-Von den 17 Kleinigkeiten (Nr. 8 bis 24) sind 16 erledigt, Nr. 24 ist eingegrenzt und offen. Geprüft im Testfenster mit gezielten Skripten und mit dem Bot
+Von den 17 Kleinigkeiten (Nr. 8 bis 24) waren in dieser Runde 16 erledigt; Nr. 24 kam am selben Tag in einer dritten Runde dazu. Geprüft im Testfenster mit gezielten Skripten und mit dem Bot
 (Prolog bis Kapitel 5 ohne Eingriff, ohne Fehlermeldung), nicht von einem Menschen nachgespielt. Im verborgenen Testfenster läuft kein Ton:
 Wie die geänderte Reihenfolge der Sätze mit den Aufnahmen klingt (Nr. 9, Nr. 20), ist nicht gehört.
 
@@ -45,7 +45,7 @@ Wie die geänderte Reihenfolge der Sätze mit den Aufnahmen klingt (Nr. 9, Nr. 2
 | 21 | Wer durch ein Tor nach Heimstatt kommt, hört „Torwache Sonnenfeld an ankommendes Schiff. Willkommen in Heimstatt. Gute Heimkehr, Pilot.“ Der alte Gruß bleibt für den Abflug. Je Tor ein fester Satz, nicht vertont. | `sektor3.ts` `TW_ANKUNFT` | Ankunft und Abflug |
 | 22 | Der Wegweiser zeigt auf den Platz vor dem Tresen und führt um Möbel herum, die im Weg stehen. Kurz hinter einer Tür zeigt er nicht mehr zurück auf die Tür. | `interior.ts` `umHindernis`, `deck.ts` `routeZ` | sieben Startpunkte im Handelskontor: am Tresen angekommen, kein Tisch berührt. Mit einem Skript in gerader Linie gegangen, nicht mit der Spielfigur. |
 | 23 | Ursache war gefunden und am selben Tag behoben: Die Übungsdrohnen der Akademie standen rechnerisch in der Bastion, die Raketenerfassung sprang auf sie an. | `akademie.ts` | nicht neu geprüft |
-| 24 | **Offen.** Das Flimmern gibt es wirklich: Vom Stellplatz aus liegt vor dem Hangartor (ab rund 50 m) ein Band aus einzelnen hellen Bildpunkten am Boden, das sich bei jedem Schritt ändert. Es sind zwei Dinge: die türkisen Bodenfeuer (gewollt, dort nur noch wenige Bildpunkte groß) und weiße Einzelpunkte auf den beleuchteten Flächen. Ausgeschlossen: Tiefenfehler (Nahgrenze mal 20 ändert nichts), fehlende Texturstufen, Leuchten ohne Fernabblendung, Spiegelung und Rauheit. Kantenglättung ist an. Die Quelle der weißen Punkte habe ich nicht gefunden. | Hangar der Bastion (Lichtraum 2) | Einzelbilder mit Schritten von 6 cm |
+| 24 | Behoben am 1.12. (dritte Runde, auf test). Die weißen Punkte waren die Fassungen der Bodenfeuer und andere Kleinteile vor dem Hangartor: Sie tragen das Licht ihrer Lampe (über 16, der Boden daneben 2 bis 4) und sind dort kleiner als ein Bildpunkt. Jetzt ist ihr Licht in der Ferne gedeckelt. Dazu ein zweiter Fehler: Am Rand der Bodenflächen holte sich ein Bildpunkt das Licht einer fremden Stelle der Lichtkarte (dunkle und helle Striche). Die türkisen Bodenfeuer selbst bleiben, sie sind gewollt. Einzelheiten: `docs/lichtraum2.md`, „Flimmern am Hangarboden“. | `deck.ts` `l2Materials` | Einzelbilder mit Schritten von 6 cm, vorher und nachher; Bot ohne Fehler. Nicht im sichtbaren Fenster in Bewegung gesehen. |
 
 ## Methode und was sie nicht abdeckt
 
