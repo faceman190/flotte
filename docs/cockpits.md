@@ -14,7 +14,52 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Elster | 2, eigene Form, Petrol | `ElsterCockpit.glb` | `asset-src/neu/cockpit/cp_elster.py` |
 | Wisent | 2, Brücke, Weiß | `WisentCockpit.glb` (Brücke hinten aus dem Modell) | `asset-src/neu/cockpit/cp_wisent.py` |
 
-## Würger: eigene Jäger-Form (seit 30.11.2026)
+## Würger-Studie „Form statt Textur“ (seit 01.12.2026, ersetzt die Fassung unten)
+
+Der Nutzer war mit dem Look noch nicht zufrieden und zeigte ein Jäger-Cockpit aus Star Citizen als Maßstab. Ein fremdes Cockpit wird nicht 1:1 nachgebaut; übernommen sind die Mittel, die den Look ausmachen (auf dem Vorbild sind kaum Texturen zu sehen): weiche, mehrstufige Fasen, ein sichtbares Tragwerk in Akzentfarbe, geschichtete Felder mit Schrauben, Mechanik zum Anfassen, Aufkleber, dunkle Kabine.
+
+![Würger-Studie, Blick nach links](bilder/wuerger-studie-links.jpg)
+![Würger-Studie, Blick nach unten](bilder/wuerger-studie-unten.jpg)
+
+| Was | Wie |
+|---|---|
+| Feinbaukasten | `asset-src/neu/cockpit/cp_fein.py`: `block`/`profil`/`balken` (mehrstufige Fasen), `koerper` (geformte Körper aus Superellipsen-Schnitten: Griffe, Gehäuse), `traeger` mit Langlöchern, `knoten` (Knotenblech mit Bolzen), `bolzen`, `bolzenreihe`, `feld` (eingelassen), `rippen` (geriffelter Rand), `drehgeber`, `kabelbaum`, `aufkleber` |
+| Aufkleber | `scripts/build-cockpit-aufkleber.mjs` zeichnet einen Atlas (SVG → `asset-src/tex-world/cp_aufkleber@2048.png`, 29 eigene Zeichen: Warndreiecke, Streifen, Rettung, Schilder, Bastion-Zeichen, Kennung) und `cp-aufkleber.json` mit den Feldern. Im Spiel Material „Aufkleber“ (Textur mit Alpha, knapp über der Fläche). |
+| Tragwerk | rotes Fachwerk aus Holmen, Pfosten, Streben und Knotenblechen an beiden Seiten, roter Bogen um den Instrumententräger; dunkle Haut mit eingelassenen Feldern dahinter; Konsolen hängen an Rohren am Fachwerk statt als Kästen bis zum Boden |
+| Instrumente | drei Anzeigen in achteckigen Gehäusen mit geriffelten Rändern (Waffen, Lage, Systeme), darunter Ziel und Antrieb, Funkzeile mit Tastenblock, vier Drehgeber mit Leuchtring, Melderzeile |
+| Steuerung | Schubeinheit: Gehäuse in Aluminiumgrau mit Kulisse, Hebel mit quer liegendem Griff (beweglich); Mittelknüppel mit geformtem Griff auf Kugelgelenk mit Balg (beweglich) |
+| Sitz | Schale, zweifarbige Polster (Anthrazit und Rot), Kopfkasten mit gelb-schwarzer Zugschlaufe, Gurte, Bastion-Zeichen |
+| Licht | `lampen`: Bernstein von den Anzeigen, weiches Weiß von oben, zwei Konsolenlichter; `fill` niedrig (dunkle Kabine) |
+
+- Helle Farben brennen aus: Der Shader verstärkt das gebackene Licht siebenfach (für fast schwarze Flächen ausgelegt). Aluminiumgrau deshalb mit Grundfarbe 0,05, Rot 0,15. Blankes Metall spiegelt die Umgebung und wird fast weiß.
+- 325.000 Dreiecke, Export mit Glätten (`cp_export.py -- Wuerger 0.09 3`).
+- Zweite Runde (01.12.2026) nach Rückmeldung „Formen, Farben und Material, Bildschirme“:
+  - **Bildschirme**: neue Bedienoberfläche `src/game/cockpitUiFein.ts` (`ui: 'fein'` in `COCKPITS`): dünne Linien, kleine Schrift, Kästen mit Eckwinkeln, Segmentbalken, Bogenanzeigen, Kontaktliste, Draufsicht mit Aufhängungen, Betriebsarten; kühles Blau-Weiß, Bernstein und Rot nur für Warnungen. Das Kabinenlicht ist dafür blau-weiß statt Bernstein (kein `farbe`).
+  - **Farben und Material**: Rot dunkler und matt (Grundfarbe 0,07, Rauheit 0,66), Formteile matter, Spiegelung schwächer (`SPIEGEL_TUNE.staerke` 0,6), Polster aus feinem Gewebe (Muster 5 „Stoff fein“ im Shader: Rauten von 4 mm statt der großen Waben).
+  - **Formen**: `traeger()` baut gefräste Doppel-T-Träger (Gurte, Steg, Rippen, Erleichterungslöcher) statt Kästen, Knotenbleche mit Nabe; Anzeigen als einzelne Geräte mit Schattenfuge und Abstandshaltern vor einer Rückwand mit Tragschienen; Rippen und Rohr auf der Wandhaut.
+- Dritte Runde (01.12.2026) nach Rückmeldung „mehr Mühe mit den Seitenpanels und dem Stick“:
+  - **Seitenkonsolen**: statt einzelner Kästen an Rohren je Seite eine durchgehende Wanne am Fachwerk (`konsole(s)` in `cp_wuerger.py`), vorn 18° zum Piloten ansteigend, Rahmen aus hellem Aluminium, rote Laschen zu den Pfosten, Kabelbaum mit Steckern darunter. Darauf je fünf Bedienfelder mit eigener Frontplatte (`bedienfeld()`), Schattenfuge, Schnellverschlüssen, Beschriftung und Feldnummer. Links: Fahrwerk (Hebel mit Radgriff, drei grüne Melder, Bremsgriff), Triebwerk (Wahlschalter, Zündung unter Klappen, Starttasten), Schubeinheit, Trimmung und Licht (Trimmrad, Schieber, Drehknöpfe), Ablage mit Prüfliste. Rechts: Eingabegerät, Funk, Klima mit zwei Rundinstrumenten, Sicherungen (vier Hauptschalter unter Klappen, achtzehn Sicherungen), Kanzel-Notabwurf mit Zuggriff.
+  - **Kleinteile** in `cp_fein.py`: `frontplatte`, `kipp` (mit Schutzklappe), `knopf` (Schürze, Riffelung, Skalenring), `leuchttaste`, `sicherung`, `uhr` (Rundinstrument mit Zifferblatt aus dem Atlas), `griff_t`, `verschluss`. Alle liegen in der X/Z-Ebene und zeigen nach −Y; auf dem Deck stellt `deck(s, y)` bzw. `schraege(s, l)` den Rahmen.
+  - **Aufkleber**: Atlas jetzt 2048 × 2048 mit 73 Zeichen: 24 Beschriftungen (`l_<name>`), Skalenringe, drei Zifferblätter, Stufenskala, Schieberskala, Prüfliste, Kanzel-Warnung, Feldnummern. Nach jeder Änderung am Atlas müssen alle Cockpits, die Aufkleber tragen, neu gebaut werden (die Texturkoordinaten stehen im Netz).
+  - **Knüppel**: Kardangehäuse mit Faltenbalg und Stecker, Schaft mit Klemmring, Griff aus 30 Querschnitten (`griffschnitte()`: Handauflage, drei Fingermulden, Handballenwölbung, kantiger Kopf mit geneigter Rückseite), Trennfuge, Gummieinlagen, Abzug, Hebel vor den Fingern, Daumenauflage; auf dem Kopf eine Bedienfläche mit Kreuzschalter, Kegelschalter, Daumenstick, roter Auslösung. Säule mit Fußflansch, Rippen, Wartungsdeckel und Klemmband.
+  - **Hand am Knüppel**: Die rechte Hand lag bisher mit der Handfläche nach oben neben dem Griff. `COCKPITS` kennt jetzt je Hand `hand` (Versatz des Handgelenks) und `handDreh` (Eindrehen, `Sitz.handDrehJe` in `fahrer.ts`); beim Würger rechts `[0.05, 0.035, 0.045]` und 0,8: Hand umfasst den Griff, Daumen an den Schaltern. Andere Cockpits sind unverändert.
+  - Warnrot und Warngelb für den Würger dunkler (Schutzklappen leuchteten sonst flach). 368.000 Dreiecke.
+
+![Runde 3, Blick über den Knüppel](bilder/wuerger-runde3-vorn.jpg)
+![Runde 3, linke Konsole](bilder/wuerger-runde3-links.jpg)
+![Runde 3, rechte Konsole](bilder/wuerger-runde3-rechts.jpg)
+- Vierte Runde (01.12.2026) nach Rückmeldung „Canopy schöner, Glas und Streben sind sehr einfach, eckig“:
+  - **Ursache**: Die Kanzel des Rumpfs (`asset-src/neu/wuerger/wue_kit.py`) war ein Loft aus 5 Querschnitten mit je 7 Punkten, die Streben ein Drahtgitter über allen Kanten (WIREFRAME); das Glas hatte im Spiel 66 Dreiecke. Das Cockpit kopierte beides aus dem Rumpfmodell.
+  - **Rumpf**: `canopy()` baut jetzt eine glatt gewölbte Haube. Querschnitt als Superellipse (`ring_pts`, Exponent aus dem Verhältnis obere/untere Breite, `canopy_e`), Breite, Scheitel und Wölbung laufen als glatte Kurven (`spl`, überschwingt nicht) durch die alten fünf Stationen, vorn rund auslaufend. Statt des Gitters zwei Spanten (`bogen()`: Windschutzbogen bei x = 7,1 und Spant hinter dem Kopf) und Schienen an der Unterkante (`schlauch()`), alles im eigenen Material „Kanzelrahmen“. Die Verkleidung hinter der Kanzel nutzt denselben Querschnitt. Der Rumpf baut in 2 s, danach `wue_export.py` und `simplify-hard.mjs` wie in `wue_spiel.sh` (Blender-Pfad dort auf 5.3 gestellt). 65.400 Dreiecke (vorher 62.700).
+  - **Maße für das Cockpit**: `wue_kit.py` schreibt `wue-kanzel.json` (Stationen alle 5 cm: x, halbe Breite, z unten, z Scheitel, Exponent; Lage der Spanten). `cp_wuerger.py` liest sie (`kz`, `kpt`, `knorm`; Umrechnung Y = x + 0,375, Z = z − 2,4885) und baut daraus in `kanzel()` das Glas (Material „Kanzel Glas“, 36 Teilungen) und den feinen Rahmen: Spanten mit Steg und Flanschen (`schweif()`), Schraubenreihen (`am_glas()` stellt den Rahmen auf die Glasfläche), Gummidichtungen, Fußplatten, drei Rückspiegel und zwei Haltegriffe am Windschutzbogen, Stellzylinder und Riegel am hinteren Spant, Schienen mit Innenstufe, Dichtwulst und Schrauben. `RING`/`sill()` (Höhe der Glasunterkante für das Fachwerk) kommen aus denselben Maßen.
+  - **Im Spiel**: `aus` des Würgers blendet „Kanzelrahmen“ des Rumpfs aus. „Kanzel Glas“ bekommt einen eigenen Shader-Zusatz (`GLAS_TUNE`): geradeaus fast klar (Deckkraft 0,035), bei flachem Blick dichter, stärkere Spiegelung und ein schwacher kühler Schimmer. „Spiegel“ ist dunkles Metall mit starker Spiegelung der Kabine (heller Grundton leuchtete wie eine Lampe).
+  - Nebenbei: Die Aufkleber an der Stirnseite des Kopfkastens standen spiegelverkehrt (gewendet). 388.000 Dreiecke.
+  - Wer die Kanzel des Rumpfs ändert, muss danach Rumpf **und** Cockpit neu bauen und exportieren (das Cockpit liest `wue-kanzel.json`).
+
+![Runde 4, Blick nach vorn](bilder/wuerger-runde4-vorn.jpg)
+![Runde 4, Blick nach links oben](bilder/wuerger-runde4-hoch.jpg)
+
+## Würger: eigene Jäger-Form (erste Fassung, 30.11.2026)
 
 Wunsch des Nutzers: „Sie sollen nicht in jedem Flieger gleich aussehen, ergibt auch keinen Sinn, alle sind verschieden groß.“ Dohle, Möwe und Harpyie
 sahen aus dem Sitz fast gleich aus (dieselben vier Anzeigen, zwei Seitenknüppel, blaue Palette). Der Würger ist das erste Cockpit mit eigener Form:
@@ -73,6 +118,25 @@ Wunsch: „richtig Mühe, nicht so simpel wie bisher, sehr detailreich“. Die I
 - Plattenfugen auf der übernommenen Haut: Netz an Ebenen schneiden, an den Schnittkanten dunkle Streifen (`fugen()`).
 - Gebackenes Licht: Die Eckwerte waren je Dreieck verrauscht, auf Weiß sah das fleckig aus. `cp_export.py` hat dafür ein drittes Argument (Glätten über die Kanten, Wisent: 3). Die übernommenen Brückenteile heißen `Bruecke haut/weiss/grau`; der Export teilt sie nicht, `cp_wisent.py` teilt sie vorn selbst fein. Ergebnis: 454.000 Dreiecke, 5,5 MB im Spiel.
 - Die begehbare Brücke hat seit 30.11.2026 dieselbe Einrichtung (asset-src/neu/wisent/wis_cockpit.py, docs/wisent.md).
+
+## Oberflächen und Licht näher an Star Citizen (Prototyp seit 01.12.2026)
+
+Wunsch: der Look eines Star-Citizen-Schiffs. Der Abstand lag weniger an der Zahl der Teile als an Material und Licht: einfarbige Flächen, Licht nur gebacken in den Ecken der Dreiecke, keine Glanzlichter. Erste Hebel, ohne neu zu modellieren (alle Stil-2-Cockpits bekommen die Oberflächen, die Lampen bisher nur der Wisent):
+
+| Was | Wie |
+|---|---|
+| Detailtexturen | `scripts/build-cockpit-detail.mjs` → `asset-src/tex-world/cpd_<art>_nrm.png` (512², R/G Normale, B Rauheit, A Vertiefung). Selbst erzeugt: Lack mit feinen Kratzern, gebürstetes Metall, Carbon (Köper 2/2), Gummi, Guss, Tränenblech, Stoff. Von Poly Haven (CC0, `asset-src/tex-src/polyhaven/`, siehe LIESMICH): `blue_metal_plate` → Lackstahl, `leather_white` → Leder, `metal_plate` → Blech. Zusammen 1,1 MB im Spiel. |
+| Zuordnung | `DETAILS` in `src/game/cockpitStil2.ts` nach Materialname: schwarze Formteile Lackstahl, abgesetzte Felder Carbon, Schalterplatten Lackstahl fein, weiße Schalen Lack, Decken und Wände kaum Kratzer, Böden Blech, Metall gebürstet, Polster Leder (zusätzlich zu den Waben), Gummi genarbt. |
+| Shader | dreiachsig aus der Lage im Cockpit (keine Texturkoordinaten nötig); Normale, Rauheit und Schmutz in Vertiefungen. Das Relief wirkt auch aufs gebackene Licht, sonst sähe man es nur in der Sonne. |
+| Kabinenlampen | `lampen` in `COCKPITS` (bis zu vier, Modellkoordinaten, Farbe, Stärke): eigene Lichtrechnung im Shader mit Glanzlicht, nicht über die Lampen von three (dann gälte der Sonnenschatten auch für sie). Wisent: Licht der Bildschirme links und rechts, Deckenband, warmes Fußlicht. Erst die Glanzlichter machen Kratzer, Carbon und Lack sichtbar. |
+| Spiegelungen | Nach dem Einsteigen wird das Cockpit einmal vom Augpunkt als Würfelbild aufgenommen (`spiegelAufnehmen` in cockpit.ts): glänzende Flächen und die Scheibe spiegeln Anzeigen und Lichtleisten. Metall spiegelt schwächer (sonst färbt das Kabinenlicht die Rahmen). |
+| Bildschirme | feines Bildpunkt-Raster aus der Nähe (blendet aus, sobald ein Bildpunkt kleiner als ein Pixel ist), zum Rand etwas dunkler. |
+
+![Vorher (links) und nachher (rechts)](bilder/wisent-oberflaechen-vergleich.jpg)
+
+- Stellwerte zum Prüfen: `DETAIL_TUNE` (an, k, r, c), `LAMPEN_TUNE` (an, staerke), `SPIEGEL_TUNE` (an, staerke, glas), `spiegelNeu()`.
+- Gelernt: `pow(0, 0)` im Glanz bei ganz rauen Flächen ergibt NaN, der Schutz vor dem Bloom macht daraus schwarze Bildpunkte (das ganze Cockpit war schwarz). Lange Kratzer sahen auf großen hellen Flächen wie Knitter aus.
+- Nächste Hebel: Licht in Texturen backen statt in Ecken, Kabinenlampen für die übrigen Cockpits, Formensprache des Baukastens (eingelassene Felder, dicke Fasen, Spanten, Schläuche, Nähte, Aufkleber).
 
 ## Stil 2
 
@@ -148,6 +212,6 @@ cd ../../.. && npm run assets
 ## Offen
 
 - Milan auf Stil 2 heben.
-- Cockpit für den Pfeil (Würger, Elster, Wisent seit 30.11.2026).
+- Pfeil: kein Cockpit ins gekaufte Modell (Entscheidung des Nutzers 01.12.2026). Er soll später durch ein eigenes Schiff ersetzt werden.
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).

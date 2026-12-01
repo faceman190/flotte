@@ -16,7 +16,7 @@ type Tracht = ReturnType<typeof figTracht>;
 // Für den Piloten im Cockpit (cockpit.ts, seit 2026-11-26) zusätzlich: haende/fuesse = Ziele für Handgelenke und Füße (statt Lenkrad und Pedalen des
 // Buggys), ebene = Zeichenebene der Figur (Körperbild der Ich-Sicht), ohneKopf = Kopf weg (die Kamera sitzt dort), lehne = Neigung des Oberkörpers.
 export type Sitz = { body: THREE.Object3D; seat: THREE.Vector3 | null; wheel: THREE.Vector3 | null; neu: boolean;
-  haende?: [THREE.Vector3, THREE.Vector3]; fuesse?: [THREE.Vector3, THREE.Vector3]; ebene?: number; ohneKopf?: boolean; lehne?: number; faust?: number; handDreh?: number;
+  haende?: [THREE.Vector3, THREE.Vector3]; fuesse?: [THREE.Vector3, THREE.Vector3]; ebene?: number; ohneKopf?: boolean; lehne?: number; faust?: number; handDreh?: number; handDrehJe?: [number | null, number | null];      // handDrehJe: Eindrehen je Hand (ersetzt handDreh), z. B. für einen stehenden Mittelknüppel
   handQ?: [THREE.Quaternion, THREE.Quaternion];      // Neigung der Griffe (im Rahmen von body): die Hände kippen mit
   material?: (m: THREE.Material) => THREE.Material };      // eigene Materialien für diese Figur (Schatten der Kabine)
 export class Fahrer {
@@ -128,7 +128,7 @@ function arm(bn: Record<string, THREE.Bone>, body: THREE.Object3D, wheel: THREE.
   ik2(bn['upperarm_' + k], bn['lowerarm_' + k], hand, L(hz.x, hz.y, hz.z), D(s * 0.9, -0.5, 0.6));
   if (!mid) return;
   aim(hand, wp(mid), wp(hand).add(D(-s * 0.35, 0.25, -0.9)));
-  const vor = wp(mid).sub(wp(hand)).normalize(); drehW(hand, vor, s * (m.handDreh ?? 0));
+  const vor = wp(mid).sub(wp(hand)).normalize(); drehW(hand, vor, s * (m.handDrehJe?.[i] ?? m.handDreh ?? 0));
   if (m.handQ) {      // Griff geneigt: Hand kippt mit (Drehung aus dem Rahmen von body in die Welt)
     const bq = body.getWorldQuaternion(Q()), qw = bq.clone().multiply(m.handQ[i]).multiply(bq.clone().invert());
     const bw = hand.getWorldQuaternion(Q()), pw = hand.parent ? hand.parent.getWorldQuaternion(Q()) : Q();
