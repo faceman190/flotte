@@ -48,7 +48,7 @@ const alleNamen = () => !!(keys.AltLeft || keys.AltRight);
 export const navMarken = () => !!G.cruise || SF.phase === 'fly' || SF.phase === 'spool';
 const amKreuz = (p: { x: number; y: number }) => Math.hypot(p.x - view.W / 2, p.y - view.H / 2) < Math.min(view.W, view.H) * 0.13;
 const tag = (t: Tag) => { tags.push(t); };
-const FONT_M = '"Share Tech Mono",Consolas,monospace';
+const FONT_M = '"IBM Plex Sans","Segoe UI",sans-serif';
 function symbol(t: Tag, k: number) {
   const r = 5 * k; ux.strokeStyle = t.col; ux.lineWidth = 1.5; ux.globalAlpha = 0.9; ux.beginPath();
   if (t.icon === 'dia') { ux.moveTo(t.x, t.y - r); ux.lineTo(t.x + r, t.y); ux.lineTo(t.x, t.y + r); ux.lineTo(t.x - r, t.y); ux.closePath(); }
@@ -109,7 +109,7 @@ function edgeArrow(p: any, col: string, label: string) {
     let ly = clamp(y + s * 22 + 4, 20, H - 10);
     for (let t = 0; t < 8 && labelSlots.some(q => Math.abs(q[0] - lx) < 150 && Math.abs(q[1] - ly) < 14); t++) ly += ly > H / 2 ? -15 : 15;
     labelSlots.push([lx, ly]);
-    ux.fillStyle = col; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center'; ux.fillText(label, lx, ly);
+    ux.fillStyle = col; ux.font = '11px "IBM Plex Sans","Segoe UI",sans-serif'; ux.textAlign = 'center'; ux.fillText(label, lx, ly);
   }
 }
 function brackets(p: any, r: number, col: string, lw = 1.5) {
@@ -171,7 +171,7 @@ export function drawHUD() {
       if (onScreen(q)) {
         const r = clamp(3600 / Math.max(dd, 1), 8, 60);
         ux.strokeStyle = dd < 90 ? '#8fd18f' : 'rgba(95,208,255,.8)'; ux.lineWidth = 1.5; ux.strokeRect(q.x - r, q.y - r * 0.5, r * 2, r);
-        ux.fillStyle = ux.strokeStyle; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillText('ANDOCKEN', q.x, q.y - r * 0.5 - 6);
+        ux.fillStyle = ux.strokeStyle; ux.font = '11px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText('ANDOCKEN', q.x, q.y - r * 0.5 - 6);
       }
     }
   }
@@ -230,18 +230,18 @@ export function drawHUD() {
       const base = e.type === 'mother' ? 9000 : e.type === 'bomber' ? 2600 : 1700, r = clamp(base / Math.max(d, 1), 12, e.type === 'mother' ? 160 : 50);
       const locked = e === G.lockT;
       brackets(p, r, locked ? '#ffd27a' : inbound ? '#ff6f8f' : '#c070ff', locked ? 2 : 1.5);
-      if (d > 700 && e.type === 'drone' && !locked) { ux.fillStyle = inbound ? 'rgba(255,111,143,.8)' : 'rgba(208,160,255,.65)'; ux.font = '10px "Share Tech Mono",Consolas,monospace'; ux.fillText(fmtD(d), p.x, p.y + r + 12); }
+      if (d > 700 && e.type === 'drone' && !locked) { ux.fillStyle = inbound ? 'rgba(255,111,143,.8)' : 'rgba(208,160,255,.65)'; ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText(fmtD(d), p.x, p.y + r + 12); }
       if (e.hp < e.maxhp || e.type !== 'drone') { ux.fillStyle = '#0e1e28'; ux.fillRect(p.x - r, p.y - r - 9, r * 2, 4); ux.fillStyle = '#c070ff'; ux.fillRect(p.x - r, p.y - r - 9, r * 2 * e.hp / e.maxhp, 4); }
-      if (e.type !== 'drone') { ux.fillStyle = '#d0a0ff'; ux.font = '10px "Share Tech Mono",Consolas,monospace'; ux.fillText(e.type === 'mother' ? 'FERROX-BIENENSTOCK' : 'BOMBER', p.x, p.y + r + 12); }
+      if (e.type !== 'drone') { ux.fillStyle = '#d0a0ff'; ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText(e.type === 'mother' ? 'FERROX-BIENENSTOCK' : 'BOMBER', p.x, p.y + r + 12); }
       if (locked) {
         ux.save(); ux.translate(p.x, p.y); ux.rotate(G.time * 2); ux.strokeStyle = '#ffd27a'; ux.lineWidth = 1; ux.strokeRect(-r - 6, -r - 6, (r + 6) * 2, (r + 6) * 2); ux.restore();
-        ux.fillStyle = '#ffd27a'; ux.font = '10px "Share Tech Mono",Consolas,monospace'; ux.fillText(P.rockets > 0 ? 'ERFASST · RECHTSKLICK: RAKETE' : 'ERFASST', p.x, p.y - r - 14);
+        ux.fillStyle = '#ffd27a'; ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText(P.rockets > 0 ? 'ERFASST · RECHTSKLICK: RAKETE' : 'ERFASST', p.x, p.y - r - 14);
       }
     } else if (d < 1300 || e.type === 'mother' || (onMe && d < 2500)) edgeArrow(p, inbound ? '#ff6f8f' : '#c070ff', e.type === 'mother' ? `BIENENSTOCK · ${fmtD(d)}` : onMe && d >= 1300 ? fmtD(d) : '');
   }
   for (const b of world.ebullets) if (b.torp && b.life > 0) {
     const p = proj(b.x, b.y, b.z);
-    if (onScreen(p)) { ux.strokeStyle = '#ff5b9b'; ux.lineWidth = 1.5; ux.beginPath(); ux.arc(p.x, p.y, 10, 0, TAU); ux.stroke(); ux.fillStyle = '#ff5b9b'; ux.font = '9px "Share Tech Mono",Consolas,monospace'; ux.fillText('TORPEDO', p.x, p.y - 14); }
+    if (onScreen(p)) { ux.strokeStyle = '#ff5b9b'; ux.lineWidth = 1.5; ux.beginPath(); ux.arc(p.x, p.y, 10, 0, TAU); ux.stroke(); ux.fillStyle = '#ff5b9b'; ux.font = '9px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText('TORPEDO', p.x, p.y - 14); }
   }
   // andere Piloten (Mehrspieler): Name und Entfernung, Pfeil am Rand bis 4 km
   for (const r of remoteMarkers()) {
@@ -275,13 +275,13 @@ export function drawHUD() {
     ux.globalAlpha = fade * (d < 900 ? 1 : 0.7);
     ux.strokeStyle = col; ux.lineWidth = 1.2;
     ux.beginPath(); ux.moveTo(p.x, p.y - 5); ux.lineTo(p.x + 5, p.y); ux.lineTo(p.x, p.y + 5); ux.lineTo(p.x - 5, p.y); ux.closePath(); ux.stroke();
-    ux.fillStyle = col; ux.font = '10px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'left';
+    ux.fillStyle = col; ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif'; ux.textAlign = 'left';
     ux.fillText(`${ITEMS[m.k].short} ${Math.round(m.p * 100)}%${a.comp[1] ? ' +' + a.comp.slice(1).map(o => ITEMS[o.k].short).join('/') : ''} · ${a.yld}E`, p.x + 8, p.y + 3);
   }
   ux.globalAlpha = 1; ux.textAlign = 'center';
   // Schwebende Zahlen (+1 FE, +15 Cr): steigen auf und verblassen
   if (floats.length) {
-    ux.font = '700 13px "Share Tech Mono",Consolas,monospace';
+    ux.font = '700 13px "IBM Plex Sans","Segoe UI",sans-serif';
     for (const f of floats) {
       const p = proj(f.x, f.y, f.z);
       if (p.behind) continue;
@@ -301,9 +301,11 @@ export function drawHUD() {
     if (!a.behind) {
       if (P.tool === 'laser' || P.tool === 'charge') drawLaserReticle(a.x, a.y);
       else {
-        ux.strokeStyle = G.hitMark > 0 ? '#ff6b5b' : MODUS[flugModus().k]; ux.lineWidth = 1.5;
-        ux.beginPath(); ux.arc(a.x, a.y, 14, 0, TAU); ux.stroke();
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ux.beginPath(); ux.moveTo(a.x + dx * 18, a.y + dy * 18); ux.lineTo(a.x + dx * 26, a.y + dy * 26); ux.stroke(); }
+        ux.strokeStyle = ux.fillStyle = G.hitMark > 0 ? '#ff6b5b' : MODUS[flugModus().k]; ux.lineWidth = 1.25; ux.lineCap = 'round';
+        ux.beginPath(); ux.arc(a.x, a.y, 12, 0, TAU); ux.stroke();
+        ux.beginPath(); ux.arc(a.x, a.y, 1.4, 0, TAU); ux.fill();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ux.beginPath(); ux.moveTo(a.x + dx * 17, a.y + dy * 17); ux.lineTo(a.x + dx * 23, a.y + dy * 23); ux.stroke(); }
+        ux.lineCap = 'butt';
       }
       if (G.hitMark > 0) { ux.lineWidth = 2; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { ux.beginPath(); ux.moveTo(a.x + dx * 6, a.y + dy * 6); ux.lineTo(a.x + dx * 12, a.y + dy * 12); ux.stroke(); } }
       drawFlugKranz(a.x, a.y);      // Tempo, Modus, Schild, Hülle und die Hinweiszeile (seit 2026-12-01)
@@ -329,8 +331,8 @@ export function drawHUD() {
   if (booting) bootCut(4);
   if (G.dead > 0) {
     ux.fillStyle = 'rgba(0,0,0,.35)'; ux.fillRect(0, 0, W, H);
-    ux.textAlign = 'center'; ux.fillStyle = '#ff6b5b'; ux.font = '700 30px "Share Tech Mono",Consolas,monospace'; ux.fillText('JÄGER ZERSTÖRT', W / 2, H / 2 - 10);
-    ux.fillStyle = '#e4eef5'; ux.font = '15px "Share Tech Mono",Consolas,monospace'; ux.fillText(`Neuer Jäger im Heimathafen in ${Math.ceil(G.dead)} …`, W / 2, H / 2 + 22);
+    ux.textAlign = 'center'; ux.fillStyle = '#ff6b5b'; ux.font = '700 30px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText('JÄGER ZERSTÖRT', W / 2, H / 2 - 10);
+    ux.fillStyle = '#e4eef5'; ux.font = '15px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText(`Neuer Jäger im Heimathafen in ${Math.ceil(G.dead)} …`, W / 2, H / 2 + 22);
   }
 }
 
@@ -358,7 +360,7 @@ function drawCompass() {
   ux.fillStyle = lg; ux.fillRect(x0, y0 + h, cw, 1);
   ux.beginPath(); ux.rect(x0, y0 - 4, cw, h + 30); ux.clip();
   // Skala
-  ux.textAlign = 'center'; ux.font = '10px "Share Tech Mono",Consolas,monospace';
+  ux.textAlign = 'center'; ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif';
   const start = Math.ceil((head - span / 2) / 5) * 5;
   for (let dg = start; dg <= head + span / 2; dg += 5) {
     const x = xOf(dg - head), n = ((dg % 360) + 360) % 360, edge = 1 - Math.abs(dg - head) / (span / 2);
@@ -390,7 +392,7 @@ function drawCompass() {
   // Kursanzeige
   ux.save();
   ux.fillStyle = '#5fd0ff'; ux.beginPath(); ux.moveTo(W / 2, y0 + h + 1); ux.lineTo(W / 2 - 5, y0 + h + 7); ux.lineTo(W / 2 + 5, y0 + h + 7); ux.closePath(); ux.fill();
-  ux.font = '700 12px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center';
+  ux.font = '700 12px "IBM Plex Sans","Segoe UI",sans-serif'; ux.textAlign = 'center';
   const hd = String(Math.round(((head % 360) + 360) % 360) % 360).padStart(3, '0');
   ux.fillStyle = 'rgba(10,12,16,.85)'; ux.fillRect(W / 2 - 20, y0 + h + 8, 40, 15);
   ux.fillStyle = '#5fd0ff'; ux.fillText(hd, W / 2, y0 + h + 19);
@@ -399,7 +401,7 @@ function drawCompass() {
 
 // ---------- Laser-Fadenkreuz: Reichweite, Hitze, Ziel-Zusammensetzung ----------
 function drawLaserReticle(x: number, y: number) {
-  const kk = kranzK(), tx = x + (KRANZ_R + 12) * kk, ty = y + 46 * kk;      // rechte Spalte des Flugkranzes
+  const kk = kranzK(), tx = x + (KRANZ_R + 16) * kk, ty = y + 58 * kk;      // rechte Spalte des Flugkranzes
   const st = stats(), t = MINE.target, hc = G.overheat ? '#ff6b5b' : G.heat > 70 ? '#ffb347' : '#ff9a40', ch = P.tool === 'charge';
   ux.strokeStyle = ch ? (t ? 'rgba(255,107,91,.95)' : 'rgba(255,107,91,.5)') : t ? 'rgba(255,154,64,.95)' : 'rgba(255,154,64,.5)'; ux.lineWidth = 1.5;
   ux.setLineDash([4, 4]); ux.beginPath(); ux.arc(x, y, 16, 0, TAU); ux.stroke(); ux.setLineDash([]);
@@ -409,13 +411,13 @@ function drawLaserReticle(x: number, y: number) {
   const inWin = !G.overheat && G.heat >= COOL_WIN[0] && G.heat <= COOL_WIN[1];
   if (!ch) { ux.strokeStyle = inWin ? 'rgba(159,232,255,.9)' : 'rgba(159,232,255,.35)'; ux.lineWidth = 1.5; ux.beginPath(); ux.arc(x, y, 28, Math.PI * 0.75 + Math.PI * 1.5 * COOL_WIN[0] / 100, Math.PI * 0.75 + Math.PI * 1.5 * COOL_WIN[1] / 100); ux.stroke(); ux.lineWidth = 3; }
   if (G.heat > 0 && !ch) { ux.strokeStyle = inWin && MINE.firing ? '#9fe8ff' : MINE.vent > 0 ? '#9fe8ff' : hc; ux.beginPath(); ux.arc(x, y, 24, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * G.heat / 100); ux.stroke(); }
-  ux.lineWidth = 1; ux.textAlign = 'left'; ux.font = '11px "Share Tech Mono",Consolas,monospace';
+  ux.lineWidth = 1; ux.textAlign = 'left'; ux.font = '11px "IBM Plex Sans","Segoe UI",sans-serif';
   // „Überhitzt“ steht seit 2026-12-01 in der Hinweiszeile unter dem Fadenkreuz
   if (MINE.vent > 0 && !ch) { ux.fillStyle = 'rgba(159,232,255,' + Math.min(1, MINE.vent * 2) + ')'; ux.fillText('SCHNELLKÜHLUNG', tx, ty); }
   if (t) {
     let ly = ty + (MINE.vent > 0 && !ch ? 14 : 0);
-    ux.fillStyle = '#e4eef5'; ux.font = '700 11px "Share Tech Mono",Consolas,monospace'; ux.fillText(`ASTEROID · ${Math.round(MINE.dist)} m`, tx, ly); ly += 14;
-    ux.font = '11px "Share Tech Mono",Consolas,monospace';
+    ux.fillStyle = '#e4eef5'; ux.font = '700 11px "IBM Plex Sans","Segoe UI",sans-serif'; ux.fillText(`ASTEROID · ${Math.round(MINE.dist)} m`, tx, ly); ly += 14;
+    ux.font = '11px "IBM Plex Sans","Segoe UI",sans-serif';
     for (const o of t.comp) { ux.fillStyle = ITEMS[o.k].c; ux.fillText(`${ITEMS[o.k].n} ${Math.round(o.p * 100)} %`, tx, ly); ly += 13; }
     ux.fillStyle = '#8aa0b0'; ux.fillText(`Ertrag ${t.yld}/${t.max} E`, tx, ly);
     sBar(tx, ly + 4, 90, t.yld / t.max, ch ? '#ff6b5b' : '#ff9a40');
@@ -426,7 +428,7 @@ function drawLaserReticle(x: number, y: number) {
 
 // ---------- 3D-Radar (unten Mitte): Flugrichtung oben, Stiele zeigen Höhe ----------
 function drawRadar() {
-  const W = view.W, H = view.H, R = radarSize(), T = 0.42, mx = W / 2, my = H - R * T - 50, range = stats().radar;
+  const W = view.W, H = view.H, R = radarSize(), T = 0.42, mx = W / 2, my = H - R * T - 58, range = stats().radar;
   ux.save(); ux.lineWidth = 1;
   ux.fillStyle = 'rgba(6,16,26,.78)'; ux.strokeStyle = 'rgba(95,208,255,.6)'; ux.lineWidth = 1.3;
   ux.beginPath(); ux.ellipse(mx, my, R, R * T, 0, 0, TAU); ux.fill(); ux.stroke();
@@ -482,7 +484,7 @@ function drawRadar() {
   }
   ux.globalAlpha = 1;
   ux.fillStyle = '#fff'; ux.beginPath(); ux.moveTo(mx, my - 7); ux.lineTo(mx - 5, my + 4); ux.lineTo(mx, my + 2); ux.lineTo(mx + 5, my + 4); ux.closePath(); ux.fill();
-  ux.font = '10px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center'; ux.fillStyle = 'rgba(95,208,255,.85)';
+  ux.font = '10px "IBM Plex Sans","Segoe UI",sans-serif'; ux.textAlign = 'center'; ux.fillStyle = 'rgba(95,208,255,.85)';
   ux.fillText(`RADAR · ${(range / 1000).toFixed(1).replace('.', ',')} km`, mx, my - R * T - 8);
   const nE = world.enemies.length;
   ux.textAlign = 'right'; ux.fillStyle = nE ? '#c070ff' : '#4a5c6a'; ux.fillText(nE ? `FERROX ${nE}` : 'KEINE FERROX', mx - R - 8, my + 4);
@@ -571,13 +573,8 @@ export const SIL: Record<string, { s: number; body: number[][][]; lite?: number[
   },
 };
 
-// Schiffsanzeige unten rechts (seit Alpha 1.51, Entwurf B des Spielers: „schlichter, nicht so altmodisch“)
-// Ring: außen Schild, innen Hülle (von oben im Uhrzeigersinn), in der Mitte der Umriss des Schiffs (weiß bei Treffer). Links daneben drei ruhige
-// Werte: Werkzeug (Munition, Hitze oder Ladungen), Raketen bzw. Drohnen, Fracht. Nur was knapp wird, färbt sich. Kein Rahmen, keine Ausbaustufen,
-// keine Patrouillen (die stehen auf dem Radar). Die Werkzeugliste blendet nur nach einem Wechsel kurz ein.
-const PANEL_GREEN = '#9fd8a8', PANEL_DIM = '#7d8d99', PANEL_TXT = '#dfe7ec', PANEL_TRACK = 'rgba(40,56,68,.85)';
-let panelTool = '', panelToolUntil = 0;
-function hullCol(f: number) { return f < 0.3 ? '#ff6b5b' : f < 0.6 ? '#ffb347' : PANEL_GREEN; }
+// Die Schiffsanzeige unten rechts (Ring mit Schild, Hülle und Schattenriss, seit Alpha 1.51) ist am 1.12.2026 den Werkzeugplätzen gewichen;
+// Schild und Hülle stehen seitdem am Fadenkreuz. Der Schattenriss SIL bleibt für das Radar und andere Anzeigen.
 // =====================================================================================
 // Flug-HUD, Entwurf 2 (seit 2026-12-01). Nutzer: „Man erkennt immer schlecht, in welchem Modus man ist, wie man umschaltet, wie schnell man
 // fliegt, Bestand der Raketen, Munition usw.“ Zwei Entwürfe als Zeichnung, gewählt: der zweite („Blick in der Mitte“). Die Mittel stammen aus
@@ -590,134 +587,207 @@ function hullCol(f: number) { return f < 0.3 ? '#ff6b5b' : f < 0.6 ? '#ffb347' :
 //  - Werkzeugplätze rechts unten (früher Schiffsring mit Werten): 1 Kanonen, 2 Laser, 3 Ladung, 4 Drohnen mit Ring für Bestand oder Hitze,
 //    darunter Raketen und Fracht. Schild und Hülle stehen jetzt am Fadenkreuz.
 // =====================================================================================
-const MODUS = { man: '#ffd27a', nav: '#7cc4ff', sf: '#8fe6c8', spr: '#c7b3ff' };
-const KRANZ_R = 74;
+// Stil (zweite Fassung, 1.12.2026 – Rückmeldung zur ersten: „es schaut so alt aus, nicht modern“): keine Schreibmaschinenschrift und keine
+// eckigen Kästen mit Rahmen mehr. Zahlen in Rajdhani, Marken in Saira Condensed (gesperrt, klein), Sätze in IBM Plex Sans in normaler
+// Schreibung; dünne Bögen mit weichem Schein statt dicker Balken; Hinweis und Modusreihe als abgerundete, halbtransparente Flächen;
+// Tasten als kleine Tastenkappen.
+const MODUS = { man: '#ffcf70', nav: '#6cc4ff', sf: '#7ff0cf', spr: '#c4adff' };
+const KRANZ_R = 76;
+const F_ZAHL = 'Rajdhani, "IBM Plex Sans", sans-serif', F_MARKE = '"Saira Condensed", Rajdhani, sans-serif', F_TEXT = '"IBM Plex Sans", "Segoe UI", sans-serif';
+const HELL = '#f1f6fa', MATT = 'rgba(196,211,222,.72)', FLAECHE = 'rgba(8,14,21,.58)', ROT = '#ff6f61', GELB = '#ffb857';
 const kranzK = () => clamp(settings.hud, 0.8, 1.4);
+const sperr = (px: number) => { (ux as any).letterSpacing = px + 'px'; };      // Sperrung der Marken (ältere Browser: ohne Wirkung)
+function rund(x: number, y: number, w: number, hh: number, r: number) { ux.beginPath(); if ((ux as any).roundRect) (ux as any).roundRect(x, y, w, hh, r); else ux.rect(x, y, w, hh); }
+/** Schrift mit weichem dunklem Saum: lesbar vor hellem Nebel und Wolken, ohne den harten Schlagschatten */
+function schrift(t: string, x: number, y: number, col: string) {
+  ux.lineJoin = 'round'; ux.lineWidth = 3; ux.strokeStyle = 'rgba(4,9,14,.5)'; ux.strokeText(t, x, y); ux.fillStyle = col; ux.fillText(t, x, y);
+}
 function flugModus(): { k: keyof typeof MODUS; name: string } {
   if (G.jd) return { k: 'spr', name: 'SPRUNG' };
   if (SF.phase !== 'off') return { k: 'sf', name: SF.auto ? 'KURZSPRUNG' : 'SCHNELLFLUG' };
   return G.cruise ? { k: 'nav', name: 'NAVIGATION' } : { k: 'man', name: 'MANÖVER' };
 }
-const schrift = (t: string, x: number, y: number, col: string) => { ux.fillStyle = 'rgba(0,0,0,.6)'; ux.fillText(t, x + 1, y + 1); ux.fillStyle = col; ux.fillText(t, x, y); };
-/** die eine Zeile unter dem Fadenkreuz: Text, Farbe, optional Fortschritt 0…1 */
-function flugHinweis(): { t: string; c: string; f?: number } | null {
+/** die eine Zeile unter dem Fadenkreuz. Teile: 'k' Tastenkappe, 't' Aussage (in der Farbe c), 'd' Nebensatz (matt). f: Fortschritt 0…1 */
+type HwTeil = ['k' | 't' | 'd', string];
+function flugHinweis(): { p: HwTeil[]; c: string; f?: number; punkt?: boolean } | null {
   const st = stats(), komma = (v: number) => Math.max(0, v).toFixed(1).replace('.', ',');
-  if (settings.steer !== 'zeiger' && document.pointerLockElement !== gl && !look.free) return { t: 'Klick ins Bild, um zu steuern', c: '#e4eef5' };
-  if (G.jd) return { t: `SPRUNG → ${(SECTOR[G.jdTo || '']?.name || '').toUpperCase()} · ${komma(G.jd)} s · J BRICHT AB`, c: MODUS.spr, f: 1 - G.jd / 6 };
-  if (SF.phase === 'spool') return { t: `${SF.auto ? 'KURZSPRUNG' : 'SCHNELLFLUG'} LÄDT · ${komma(SF.t)} s${SF.auto && SF.t <= 0 ? ' · AUSRICHTEN' : ' · S BRICHT AB'}`, c: MODUS.sf, f: 1 - SF.t / 3.5 };
-  if (SF.phase === 'fly') { const nt = navTarget(), eta = sfEta(); return { t: SF.auto && nt ? `KURZSPRUNG → ${nt.name.toUpperCase()}${eta != null ? ' · ' + Math.ceil(eta) + ' s' : ''} · S BEENDET` : 'SCHNELLFLUG · S ODER H BEENDET', c: MODUS.sf }; }
-  if (P.hull / st.maxHull < 0.25) return { t: 'HÜLLE KRITISCH', c: '#ff6b5b' };
-  if (P.tool === 'laser' && G.overheat) return { t: 'LASER ÜBERHITZT', c: '#ff6b5b' };
-  if (st.maxShield > 0 && P.shield <= 0 && G.sinceHit < 6) return { t: 'SCHILD AUS', c: '#ff6b5b' };
-  if (G.lockT && P.rockets > 0) return { t: 'ZIEL ERFASST · RECHTSKLICK: RAKETE', c: '#ffd27a' };
-  if (P.tool === 'guns' && P.ammo <= 0) return { t: 'MUNITION LEER · AN EINER STATION NACHLADEN', c: '#ff6b5b' };
-  if (P.tool === 'laser' && cargoUsed() >= st.cargo) return { t: 'FRACHTRAUM VOLL', c: '#ffb347' };
+  if (settings.steer !== 'zeiger' && document.pointerLockElement !== gl && !look.free) return { p: [['k', 'Klick'], ['t', 'ins Bild, um zu steuern']], c: HELL };
+  if (G.jd) return { p: [['t', `Sprung nach ${SECTOR[G.jdTo || '']?.name || '…'} · ${komma(G.jd)} s`], ['k', 'J'], ['d', 'bricht ab']], c: MODUS.spr, f: 1 - G.jd / 6 };
+  if (SF.phase === 'spool') {
+    const p: HwTeil[] = [['t', `${SF.auto ? 'Kurzsprung' : 'Schnellflug'} lädt · ${komma(SF.t)} s`]];
+    if (SF.auto && SF.t <= 0) p.push(['d', 'auf das Ziel ausrichten']); else p.push(['k', 'S'], ['d', 'bricht ab']);
+    return { p, c: MODUS.sf, f: 1 - SF.t / 3.5 };
+  }
+  if (SF.phase === 'fly') {
+    const nt = navTarget(), eta = sfEta();
+    return SF.auto && nt ? { p: [['t', `Kurzsprung nach ${nt.name}${eta != null ? ' · ' + Math.ceil(eta) + ' s' : ''}`], ['k', 'S'], ['d', 'beendet']], c: MODUS.sf }
+      : { p: [['t', 'Schnellflug'], ['k', 'S'], ['d', 'oder'], ['k', 'H'], ['d', 'beendet']], c: MODUS.sf };
+  }
+  if (P.hull / st.maxHull < 0.25) return { p: [['t', 'Hülle kritisch']], c: ROT, punkt: true };
+  if (P.tool === 'laser' && G.overheat) return { p: [['t', 'Laser überhitzt'], ['d', 'kühlt ab']], c: ROT, punkt: true };
+  if (st.maxShield > 0 && P.shield <= 0 && G.sinceHit < 6) return { p: [['t', 'Schild aus']], c: ROT, punkt: true };
+  if (G.lockT && P.rockets > 0) return { p: [['t', 'Ziel erfasst'], ['k', 'Rechtsklick'], ['d', 'Rakete']], c: MODUS.man, punkt: true };
+  if (P.tool === 'guns' && P.ammo <= 0) return { p: [['t', 'Munition leer'], ['d', 'an einer Station nachladen']], c: ROT, punkt: true };
+  if (P.tool === 'laser' && cargoUsed() >= st.cargo) return { p: [['t', 'Frachtraum voll']], c: GELB, punkt: true };
   const z = hauptZeile;
-  return z ? { t: `${z[0].toUpperCase()} · ${z[1]}`, c: '#e4eef5' } : null;
+  return z ? { p: [['k', z[0]], ['t', z[1]]], c: HELL } : null;
+}
+/** Tastenkappe: Breite messen (zeichnen = false) oder zeichnen; gibt die Breite zurück */
+function kappe(t: string, x: number, mitteY: number, k: number, zeichnen: boolean, dunkel = false, alpha = 1): number {
+  ux.font = `600 ${Math.round(11.5 * k)}px ${F_MARKE}`; sperr(0.6 * k);
+  const tw = ux.measureText(t.toUpperCase()).width, w = Math.max(18 * k, tw + 10 * k), hh = 17 * k;
+  if (zeichnen) {
+    ux.globalAlpha = alpha;
+    rund(x, mitteY - hh / 2, w, hh, 4 * k); ux.fillStyle = dunkel ? 'rgba(6,14,22,.2)' : 'rgba(255,255,255,.1)'; ux.fill();
+    ux.lineWidth = 1; ux.strokeStyle = dunkel ? 'rgba(6,14,22,.45)' : 'rgba(255,255,255,.3)'; ux.stroke();
+    ux.textAlign = 'center'; ux.fillStyle = dunkel ? '#08131d' : HELL; ux.fillText(t.toUpperCase(), x + w / 2 + 0.3 * k, mitteY + 4 * k);
+    ux.globalAlpha = 1;
+  }
+  sperr(0); return w;
 }
 function drawFlugKranz(x: number, y: number) {
-  const k = kranzK(), st = stats(), md = flugModus(), col = MODUS[md.k], Ra = KRANZ_R * k, Ri = (KRANZ_R - 10) * k;
+  const k = kranzK(), st = stats(), md = flugModus(), col = MODUS[md.k], Ra = KRANZ_R * k, Ri = (KRANZ_R - 9) * k;
   const fast = SF.phase === 'fly', sp = Math.hypot(P.vx, P.vy, P.vz), vm = fast ? SF_MAX : Math.max(1, flightMax());
   const sf = st.maxShield > 0 ? clamp(P.shield / st.maxShield, 0, 1) : 0, hf = clamp(P.hull / st.maxHull, 0, 1);
-  const FM = '"Share Tech Mono",Consolas,monospace', FZ = 'Rajdhani, "IBM Plex Sans", sans-serif';
-  ux.save(); ux.lineCap = 'round';
-  // Bögen: links von unten nach oben das Tempo, rechts von unten nach oben Schild (außen) und Hülle (innen)
-  const bogen = (rad: number, f: number, c: string, w: number, rechts: boolean) => {
-    ux.lineWidth = w; ux.strokeStyle = 'rgba(8,14,22,.55)'; ux.beginPath();
-    if (rechts) ux.arc(x, y, rad, Math.PI * 0.25, -Math.PI * 0.25, true); else ux.arc(x, y, rad, Math.PI * 0.75, Math.PI * 1.25);
-    ux.stroke(); ux.lineWidth = w - 1.5; ux.strokeStyle = 'rgba(190,210,225,.2)'; ux.stroke();
-    if (f > 0.004) { ux.lineWidth = w - 1.5; ux.strokeStyle = c; ux.beginPath(); if (rechts) ux.arc(x, y, rad, Math.PI * 0.25, Math.PI * 0.25 - Math.PI * 0.5 * f, true); else ux.arc(x, y, rad, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 0.5 * f); ux.stroke(); }
+  ux.save(); ux.textBaseline = 'alphabetic';
+  // Bögen: dünne Spur, gefüllter Teil mit weichem Schein. Links von unten nach oben das Tempo, rechts Schild (außen) und Hülle (innen)
+  const bogen = (rad: number, f: number, c: string, rechts: boolean, stark: boolean) => {
+    const a0 = rechts ? Math.PI * 0.25 : Math.PI * 0.75, dir = rechts ? -1 : 1, a1 = a0 + dir * Math.PI * 0.5, af = a0 + dir * Math.PI * 0.5 * clamp(f, 0, 1);
+    ux.lineCap = 'round';
+    ux.strokeStyle = 'rgba(4,9,14,.38)'; ux.lineWidth = 4.5 * k; ux.beginPath(); ux.arc(x, y, rad, a0, a1, rechts); ux.stroke();
+    ux.strokeStyle = 'rgba(205,222,235,.3)'; ux.lineWidth = 1.2 * k; ux.stroke();
+    if (f > 0.004) {
+      ux.strokeStyle = c; ux.beginPath(); ux.arc(x, y, rad, a0, af, rechts);
+      ux.globalAlpha = 0.2; ux.lineWidth = (stark ? 9 : 7) * k; ux.stroke();
+      ux.globalAlpha = 1; ux.lineWidth = (stark ? 2.8 : 2.2) * k; ux.stroke();
+    }
+    ux.lineCap = 'butt';
   };
-  bogen(Ra, clamp(sp / vm, 0, 1), col, 6 * k, false);
-  const sCol = sf < 0.25 ? '#ff6b5b' : '#7cc4ff', hCol = hullCol(hf);
-  if (st.maxShield > 0) bogen(Ra, sf, sCol, 6 * k, true);
-  bogen(Ri, hf, hCol, 4.5 * k, true);
-  ux.lineCap = 'butt';
-  // links: Tempo groß, Einheit, Modus als Wort (über einem Planeten dazu die Höhe)
-  const lx = x - Ra - 12 * k, rx = x + Ra + 12 * k, hoehe = world.ground ? Math.round(P.y - world.ground(P.x, P.z)) : null;
-  if (COCKPIT.sicht) {      // Cockpit-Sicht: dunkle Unterlage, damit die Schrift vor Rahmen und Tafel lesbar bleibt
-    ux.fillStyle = 'rgba(5,12,20,.55)'; ux.fillRect(lx - 112 * k, y - 26 * k, 118 * k, (hoehe != null ? 80 : 64) * k); ux.fillRect(rx - 6 * k, y - 22 * k, 118 * k, 58 * k);
+  bogen(Ra, sp / vm, col, false, true);
+  // feine Teilstriche am Tempobogen: 0, halb, voll
+  ux.strokeStyle = 'rgba(205,222,235,.45)'; ux.lineWidth = 1;
+  for (const q of [0, 0.5, 1]) { const w = Math.PI * 0.75 + Math.PI * 0.5 * q, c = Math.cos(w), s = Math.sin(w); ux.beginPath(); ux.moveTo(x + c * (Ra + 5 * k), y + s * (Ra + 5 * k)); ux.lineTo(x + c * (Ra + 9 * k), y + s * (Ra + 9 * k)); ux.stroke(); }
+  const sCol = sf < 0.25 ? ROT : MODUS.nav, hCol = hf < 0.3 ? ROT : hf < 0.6 ? GELB : '#9be3ad';
+  if (st.maxShield > 0) bogen(Ra, sf, sCol, true, true);
+  bogen(Ri, hf, hCol, true, false);
+  const lx = x - Ra - 16 * k, rx = x + Ra + 16 * k, hoehe = world.ground ? Math.round(P.y - world.ground(P.x, P.z)) : null;
+  if (COCKPIT.sicht) {      // Cockpit-Sicht: weiche dunkle Unterlage, damit die Schrift vor Rahmen und Tafel lesbar bleibt
+    ux.fillStyle = 'rgba(6,12,19,.5)'; rund(lx - 104 * k, y - 30 * k, 112 * k, (hoehe != null ? 86 : 70) * k, 8 * k); ux.fill(); rund(rx - 8 * k, y - 26 * k, 112 * k, 66 * k, 8 * k); ux.fill();
   }
-  ux.textAlign = 'right'; ux.textBaseline = 'alphabetic';
-  ux.font = `600 ${Math.round(28 * k)}px ${FZ}`; schrift(fast ? (sp / 1000).toFixed(1).replace('.', ',') : String(Math.round(sp)), lx, y + 2 * k, col);
-  ux.font = `${Math.round(11 * k)}px ${FM}`; schrift(fast ? 'km/s' : `m/s · max ${vm}`, lx, y + 16 * k, 'rgba(205,220,230,.75)');
-  ux.font = `700 ${Math.round(12 * k)}px ${FM}`; schrift(md.name, lx, y + 32 * k, col);
-  if (hoehe != null) { ux.font = `${Math.round(11 * k)}px ${FM}`; schrift(`Höhe ${hoehe} m`, lx, y + 48 * k, 'rgba(205,220,230,.85)'); }
-  // rechts: Schild, Hülle, gewähltes Werkzeug
-  ux.textAlign = 'left'; ux.font = `700 ${Math.round(12 * k)}px ${FM}`;
-  if (st.maxShield > 0) schrift(`SCHILD ${Math.round(P.shield)}`, rx, y - 8 * k, sCol);
-  schrift(`HÜLLE ${Math.ceil(P.hull)}`, rx, y + 8 * k, hCol);
+  // links: Tempo groß, Einheit, Modus als farbige Marke (über einem Planeten dazu die Höhe)
+  ux.textAlign = 'right';
+  ux.font = `500 ${Math.round(36 * k)}px ${F_ZAHL}`; schrift(fast ? (sp / 1000).toFixed(1).replace('.', ',') : String(Math.round(sp)), lx, y + 6 * k, HELL);
+  ux.font = `600 ${Math.round(10.5 * k)}px ${F_MARKE}`; sperr(1.4 * k); schrift(fast ? 'KM/S' : `M/S · MAX ${vm}`, lx + 1.4 * k, y + 20 * k, MATT);
+  ux.font = `700 ${Math.round(12 * k)}px ${F_MARKE}`; sperr(1.8 * k);
+  { const tw = ux.measureText(md.name).width, pw = tw + 14 * k - 1.8 * k, ph = 18 * k, py = y + 27 * k;
+    rund(lx - pw, py, pw, ph, ph / 2); ux.fillStyle = 'rgba(6,12,19,.5)'; ux.fill(); ux.globalAlpha = 0.2; ux.fillStyle = col; ux.fill(); ux.globalAlpha = 1;
+    ux.fillStyle = col; ux.fillText(md.name, lx - 7 * k + 1.8 * k, py + ph / 2 + 4.3 * k); }
+  if (hoehe != null) { ux.font = `600 ${Math.round(10.5 * k)}px ${F_MARKE}`; sperr(1.4 * k); schrift(`HÖHE ${hoehe} M`, lx + 1.4 * k, y + 60 * k, MATT); }
+  sperr(0);
+  // rechts: Marke klein und matt, Wert groß in Farbe
+  ux.textAlign = 'left';
   const knapp = P.ammo <= 0 || P.ammo < st.maxAmmo * 0.2;
-  const wz = P.tool === 'guns' ? [`KANONEN ${P.ammo}`, knapp ? '#ff6b5b' : '#dfe7ec'] : P.tool === 'laser' ? [`LASER ${Math.round(G.heat)} %`, G.overheat ? '#ff6b5b' : G.heat > 70 ? '#ffb347' : '#dfe7ec'] : [`LADUNG ${P.charges}`, P.charges ? '#dfe7ec' : '#ff6b5b'];
-  ux.font = `${Math.round(12 * k)}px ${FM}`; schrift(wz[0], rx, y + 28 * k, wz[1]);
-  // Hinweiszeile
+  const wz: [string, string, string] = P.tool === 'guns' ? ['KANONEN', String(P.ammo), knapp ? ROT : HELL] : P.tool === 'laser' ? ['LASER', `${Math.round(G.heat)} %`, G.overheat ? ROT : G.heat > 70 ? GELB : HELL] : ['LADUNG', String(P.charges), P.charges ? HELL : ROT];
+  const zeilen: [string, string, string, number][] = [];
+  if (st.maxShield > 0) zeilen.push(['SCHILD', String(Math.round(P.shield)), sCol, y - 7 * k]);
+  zeilen.push(['HÜLLE', String(Math.ceil(P.hull)), hCol, y + 11 * k], [wz[0], wz[1], wz[2], y + 33 * k]);
+  ux.font = `600 ${Math.round(10.5 * k)}px ${F_MARKE}`; sperr(1.4 * k);
+  const spalte = Math.max(...zeilen.map(z => ux.measureText(z[0]).width)) + 7 * k;
+  for (const z of zeilen) schrift(z[0], rx, z[3], MATT);
+  sperr(0); ux.font = `600 ${Math.round(17 * k)}px ${F_ZAHL}`;
+  for (const z of zeilen) schrift(z[1], rx + spalte, z[3] + 1 * k, z[2]);
+  // Hinweiszeile: abgerundete Fläche, Tasten als Kappen, Ladevorgänge füllen die Fläche
   const hw = flugHinweis();
   if (hw) {
-    ux.font = `700 ${Math.round(12 * k)}px ${FM}`; ux.textAlign = 'center';
-    const w = ux.measureText(hw.t).width + 22 * k, hh = 22 * k, by = y + Ra + 22 * k;
-    ux.fillStyle = 'rgba(5,12,20,.62)'; ux.fillRect(x - w / 2, by, w, hh);
-    ux.strokeStyle = hw.c; ux.globalAlpha = 0.7; ux.lineWidth = 1; ux.strokeRect(x - w / 2 + 0.5, by + 0.5, w - 1, hh - 1); ux.globalAlpha = 1;
-    ux.fillStyle = hw.c; ux.fillText(hw.t, x, by + hh * 0.5 + 4 * k);
-    if (hw.f != null) { ux.fillStyle = 'rgba(255,255,255,.14)'; ux.fillRect(x - w / 2, by + hh + 3, w, 2); ux.fillStyle = hw.c; ux.fillRect(x - w / 2, by + hh + 3, w * clamp(hw.f, 0, 1), 2); }
+    const hh = 27 * k, lu = 8 * k, by = y + Ra + 26 * k, mitte = by + hh / 2, fT = `500 ${Math.round(13 * k)}px ${F_TEXT}`;
+    const breit = hw.p.map(q => { if (q[0] === 'k') return kappe(q[1], 0, 0, k, false); ux.font = fT; return ux.measureText(q[1]).width; });
+    const pk = hw.punkt ? 13 * k : 0, w = breit.reduce((s, b) => s + b, 0) + lu * (hw.p.length - 1) + 28 * k + pk, x0 = x - w / 2;
+    rund(x0, by, w, hh, hh / 2); ux.fillStyle = FLAECHE; ux.fill();
+    if (hw.f != null) { ux.save(); ux.clip(); ux.globalAlpha = 0.26; ux.fillStyle = hw.c; ux.fillRect(x0, by, w * clamp(hw.f, 0, 1), hh); ux.restore(); }
+    rund(x0 + 0.5, by + 0.5, w - 1, hh - 1, hh / 2); ux.lineWidth = 1; ux.strokeStyle = hw.c; ux.globalAlpha = hw.c === HELL ? 0.16 : 0.4; ux.stroke(); ux.globalAlpha = 1;
+    let cx = x0 + 14 * k;
+    if (hw.punkt) { ux.fillStyle = hw.c; ux.beginPath(); ux.arc(cx + 3 * k, mitte, 3 * k, 0, TAU); ux.fill(); ux.globalAlpha = 0.25; ux.beginPath(); ux.arc(cx + 3 * k, mitte, 6 * k, 0, TAU); ux.fill(); ux.globalAlpha = 1; cx += pk; }
+    hw.p.forEach((q, i) => {
+      if (q[0] === 'k') kappe(q[1], cx, mitte, k, true);
+      else { ux.font = fT; ux.textAlign = 'left'; ux.fillStyle = q[0] === 't' ? hw.c : MATT; ux.fillText(q[1], cx, mitte + 4.5 * k); }
+      cx += breit[i] + lu;
+    });
   }
   ux.restore(); ux.textAlign = 'center';
 }
 /** Modusreihe unten in der Mitte (unter dem Radar): welcher Flugmodus läuft, mit welcher Taste man wechselt, und was gerade gesperrt ist */
 function drawModusReihe() {
-  const W = view.W, H = view.H, k = clamp(settings.hud, 0.8, 1.3), md = flugModus(), FM = '"Share Tech Mono",Consolas,monospace';
+  const W = view.W, H = view.H, k = clamp(settings.hud, 0.8, 1.3), md = flugModus();
   const sperre = world.surface ? 'nur im All' : SF.phase === 'off' ? sfBlock() : '', hop = world.surface ? null : nextHop();
-  const chips: [string, string, keyof typeof MODUS, boolean][] = [['', 'MANÖVER', 'man', false], ['UMSCHALT', 'NAVIGATION', 'nav', false], ['H', 'SCHNELLFLUG', 'sf', !!sperre], ['J', 'SPRUNG', 'spr', !hop && !G.jd]];
-  ux.save(); ux.font = `700 ${Math.round(11 * k)}px ${FM}`; ux.textBaseline = 'alphabetic';
-  const tx = chips.map(q => (q[0] ? q[0] + ' · ' : '') + q[1]), ws = tx.map(t => ux.measureText(t).width + 14 * k), gap = 5 * k, sum = ws.reduce((a, b) => a + b, 0) + gap * (chips.length - 1);
-  const hh = 20 * k, y0 = H - 22 * k - hh; let x = W / 2 - sum / 2;
+  const chips: [string, string, keyof typeof MODUS, boolean][] = [['', 'MANÖVER', 'man', false], ['Umschalt', 'NAVIGATION', 'nav', false], ['H', 'SCHNELLFLUG', 'sf', !!sperre], ['J', 'SPRUNG', 'spr', !hop && !G.jd]];
+  ux.save(); ux.textBaseline = 'alphabetic';
+  const fM = `700 ${Math.round(11.5 * k)}px ${F_MARKE}`, rand = 11 * k, lu = 6 * k;
+  const kw = chips.map(q => q[0] ? kappe(q[0], 0, 0, k, false) : 0);
+  ux.font = fM; sperr(1.5 * k);
+  const tw = chips.map(q => ux.measureText(q[1]).width - 1.5 * k), ws = chips.map((q, i) => rand * 2 + tw[i] + (kw[i] ? kw[i] + lu : 0));
+  const innen = 3 * k, sum = ws.reduce((a, b) => a + b, 0) + innen * 2, hh = 28 * k, y0 = H - 22 * k - hh, mitte = y0 + hh / 2;
+  rund(W / 2 - sum / 2, y0, sum, hh, hh / 2); ux.fillStyle = FLAECHE; ux.fill(); ux.lineWidth = 1; ux.strokeStyle = 'rgba(255,255,255,.1)'; ux.stroke();
+  let x = W / 2 - sum / 2 + innen;
   chips.forEach((q, i) => {
     const an = q[2] === md.k, c = MODUS[q[2]], zu = q[3] && !an;
-    ux.fillStyle = an ? c : 'rgba(5,12,20,.62)'; ux.fillRect(x, y0, ws[i], hh);
-    ux.strokeStyle = an ? c : zu ? 'rgba(125,141,153,.45)' : 'rgba(125,141,153,.8)'; ux.lineWidth = 1; ux.setLineDash(zu ? [3, 3] : []); ux.strokeRect(x + 0.5, y0 + 0.5, ws[i] - 1, hh - 1); ux.setLineDash([]);
-    ux.textAlign = 'center'; ux.fillStyle = an ? '#0a1220' : zu ? 'rgba(125,141,153,.6)' : '#b9c7d4'; ux.fillText(tx[i], x + ws[i] / 2, y0 + hh * 0.5 + 4 * k);
-    x += ws[i] + gap;
+    if (an) { rund(x, y0 + innen, ws[i], hh - innen * 2, (hh - innen * 2) / 2); ux.globalAlpha = 0.22; ux.fillStyle = c; ux.fill(); ux.globalAlpha = 1; rund(x + 2 * k, y0 + innen + 2 * k, ws[i] - 4 * k, hh - innen * 2 - 4 * k, (hh - innen * 2 - 4 * k) / 2); ux.fill(); }
+    let cx = x + rand;
+    if (kw[i]) { kappe(q[0], cx, mitte, k, true, an, zu ? 0.4 : 1); cx += kw[i] + lu; }
+    ux.font = fM; sperr(1.5 * k); ux.textAlign = 'left'; ux.fillStyle = an ? '#08131d' : zu ? 'rgba(196,211,222,.36)' : 'rgba(226,236,243,.9)'; ux.fillText(q[1], cx, mitte + 4.2 * k); sperr(0);
+    x += ws[i];
   });
-  const grund = sperre ? `Schnellflug: ${sperre}` : !hop && !G.jd && !world.surface ? 'Sprung: keine Route gesetzt (Karte: M)' : '';
-  if (grund) { ux.font = `${Math.round(11 * k)}px ${FM}`; ux.textAlign = 'center'; if (COCKPIT.sicht) { const gw = ux.measureText(grund).width + 12; ux.fillStyle = 'rgba(5,12,20,.62)'; ux.fillRect(W / 2 - gw / 2, H - 19 * k, gw, 16 * k); } schrift(grund, W / 2, H - 7 * k, 'rgba(165,185,200,.85)'); }
+  const grund = sperre ? `Schnellflug: ${sperre}` : !hop && !G.jd && !world.surface ? 'Sprung: keine Route gesetzt · Karte mit M' : '';
+  if (grund) {
+    ux.font = `${Math.round(11.5 * k)}px ${F_TEXT}`; ux.textAlign = 'center';
+    if (COCKPIT.sicht) { const gw = ux.measureText(grund).width + 16 * k; rund(W / 2 - gw / 2, H - 19 * k, gw, 16 * k, 8 * k); ux.fillStyle = FLAECHE; ux.fill(); }
+    schrift(grund, W / 2, H - 7 * k, 'rgba(196,211,222,.8)');
+  }
   ux.restore(); ux.textAlign = 'center';
 }
 function drawShipPanel() {
   const W = view.W, H = view.H, st = stats(), k = clamp(Math.min(W / 1250, H / 780), 0.7, 1.15) * settings.hud;
-  const FM = '"Share Tech Mono",Consolas,monospace', FZ = 'Rajdhani, "IBM Plex Sans", sans-serif';
   const pl: { key: string; name: string; an: boolean; f: number; c: string; wert: string }[] = [];
   const knapp = P.ammo <= 0 || P.ammo < st.maxAmmo * 0.2;
-  pl.push({ key: '1', name: 'Kanonen', an: P.tool === 'guns', f: st.maxAmmo ? P.ammo / st.maxAmmo : 0, c: knapp ? '#ff6b5b' : PANEL_TXT, wert: String(P.ammo) });
-  if (st.laser) pl.push({ key: '2', name: st.beams > 1 ? 'Doppellaser' : 'Laser', an: P.tool === 'laser', f: G.heat / 100, c: G.overheat ? '#ff6b5b' : G.heat > 70 ? '#ffb347' : PANEL_TXT, wert: G.overheat ? 'heiß' : `${Math.round(G.heat)} %` });
-  if (st.maxCharges) pl.push({ key: '3', name: 'Ladung', an: P.tool === 'charge', f: P.charges / st.maxCharges, c: P.charges ? PANEL_TXT : '#ff6b5b', wert: `${P.charges}/${st.maxCharges}` });
-  if (st.drones) { const out = droneInfo().filter(d => d !== 'dock').length; pl.push({ key: '4', name: 'Drohnen', an: !!P.dronesOn, f: P.dronesOn ? out / st.drones : 0, c: PANEL_TXT, wert: P.dronesOn ? `${out}/${st.drones}` : 'aus' }); }
-  const rr = 19, ab = 62, x0 = W - (22 + rr) * k, cy = H - 108 * k;
-  ux.save();
-  const bg = ux.createRadialGradient(W - 120 * k, H - 70 * k, 10, W - 120 * k, H - 70 * k, 230 * k); bg.addColorStop(0, 'rgba(5,8,11,.5)'); bg.addColorStop(1, 'rgba(5,8,11,0)');
-  ux.fillStyle = bg; ux.fillRect(W - 340 * k, H - 170 * k, 340 * k, 170 * k);
+  pl.push({ key: '1', name: 'KANONEN', an: P.tool === 'guns', f: st.maxAmmo ? P.ammo / st.maxAmmo : 0, c: knapp ? ROT : MODUS.man, wert: String(P.ammo) });
+  if (st.laser) pl.push({ key: '2', name: st.beams > 1 ? 'DOPPELLASER' : 'LASER', an: P.tool === 'laser', f: G.heat / 100, c: G.overheat ? ROT : G.heat > 70 ? GELB : '#ff9a52', wert: G.overheat ? 'heiß' : `${Math.round(G.heat)} %` });
+  if (st.maxCharges) pl.push({ key: '3', name: 'LADUNG', an: P.tool === 'charge', f: P.charges / st.maxCharges, c: P.charges ? '#ff8a7a' : ROT, wert: `${P.charges}/${st.maxCharges}` });
+  if (st.drones) { const out = droneInfo().filter(d => d !== 'dock').length; pl.push({ key: '4', name: 'DROHNEN', an: !!P.dronesOn, f: P.dronesOn ? out / st.drones : 0, c: '#9be3ad', wert: P.dronesOn ? `${out}/${st.drones}` : 'aus' }); }
+  const rr = 20 * k, ab = 66 * k, x0 = W - 26 * k - rr, cy = H - 112 * k;
+  ux.save(); ux.textBaseline = 'alphabetic';
+  const bg = ux.createRadialGradient(W - 110 * k, H - 76 * k, 10, W - 110 * k, H - 76 * k, 240 * k); bg.addColorStop(0, 'rgba(5,9,13,.5)'); bg.addColorStop(1, 'rgba(5,9,13,0)');
+  ux.fillStyle = bg; ux.fillRect(W - 360 * k, H - 190 * k, 360 * k, 190 * k);
   pl.forEach((q, i) => {
-    const cx = x0 - (pl.length - 1 - i) * ab * k;
-    ux.lineCap = 'round'; ux.lineWidth = 4 * k; ux.strokeStyle = PANEL_TRACK; ux.beginPath(); ux.arc(cx, cy, rr * k, 0, TAU); ux.stroke();
-    if (q.f > 0.004) { ux.strokeStyle = q.an ? q.c : PANEL_DIM; ux.beginPath(); ux.arc(cx, cy, rr * k, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.f, 0, 1)); ux.stroke(); }
-    ux.lineCap = 'butt'; ux.textAlign = 'center';
-    ux.font = `600 ${Math.round(17 * k)}px ${FZ}`; ux.fillStyle = q.an ? PANEL_TXT : PANEL_DIM; ux.fillText(q.key, cx, cy + 6 * k);
-    ux.font = `${Math.round(11 * k)}px ${FM}`; ux.fillStyle = q.an ? PANEL_TXT : PANEL_DIM; ux.fillText(q.name, cx, cy + (rr + 15) * k);
-    ux.font = `700 ${Math.round(12 * k)}px ${FM}`; ux.fillStyle = q.an ? q.c : PANEL_DIM; ux.fillText(q.wert, cx, cy + (rr + 29) * k);
-  });
-  // darunter: Raketen als Striche (oder Zahl), Fracht mit Farbstreifen der Ladung
-  const xr = W - 22 * k, yz = H - 26 * k; ux.textAlign = 'right';
-  const u = cargoUsed(), full = u >= st.cargo;
-  ux.font = `700 ${Math.round(12 * k)}px ${FM}`; const ft = `${u} / ${st.cargo}`; ux.fillStyle = full ? '#ff6b5b' : PANEL_TXT; ux.fillText(ft, xr, yz);
-  const fw = ux.measureText(ft).width; ux.font = `${Math.round(11 * k)}px ${FM}`; ux.fillStyle = PANEL_DIM; ux.fillText('Fracht', xr - fw - 8 * k, yz);
-  const bw = fw + 8 * k + ux.measureText('Fracht').width; ux.fillStyle = PANEL_TRACK; ux.fillRect(xr - bw, yz + 5 * k, bw, 2);
-  { let fx = xr - bw; for (const it of ITEM_IDS) { const wv = bw * P.cargo[it] / Math.max(1, st.cargo); if (wv > 0) { ux.fillStyle = ITEMS[it].c; ux.fillRect(fx, yz + 5 * k, Math.min(wv, xr - fx), 2); fx += wv; } } }
-  if (st.maxRockets) {
-    const lx = xr - bw - 22 * k, lock = !!G.lockT && P.rockets > 0;
-    if (st.maxRockets > 8) { ux.font = `700 ${Math.round(12 * k)}px ${FM}`; ux.fillStyle = P.rockets ? PANEL_TXT : '#ff6b5b'; ux.fillText(`${P.rockets}/${st.maxRockets}`, lx, yz); ux.font = `${Math.round(11 * k)}px ${FM}`; ux.fillStyle = lock ? '#ffd27a' : PANEL_DIM; ux.fillText('Raketen', lx - 44 * k, yz); }
-    else {
-      const n = st.maxRockets, sb = 5 * k, sg = 3 * k;
-      for (let j = 0; j < n; j++) { ux.fillStyle = j < P.rockets ? (lock ? '#ffd27a' : PANEL_TXT) : PANEL_TRACK; ux.fillRect(lx - (n - j) * (sb + sg) + sg, yz - 11 * k, sb, 12 * k); }
-      ux.font = `${Math.round(11 * k)}px ${FM}`; ux.fillStyle = lock ? '#ffd27a' : P.rockets ? PANEL_DIM : '#ff6b5b'; ux.fillText('Raketen', lx - n * (sb + sg) - 6 * k, yz);
+    const cx = x0 - (pl.length - 1 - i) * ab, f = clamp(q.f, 0, 1);
+    if (q.an) { ux.fillStyle = 'rgba(255,255,255,.07)'; ux.beginPath(); ux.arc(cx, cy, rr - 3 * k, 0, TAU); ux.fill(); }
+    ux.lineCap = 'round'; ux.lineWidth = 1.3 * k; ux.strokeStyle = q.an ? 'rgba(205,222,235,.34)' : 'rgba(205,222,235,.2)'; ux.beginPath(); ux.arc(cx, cy, rr, 0, TAU); ux.stroke();
+    if (f > 0.004) {
+      ux.strokeStyle = q.an ? q.c : 'rgba(196,211,222,.5)'; ux.beginPath(); ux.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + TAU * f);
+      if (q.an) { ux.globalAlpha = 0.2; ux.lineWidth = 7 * k; ux.stroke(); ux.globalAlpha = 1; }
+      ux.lineWidth = (q.an ? 2.6 : 1.6) * k; ux.stroke();
     }
+    ux.lineCap = 'butt'; ux.textAlign = 'center';
+    ux.font = `600 ${Math.round(17 * k)}px ${F_ZAHL}`; ux.fillStyle = q.an ? HELL : 'rgba(196,211,222,.55)'; ux.fillText(q.key, cx, cy + 6 * k);
+    ux.font = `600 ${Math.round(10 * k)}px ${F_MARKE}`; sperr(1.3 * k); ux.fillStyle = q.an ? 'rgba(226,236,243,.92)' : 'rgba(196,211,222,.5)'; ux.fillText(q.name, cx + 0.65 * k, cy + rr + 15 * k); sperr(0);
+    ux.font = `600 ${Math.round(15 * k)}px ${F_ZAHL}`; ux.fillStyle = q.an ? (q.c === MODUS.man || q.c === '#ff9a52' || q.c === '#9be3ad' || q.c === '#ff8a7a' ? HELL : q.c) : 'rgba(196,211,222,.5)'; ux.fillText(q.wert, cx, cy + rr + 30 * k);
+  });
+  // darunter: Raketen als runde Striche (oder Zahl), Fracht mit Farbstreifen der Ladung
+  const xr = W - 26 * k, yz = H - 26 * k; ux.textAlign = 'right';
+  const u = cargoUsed(), full = u >= st.cargo;
+  ux.font = `600 ${Math.round(15 * k)}px ${F_ZAHL}`; const ft = `${u} / ${st.cargo}`; ux.fillStyle = full ? ROT : HELL; ux.fillText(ft, xr, yz);
+  const fw = ux.measureText(ft).width; ux.font = `600 ${Math.round(10 * k)}px ${F_MARKE}`; sperr(1.3 * k); ux.fillStyle = MATT; ux.fillText('FRACHT', xr - fw - 8 * k + 1.3 * k, yz - 1 * k);
+  const bw = fw + 8 * k + ux.measureText('FRACHT').width - 1.3 * k; sperr(0);
+  rund(xr - bw, yz + 6 * k, bw, 3 * k, 1.5 * k); ux.fillStyle = 'rgba(205,222,235,.2)'; ux.fill();
+  { ux.save(); rund(xr - bw, yz + 6 * k, bw, 3 * k, 1.5 * k); ux.clip(); let fx = xr - bw; for (const it of ITEM_IDS) { const wv = bw * P.cargo[it] / Math.max(1, st.cargo); if (wv > 0) { ux.fillStyle = ITEMS[it].c; ux.fillRect(fx, yz + 6 * k, Math.min(wv, xr - fx), 3 * k); fx += wv; } } ux.restore(); }
+  if (st.maxRockets) {
+    const lx = xr - bw - 24 * k, lock = !!G.lockT && P.rockets > 0;
+    let links = lx;
+    if (st.maxRockets > 8) { ux.font = `600 ${Math.round(15 * k)}px ${F_ZAHL}`; const rt = `${P.rockets} / ${st.maxRockets}`; ux.fillStyle = P.rockets ? HELL : ROT; ux.fillText(rt, lx, yz); links = lx - ux.measureText(rt).width - 8 * k; }
+    else {
+      const n = st.maxRockets, sb = 4 * k, sg = 4 * k;
+      for (let j = 0; j < n; j++) { rund(lx - (n - j) * (sb + sg) + sg, yz - 12 * k, sb, 13 * k, 2 * k); ux.fillStyle = j < P.rockets ? (lock ? MODUS.man : HELL) : 'rgba(205,222,235,.2)'; ux.fill(); }
+      links = lx - n * (sb + sg) - 4 * k;
+    }
+    ux.font = `600 ${Math.round(10 * k)}px ${F_MARKE}`; sperr(1.3 * k); ux.fillStyle = lock ? MODUS.man : P.rockets ? MATT : ROT; ux.fillText('RAKETEN', links + 1.3 * k, yz - 1 * k); sperr(0);
   }
   ux.restore(); ux.textAlign = 'center';
 }

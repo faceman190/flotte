@@ -14,23 +14,38 @@ mit Ring) – Formen und Anordnung sind eigene, kein Nachbau eines bestimmten Sp
 |---|---|---|
 | links am Fadenkreuz | Tempo als Bogen (voll = Höchsttempo des Modus), Zahl, Einheit mit Höchsttempo, Modus als Wort; über Planeten die Höhe | `drawFlugKranz` |
 | rechts am Fadenkreuz | Schild (äußerer Bogen) und Hülle (innerer Bogen) mit Zahl, darunter das gewählte Werkzeug mit Bestand (Kanonen: Schuss, Laser: Hitze, Ladung: Stück); beim Laser darunter die Angaben zum Asteroiden | `drawFlugKranz`, `drawLaserReticle` |
-| unter dem Fadenkreuz | genau eine Hinweiszeile, bei Ladevorgängen mit Balken | `flugHinweis` |
+| unter dem Fadenkreuz | genau eine Hinweiszeile; bei Ladevorgängen füllt sich die Fläche | `flugHinweis` |
 | unten Mitte, unter dem Radar | Modusreihe: Manöver · Umschalt Navigation · H Schnellflug · J Sprung | `drawModusReihe` |
 | unten rechts | Werkzeugplätze 1 Kanonen, 2 Laser, 3 Ladung, 4 Drohnen mit Ring (Bestand oder Hitze), darunter Raketen als Striche und Fracht mit Farbstreifen | `drawShipPanel` |
 
 Der frühere Schiffsring unten rechts (Schild, Hülle, Schattenriss) und die Tempozeile unten in der Mitte (`#speed`) sind entfallen;
 ihre Angaben stehen jetzt am Fadenkreuz.
 
+## Stil (zweite Fassung vom selben Tag)
+
+Rückmeldung von Face zur ersten Fassung: „Es schaut so alt aus, nicht modern.“ Ursachen: Schreibmaschinenschrift (Share Tech Mono) in
+Großbuchstaben für alles, eckige Kästen mit Rahmen und gestrichelten Linien, dicke Bögen, harter Schlagschatten unter der Schrift.
+Dieselbe Rückmeldung gab es schon zur Schiffsanzeige vor Alpha 1.51 („schlichter, nicht so altmodisch“) – für künftige HUD-Teile gilt
+deshalb dieser Stil:
+
+- **Schrift:** Zahlen in Rajdhani (`F_ZAHL`), Marken klein, gesperrt und in Großbuchstaben in Saira Condensed (`F_MARKE`), Sätze in
+  normaler Schreibung in IBM Plex Sans (`F_TEXT`). In `hud.ts` gibt es keine Share Tech Mono mehr (auch Kompass, Radar und Marken).
+- **Linien:** dünne Bögen (Spur 1,2 px, gefüllter Teil 2 bis 3 px) mit weichem Schein statt dicker Balken; feine Teilstriche.
+- **Flächen:** abgerundet und halbtransparent (`FLAECHE`), höchstens eine hauchdünne Kante; nichts Gestricheltes. Gesperrtes ist blass.
+- **Tasten:** kleine Tastenkappen (`kappe`), nicht „H · Text“.
+- **Rangordnung:** Wert groß und hell, Marke klein und matt; Farbe nur für Modus und Warnung.
+- **Lesbarkeit:** weicher dunkler Saum um die Schrift (`schrift`), in der Cockpit-Sicht eine abgerundete dunkle Unterlage.
+
 ## Farben der Flugmodi (`MODUS`)
 
 | Modus | Farbe | Wann |
 |---|---|---|
-| Manöver | Bernstein `#ffd27a` | normaler Flug |
-| Navigation | Blau `#7cc4ff` | `G.cruise` (Umschalt) |
-| Schnellflug / Kurzsprung | Türkis `#8fe6c8` | `SF.phase` lädt oder fliegt (H) |
-| Sprung | Violett `#c7b3ff` | `G.jd` lädt (J) |
+| Manöver | Bernstein `#ffcf70` | normaler Flug |
+| Navigation | Blau `#6cc4ff` | `G.cruise` (Umschalt) |
+| Schnellflug / Kurzsprung | Türkis `#7ff0cf` | `SF.phase` lädt oder fliegt (H) |
+| Sprung | Violett `#c4adff` | `G.jd` lädt (J) |
 
-Die Farbe trägt Fadenkreuz, Tempobogen, Tempozahl, Moduswort und den aktiven Platz der Modusreihe. Bei einem Treffer wird das Fadenkreuz
+Die Farbe trägt Fadenkreuz, Tempobogen, die Modusmarke unter dem Tempo und den aktiven Platz der Modusreihe; die Tempozahl bleibt weiß. Bei einem Treffer wird das Fadenkreuz
 wie bisher kurz rot.
 
 ## Hinweiszeile: Rangfolge
@@ -38,15 +53,15 @@ wie bisher kurz rot.
 Es steht immer nur eine Sache da. Von oben nach unten, das erste Zutreffende gewinnt:
 
 1. „Klick ins Bild, um zu steuern“ (Maus nicht gefangen, direkte Lenkung)
-2. Sprung lädt: Ziel, Restzeit, „J bricht ab“, Balken
-3. Kurzsprung oder Schnellflug lädt (Balken) bzw. läuft (Ziel und Restzeit)
+2. Sprung lädt: Ziel, Restzeit, „J bricht ab“; die Fläche füllt sich mit dem Ladestand
+3. Kurzsprung oder Schnellflug lädt (Fläche füllt sich) bzw. läuft (Ziel und Restzeit)
 4. Warnungen: Hülle kritisch (unter 25 %), Laser überhitzt, Schild aus, danach Ziel erfasst · Rechtsklick: Rakete, Munition leer, Frachtraum voll
 5. die nächste sinnvolle Taste: die erste hervorgehobene Zeile der Steuerungsleiste (`hauptZeile` aus `controls.ts`), z. B.
    „H · Kurzsprung → Bastion“, „N · Kurs auf … setzen“, „E · Andocken“, „Klick halten · Abbauen“
 
 ## Modusreihe
 
-Der laufende Modus ist in seiner Farbe gefüllt. Was gerade nicht geht, ist gestrichelt und grau, der Grund steht in einer Zeile darunter:
+Die Reihe ist eine abgerundete Fläche; der laufende Modus ist darin in seiner Farbe gefüllt. Was gerade nicht geht, ist blass, der Grund steht in einer Zeile darunter:
 beim Schnellflug der Text aus `sfBlock()` („erst weg von der Station“ …), über Planeten „nur im All“, beim Sprung „keine Route gesetzt
 (Karte: M)“.
 
@@ -78,6 +93,7 @@ Jetzt gelten die vollen Werte des Milan.
 
 ## Geprüft, nicht geprüft
 
-- Geprüft im Testfenster: Manöver, Navigation, Kurzsprung (lädt und fliegt), Sprung lädt, Gefecht (Schild fast leer, Ziel erfasst),
-  Bergbau (Laser mit Hitze und Asteroid), Cockpit-Sicht (Milan), Planetenflug (Höhe); Story-Probelauf ohne Eingriff.
+- Geprüft im Testfenster (beide Fassungen): Manöver, Navigation, Kurzsprung (lädt und fliegt), Sprung lädt, Gefecht (Schild fast leer,
+  Ziel erfasst), Bergbau (Laser mit Hitze und Asteroid), Pfeil mit Ladungen, Drohnen und sechs Raketen, Cockpit-Sicht (Milan),
+  Planetenflug (Höhe); Story-Probelauf ohne Eingriff.
 - Nicht geprüft: sehr breite und sehr schmale Fenster, HUD-Größe außerhalb 1,0, die Cockpits von Würger und Kranich.
