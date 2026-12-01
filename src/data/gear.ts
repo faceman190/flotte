@@ -143,7 +143,7 @@ export const GEAR = {
   vb_granate: { n: 'Splittergranate', kind: 'verbrauch', rar: 1, val: 160, desc: 'Zu Fuß mit G werfen. Prallt ab und zündet nach gut zwei Sekunden. Reißt im Umkreis von fünf Metern alles mit – auch den Werfer.', stack: 6, shop: 0, immer: true, img: 'aus_granate' },
   vb_notkern: { n: 'Notkern', kind: 'verbrauch', rar: 2, val: 380, desc: 'Einmal-Energiekern. Lädt den Schild um 120 Punkte auf.', stack: 5, use: { shield: 120 }, shop: 1 },
   // ----- Fundstücke -----
-  fund_datenkern: { n: 'Datenkern', kind: 'fund', rar: 1, val: 350, desc: 'Speicher aus einem Ferrox-Wrack. Händler zahlen gut dafür.', stack: 20 },
+  fund_datenkern: { n: 'Ferrox-Speicher', kind: 'fund', rar: 1, val: 350, desc: 'Speicher aus einem Ferrox-Wrack. Händler zahlen gut dafür.', stack: 20 },
   fund_relikt: { n: 'Ferrox-Relikt', kind: 'fund', rar: 2, val: 1400, desc: 'Ein Bauteil unbekannten Zwecks.', stack: 10 },
   fund_kristall: { n: 'Singender Kristall', kind: 'fund', rar: 0, val: 120, desc: 'Summt leise, wenn man ihn in die Sonne hält.', stack: 20 },
   fund_siegel: { n: 'Altes Flottensiegel', kind: 'fund', rar: 3, val: 5000, desc: 'Abzeichen eines Schiffs, das nie zurückkam.', stack: 5 },

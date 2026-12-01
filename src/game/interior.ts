@@ -53,7 +53,7 @@ interface Person { g: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: T
 // Stehende Figur (Personal, Figuren der Geschichte, Gesprächsgruppen). home: Blickrichtung, in die sie zurückkehrt; span: wie weit sie sich
 // davon wegdrehen darf (Personal hinter der Theke); want: Richtung, in die sie sich gerade dreht; fix: dreht den Körper nicht zum Piloten
 // (Gesprächsgruppe); look: eigener Blickpunkt statt der Kamera; cust: Läufer, der gerade bei ihr steht
-interface Stand { p: Person; x: number; z: number; face: number; name?: string; home?: number; span?: number; want?: number | null; seen?: number; away?: number; fix?: boolean; look?: THREE.Vector3; cust?: Walker | null; story?: boolean; gesprochen?: boolean }
+interface Stand { p: Person; x: number; z: number; face: number; name?: string; home?: number; span?: number; want?: number | null; seen?: number; away?: number; fix?: boolean; look?: THREE.Vector3; cust?: Walker | null; story?: boolean; gesprochen?: boolean; tx?: number; tz?: number }      // tx, tz: Ansprechpunkt vor dem Tresen (Wegweiser)
 // Haltepunkt eines Läufers abseits seines Wegs: Standort, Blickrichtung, Dauer (s, von–bis), Wahrscheinlichkeit; who: Personal, mit dem er dort redet
 interface Stop { x: number; z: number; face: number; t: [number, number]; p: number; who?: Stand; busy?: boolean }
 interface Walker { eb?: string; p: Person; path: number[][]; stops: (Stop | null)[]; i: number; to: number; x: number; z: number; ph: number; wait: number; rest: boolean; at: Stop | null; leave: boolean; say: number; sayI: number; look: THREE.Vector3 }
@@ -634,7 +634,7 @@ function build(st: Station) {
       const name = nm.pop() || 'Kim', title = svc ? TAB_N[sp.tab] : sp.titel || 'Krankenstation', line = sp.satz || 'Alles ruhig hier. Wer verletzt ist, legt sich hin und wartet.';
       const p = buildPerson(R.pick(suits), R.pick(skins), R.pick(hairs), pal.accent, 'idle', staffModel(name));
       p.g.position.set(sp.x, 0, sp.z); p.g.rotation.y = sp.face; deco.add(p.g);
-      const q: Stand = { p, x: sp.x, z: sp.z, face: sp.face, name, span: 1.2 };
+      const q: Stand = { p, x: sp.x, z: sp.z, face: sp.face, name, span: 1.2, tx: sp.tx, tz: sp.tz };
       persons.push(q); byTab[sp.tab] = q;
       labels.push({ p: new THREE.Vector3(sp.x, 2.0, sp.z), text: `${name} · ${title}`, col: pal.css });
       // Figuren ohne Dienst können eine Stationsaufgabe vergeben (aufgaben.ts); sonst sagen sie ihren Satz
@@ -1974,7 +1974,7 @@ function currentWalkGoal(): { x: number; z: number; label: string; col: string }
   if (!IN.station || IN.ship || room) return null;
   const q = persons.find(p => p.story && !p.gesprochen);      // wen man schon angesprochen hat, der ist kein Ziel mehr (seit 2026-12-01)
   if (q) return { x: q.x, z: q.z, label: (q.name || '').toUpperCase(), col: labels.find(l => Math.abs(l.p.x - q.x) < 0.05 && Math.abs(l.p.z - q.z) < 0.05)?.col || '#ffb347' };
-  const fromTab = (tab: string, label: string, col: string) => { const t = deckTabs[tab]; return t && persons.includes(t) ? { x: t.x, z: t.z, label, col } : null; };
+  const fromTab = (tab: string, label: string, col: string) => { const t = deckTabs[tab]; return t && persons.includes(t) ? { x: t.tx ?? t.x, z: t.tz ?? t.z, label, col } : null; };      // Platz vor dem Tresen, nicht die Figur dahinter
   const g = walkGoal.src?.();
   if (g?.schiff) return buchtFremd() ? null : { x: 0, z: shipPad.z, label: g.label, col: g.col || '#ffb347' };      // zum eigenen Schiff auf dem Stellplatz
   if (g) { const r = g.tab ? fromTab(g.tab, g.label, g.col || '#ffb347') : g.x !== undefined && g.z !== undefined ? { x: g.x, z: g.z, label: g.label, col: g.col || '#ffb347' } : null; if (r) return r; }
@@ -1982,14 +1982,57 @@ function currentWalkGoal(): { x: number; z: number; label: string; col: string }
   if (a) { const r = fromTab(a.npc, `ABGABE · ${a.wer.toUpperCase()}`, '#9fd8ff'); if (r) return r; }
   return null;
 }
+// Steht auf dem geraden Weg zum Ziel ein Möbel (Schautisch, Regal, Kübel), führt der Wegweiser an dessen Ecke vorbei (seit 2026-12-01). Im Handelskontor
+// zeigte er durch den Schautisch auf den Markt-Tresen (neuling-lauf.md Nr. 22). Nur für kleine Standflächen: Um Wände führen die Tore der Zonen (deck.route).
+function segTrifft(x: number, z: number, tx: number, tz: number, b: Rect, m: number) {
+  let t0 = 0, t1 = 1; const dx = tx - x, dz = tz - z;
+  for (const [p, d, lo, hi] of [[x, dx, b[0] - m, b[1] + m], [z, dz, b[2] - m, b[3] + m]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }
+    const a = (lo - p) / d, c = (hi - p) / d; t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+// Die gewählte Ecke bleibt 0,7 s stehen (sonst springt die Marke zwischen zwei Tischen hin und her)
+let umMerk: { x: number; z: number; t: number; tx: number; tz: number } | null = null;
+function umHindernis(x: number, z: number, tx: number, tz: number): { x: number; z: number } | null {
+  if (umMerk && umMerk.tx === tx && umMerk.tz === tz && G.time >= umMerk.t && G.time - umMerk.t < 0.7 && Math.hypot(umMerk.x - x, umMerk.z - z) > 0.6) return umMerk;
+  const drin = (px: number, pz: number, b: Rect, m: number) => px > b[0] - m && px < b[1] + m && pz > b[2] - m && pz < b[3] + m;
+  let hin: Rect | null = null, hd = Infinity;
+  for (const b of obstacles) {
+    if (b[1] - b[0] > 6 || b[3] - b[2] > 6 || drin(tx, tz, b, 0.5) || drin(x, z, b, 0.3) || !segTrifft(x, z, tx, tz, b, 0.4)) continue;
+    const d = Math.hypot((b[0] + b[1]) / 2 - x, (b[2] + b[3]) / 2 - z); if (d < hd) { hd = d; hin = b; }
+  }
+  if (!hin) return null;
+  // Die Standflächen kommen in schmalen Streifen: alles, was zusammenhängt, zu einem Kasten fassen
+  const box: Rect = [hin[0], hin[1], hin[2], hin[3]];
+  for (let grew = true, n = 0; grew && n < 30; n++) {
+    grew = false;
+    for (const o of obstacles) {
+      if (o[0] >= box[0] && o[1] <= box[1] && o[2] >= box[2] && o[3] <= box[3]) continue;
+      if (o[0] > box[1] + 0.15 || o[1] < box[0] - 0.15 || o[2] > box[3] + 0.15 || o[3] < box[2] - 0.15) continue;
+      box[0] = Math.min(box[0], o[0]); box[1] = Math.max(box[1], o[1]); box[2] = Math.min(box[2], o[2]); box[3] = Math.max(box[3], o[3]); grew = true;
+    }
+    if (box[1] - box[0] > 6 || box[3] - box[2] > 6) return null;      // hängt an einer Wand oder einer langen Reihe: kein Möbel zum Umgehen
+  }
+  if (drin(tx, tz, box, 0.3) || drin(x, z, box, 0.2)) return null;
+  let best: { x: number; z: number } | null = null, bd = Infinity;
+  for (const cx of [box[0] - 0.9, box[1] + 0.9]) for (const cz of [box[2] - 0.9, box[3] + 0.9]) {
+    if (segTrifft(x, z, cx, cz, box, 0.4) || obstacles.some(o => drin(cx, cz, o, 0.3))) continue;
+    const d = Math.hypot(cx - x, cz - z) + Math.hypot(tx - cx, tz - cz) + (segTrifft(cx, cz, tx, tz, box, 0.4) ? 3 : 0); if (d < bd) { bd = d; best = { x: cx, z: cz }; }
+  }
+  umMerk = best ? { x: best.x, z: best.z, t: G.time, tx, tz } : null;
+  return best;
+}
 const _wg = new THREE.Vector3();
 function drawWalkGoal(W: number, H: number) {
   const g = currentWalkGoal(); if (!g || !group) return;
   const dStraight = Math.hypot(g.x - IN.x, g.z - IN.z);
   if (dStraight < 3.2) return;
   const r = deck && deck.route ? deck.route(IN.x, IN.z, g.x, g.z) : null;
-  const tx = r ? r.x : g.x, tz = r ? r.z : g.z, d = r ? r.d : dStraight;
-  const via = !!r && Math.hypot(tx - g.x, tz - g.z) > 0.5;      // Pfeil zeigt auf einen Wegpunkt, nicht aufs Ziel
+  let tx = r ? r.x : g.x, tz = r ? r.z : g.z; const d = r ? r.d : dStraight;
+  const um = umHindernis(IN.x, IN.z, tx, tz); if (um) { tx = um.x; tz = um.z; }
+  const via = !!um || (!!r && Math.hypot(tx - g.x, tz - g.z) > 0.5);      // Pfeil zeigt auf einen Wegpunkt, nicht aufs Ziel
   const text = `◆ ${g.label} · ${Math.round(d)} m`;
   group.localToWorld(_wg.set(tx, IN.fy + (via ? 1.5 : 2.6), tz));
   _p.copy(_wg).project(camera);
@@ -2016,7 +2059,7 @@ function drawWalkGoal(W: number, H: number) {
   ux.restore();
 }
 /** Prüfwerkzeuge: Ziel und nächster Wegpunkt des Wegweisers */
-export function walkGoalDebug() { const g = currentWalkGoal(); if (!g) return null; const r = deck && deck.route ? deck.route(IN.x, IN.z, g.x, g.z) : null; return { goal: g, via: r, me: [IN.x, IN.z] }; }
+export function walkGoalDebug() { const g = currentWalkGoal(); if (!g) return null; const r = deck && deck.route ? deck.route(IN.x, IN.z, g.x, g.z) : null; return { goal: g, via: r, um: umHindernis(IN.x, IN.z, r ? r.x : g.x, r ? r.z : g.z), me: [IN.x, IN.z] }; }
 
 // ---------- Anzeige ----------
 const _p = new THREE.Vector3();
@@ -2170,7 +2213,7 @@ export function nearestOther(max = 3.2): { id: number; name: string } | null {
 // Steht neben dem Spieler, schaut ihn an und lässt sich mit E ansprechen.
 // model: 'merchant' ist die Frauenfigur (Mantel), 'worker' die Männerfigur (Arbeitsanzug): passend zur Rolle wählen
 // Eigene Figuren der Geschichte: 'achterberg', 'hollweg', 'roth', 'tamm', 'kessler', 'krull', 'varga', 'sander' (Brandt steht in Neonhafen, siehe chapter3.ts). Fehlt die Datei, steht dort ersatzweise eine der beiden Grundfiguren mit Farbton.
-export interface NpcLook { model?: 'worker' | 'merchant' | 'achterberg' | 'mechaniker' | 'lagerarbeiter' | 'hollweg' | 'roth' | 'tamm' | 'kessler' | 'krull' | 'varga' | 'sander'; tint?: [number, number, number] }
+export interface NpcLook { model?: 'worker' | 'merchant' | 'achterberg' | 'mechaniker' | 'lagerarbeiter' | 'hollweg' | 'roth' | 'tamm' | 'kessler' | 'krull' | 'varga' | 'sander'; tint?: [number, number, number]; einmal?: boolean }      // einmal: nach dem Ansprechen kein Ansprechpunkt mehr
 const NPC_FALLBACK: Record<string, [string, [number, number, number]]> = {
   achterberg: ['merchant', [0.82, 0.86, 0.95]], hollweg: ['worker', [0.72, 0.8, 1.05]], roth: ['merchant', [0.6, 0.85, 0.55]], tamm: ['merchant', [1.1, 0.92, 0.68]],
   kessler: ['mechaniker', [0.95, 0.85, 0.7]], krull: ['merchant', [1.05, 0.95, 0.8]],
@@ -2199,7 +2242,13 @@ export function storyNpc(name: string, title: string, label: string, act: () => 
     p.g.position.set(x, 0, z);
     persons.push({ p, x, z, face: p.g.rotation.y, name, home: face, want: face, story: true });
     labels.push({ p: new THREE.Vector3(x, 2.15, z), text: `${name} · ${title}`, col });
-    inters.push({ x, z, r: 3.4, label: () => label, act: () => { const q = persons.find(s => s.p === p); if (q) q.gesprochen = true; act(); } });
+    // einmal (seit 2026-12-01): Der Ansprechpunkt verschwindet nach dem Gespräch. Vorher blieb „E · Bei Hauptfrau Achterberg melden“ stehen, und E tat nichts mehr (neuling-lauf.md Nr. 14)
+    const it: Inter = { x, z, r: 3.4, label: () => label, act: () => {
+      const q = persons.find(s => s.p === p); if (q) q.gesprochen = true;
+      if (look.einmal) { const i = inters.indexOf(it); if (i >= 0) inters.splice(i, 1); if (IN.target === it) IN.target = null; }
+      act();
+    } };
+    inters.push(it);
   };
   // Steht der Pilot schon länger im Raum (ein Kapitel beginnt, während er im Hangar ist), kommt die Figur durch den Gang herein und geht an
   // ihren Platz, statt vor ihm aufzutauchen. Nach dem Andocken (die Figuren warten schon) steht sie sofort da.

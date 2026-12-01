@@ -209,6 +209,8 @@ export const G = {
   shake: 0, hitMark: 0, sinceHit: 99, roll: 0, thrust: 0, cool: 0, gunSide: 0,
   lockT: null as any,
   dockedAt: null as any,
+  abgelegt: -99,      // Spielzeit des letzten Ablegens von einer Station (player.ts nearDock)
+  torAn: '' as string, torAnT: -99,      // durch welches Tor man zuletzt hereinkam und wann (sektor3.ts)
   cityWalk: false,    // zu Fuß in einer Stadt (Schiff steht im Hangar; Tür am Marktplatz führt in die Promenade)
   baseWalk: false,    // zu Fuß in einer Planetenbasis (kein Hangar; hinaus geht es durch die Tür)
   jumpT: 0, jumpTo: null as string | null, jumpFrom: null as string | null,

@@ -510,11 +510,11 @@ export function updateProjectiles(dt: number) {
     // Recht und Ordnung (recht.ts): eigene Schüsse treffen friedliche Schiffe wirklich – und das hat Folgen
     if (!hit) for (const s of world.traffic) if (sphSeg(b, s)) {
       hit = true;
-      if (b.kind === 'p' && !b.remote && s.alive && !s.story) { damageTraffic(s, b.dmg * 0.6); burst(b.px, b.py, b.pz, '#ffb070', 6, 20, 0.3); rechtTat(s.hp > 0 ? 'treffer' : 'abschuss', `den Frachter „${s.name}“`); }
+      if (b.kind === 'p' && !b.remote && s.alive && !s.story) { damageTraffic(s, b.dmg * 0.6); burst(b.px, b.py, b.pz, '#ffb070', 6, 20, 0.3); rechtTat(s.hp > 0 ? 'treffer' : 'abschuss', `den Frachter „${s.name}“`, s); }
       break;
     }
     if (!hit && b.kind === 'p' && !b.remote) for (const a of world.allies) if (a.alive && segHit(b, a.x, a.y, a.z, 7)) {
-      hit = true; damageAlly(a, b.dmg); burst(b.px, b.py, b.pz, '#ffb347', 8, 26, 0.35); rechtTat(a.alive ? 'treffer' : 'abschuss', `die Patrouille ${a.name}`); break;
+      hit = true; damageAlly(a, b.dmg); burst(b.px, b.py, b.pz, '#ffb347', 8, 26, 0.35); rechtTat(a.alive ? 'treffer' : 'abschuss', `die Patrouille ${a.name}`, a); break;
     }
     if (hit || b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
   }

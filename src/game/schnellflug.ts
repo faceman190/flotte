@@ -49,11 +49,16 @@ export function navPoints(): NavPoint[] {
   // Ziele aus Geschichte und Aufträgen (ohne die, die nur eine Station markieren)
   for (const m of [...storyMarkers(), ...missionMarkers(), ...aufgabenMarkers(), ...begegnungMarkers()]) {
     if (world.stations.some(s => d3(m.x, m.y, m.z, s.x, s.y, s.z) < s.R + 1500)) continue;
-    const name = m.label.charAt(0) + m.label.slice(1).toLowerCase();
+    if (world.fields.some(f => d3(m.x, m.y, m.z, f.x, f.y, f.z) < 100)) continue;      // Marke in der Mitte eines Felds: Das Feld selbst ist das Ziel (goalNav)
+    const name = schoen(m.label);
     out.push({ kind: 'mark', id: m.label, name, x: m.x, y: m.y, z: m.z, R: 200 });
   }
   return out;
 }
+// Marken sind in Großbuchstaben geschrieben; als Navigationsziel stehen sie in normaler Schreibung da. Bis 2026-12-01 blieb nur der erste Buchstabe
+// groß („Ferrox-späher“, neuling-lauf.md Nr. 11). Jetzt beginnt jedes Wort groß, außer den kleinen Wörtern dazwischen.
+const KLEIN = new Set(['des', 'der', 'die', 'das', 'dem', 'den', 'im', 'am', 'an', 'in', 'auf', 'bei', 'zu', 'zur', 'zum', 'von', 'vom', 'und', 'für', 'mit']);
+const schoen = (label: string) => label.toLowerCase().replace(/[a-zäöüß0-9]+/g, (w, i) => (i > 0 && KLEIN.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)));
 // Namen der Felder (Heimstatt hat eigene, sonst nach der Art)
 const FIELD_NAMES: Record<string, string[]> = { heimstatt: ['Eisengürtel', 'Reifschleier'] };
 const KIND_NAME: Record<string, string> = { metal: 'Metallfeld', ice: 'Eisfeld', mixed: 'Mischfeld', crystal: 'Kristallfeld' };
@@ -93,6 +98,8 @@ export function goalNav(): NavPoint | null {
   }
   const st = world.stations.find(s => d3(m.x, m.y, m.z, s.x, s.y, s.z) < s.R + 1500);
   if (st) return pts.find(p => p.kind === 'st' && p.id === st.id) || null;
+  const fi = world.fields.findIndex(f => d3(m.x, m.y, m.z, f.x, f.y, f.z) < 100);      // Marke in der Feldmitte (Prolog): ein Ziel, ein Name
+  if (fi >= 0) return pts.find(p => p.kind === 'field' && p.id === String(fi)) || null;
   return pts.find(p => p.kind === 'mark' && p.id === m.label) || null;
 }
 // N: der Ort, der dem Fadenkreuz am nächsten liegt (innerhalb 20°); derselbe noch einmal löscht das Ziel.
@@ -124,6 +131,7 @@ function navTip(p: NavPoint) {
   if (used) return;
   const d = d3(P.x, P.y, P.z, p.x, p.y, p.z), near = world.stations.find(s => d3(P.x, P.y, P.z, s.x, s.y, s.z) < s.R + 500);
   if (d < p.R + ARRIVE + 1500) radio('SYSTEM', `Kurs auf ${p.name} gesetzt. Das ist nah: Umschalt für den Navigationsflug, dann der Marke folgen.`);
+  else if (sfLahm(p)) radio('SYSTEM', `Kurs auf ${p.name} gesetzt. Der Weg führt dicht an Hindernissen vorbei, dort ist der Kurzsprung langsam: Umschalt für den Navigationsflug, dann der Marke folgen.`);
   else radio('SYSTEM', `Kurs auf ${p.name} gesetzt. ${near ? 'Flieg ein Stück von der Station weg, dann' : 'Jetzt'} H drücken: Der Kurzsprung fliegt dich in Sekunden hin.`);
 }
 /** Steuerungsleiste: Warum ein Kurzsprung gerade nicht geht (leer = geht) */
@@ -145,6 +153,20 @@ function clearance(x: number, y: number, z: number) {
   for (const o of ORTE) m = Math.min(m, d3(x, y, z, o.x, o.y, o.z) - o.R);
   if (world.orbit) m = Math.min(m, d3(x, y, z, world.orbit.x, world.orbit.y, world.orbit.z) - 300);
   return m;
+}
+
+/** Lohnt der Kurzsprung zu diesem Ziel nicht? Der Autopilot bremst nahe an Stationen, Toren und Feldern bis auf 140 m/s. Führt die Gerade durch ein
+ *  Feld, ist der Navigationsflug schneller: Im Sonnenfeld brauchte der Kurzsprung zur Sonnenwacht 32 s für 4,3 km (neuling-lauf.md Nr. 16).
+ *  Geschätzt wird die Flugzeit entlang der Geraden mit derselben Tempogrenze wie im Flug, verglichen mit dem Navigationsflug. Seit 2026-12-01. */
+export function sfLahm(p: NavPoint): boolean {
+  const dx = p.x - P.x, dy = p.y - P.y, dz = p.z - P.z, l = Math.hypot(dx, dy, dz), weg = l - p.R - ARRIVE;
+  if (weg < 500) return false;
+  const N = 24; let t = SPOOL;
+  for (let i = 0; i < N; i++) {
+    const a = (i + 0.5) / N, k = a * weg / l, c = clearance(P.x + dx * k, P.y + dy * k, P.z + dz * k);
+    t += weg / N / Math.min(clamp((c - 600) * 0.55, 140, SF_MAX), Math.max(220, weg * (1 - a) * 0.85));
+  }
+  return t > weg / (stats().max * 1.07) + 2;      // + 2 s: so lange braucht der Navigationsflug etwa bis auf Tempo
 }
 
 // ---------- Starten / Beenden ----------

@@ -5,6 +5,8 @@ import { P, G, saveGame } from './state';
 import { SECTOR } from '../data/galaxy';
 import { addRep } from './reputation';
 import { radio } from '../ui/radio';
+import { world } from './world';
+import { d3 } from '../core/util';
 
 // =====================================================================================
 // Recht und Ordnung (seit 2026-11-24, Konzept docs/konzept-welt-und-leben.md Punkt 10)
@@ -33,10 +35,14 @@ function setze(s: number, warum: string) {
   saveGame();
 }
 /** Tat an einem friedlichen Schiff (combat.ts): treffer oder abschuss, ziel für den Funkspruch */
-export function rechtTat(art: 'treffer' | 'abschuss', ziel: string) {
+export function rechtTat(art: 'treffer' | 'abschuss', ziel: string, wo?: { x: number; y: number; z: number }) {
   if (zone() === 'ferrox' || G.dead) return;
   const f = st();
   if (art === 'abschuss') { setze(f.s + 2, `${ziel} zerstört.`); return; }
+  // Streuschuss im Gefecht (seit 2026-12-01): Sind Ferrox näher als 1,2 km am getroffenen Schiff, bleibt ein Treffer ohne Folgen. In Kapitel 1 fliegt
+  // der Tanker mitten durch das Gefecht am Kernstück; ein Streuschuss brachte die Warnung, ein zweiter die Fahndung (neuling-lauf.md Nr. 19).
+  // Der Schaden am Schiff bleibt, ein Abschuss zählt weiter voll.
+  if (wo && world.enemies.some(e => d3(e.x, e.y, e.z, wo.x, wo.y, wo.z) < 1200)) return;
   if (f.s > 0) { f.t = Date.now(); return; }      // schon gesucht: die Uhr beginnt von vorn
   if (G.time - warnT < 25) { warnT = -99; setze(1, `Erneut Feuer auf ${ziel}.`); return; }
   warnT = G.time; radio('GRENZWACHT', `Achtung: Sie haben ${ziel} getroffen. Feuer einstellen, das ist eine Warnung.`, '#ffb347');
