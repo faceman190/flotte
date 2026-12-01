@@ -54,7 +54,7 @@ export const COCKPITS: Record<string, CockpitDef> = {
   moewe: { datei: 'MoeweCockpit', auge: [-0.78, 3.285, -16.961], laenge: 36.88, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1.16, 2.963, -17.28], [-0.4, 2.963, -17.28]] },
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
-  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.487, 0.8384, -6.4], [0, 0.509, -6.8052]], fuss: [[-0.499, 0.675, -6.377], null], hand: [null, [0.05, 0.035, 0.045]], handDreh: [null, 0.8], ui: 'fein',
+  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Kanzelrahmen|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.487, 0.8384, -6.4], [0, 0.509, -6.8052]], fuss: [[-0.499, 0.675, -6.377], null], hand: [null, [0.05, 0.035, 0.045]], handDreh: [null, 0.8], ui: 'fein',
     lampen: [[0, 0.87, -6.8, 0x8fd0ff, 3.2], [0, 1.6, -6.6, 0xdfe8ff, 2.2], [-0.42, 0.95, -6.42, 0xe6efff, 1.8], [0.42, 0.95, -6.42, 0xe6efff, 1.8]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
@@ -439,6 +439,7 @@ function schirmHaken(m: THREE.MeshBasicMaterial, w: number, h: number) {
   };
   m.customProgramCacheKey = () => 'cpSchirm1';
 }
+export const GLAS_TUNE = { spiegel: 2.0, rand: 0.26, schein: 0.05 };      // Haubenglas: Verstärkung der Spiegelung, Deckkraft und kühler Schimmer am Rand (flacher Blick)
 function material2(src: THREE.MeshStandardMaterial): THREE.Material {
   const name = (src.name || '').replace(/^ext_cp_/, '').replace(/\.\d+$/, ''), key = '2:' + name;
   const alt = MATS.get(key); if (alt) return alt;
@@ -448,6 +449,18 @@ function material2(src: THREE.MeshStandardMaterial): THREE.Material {
   else if (name === 'Aufkleber') {      // Aufkleber aus dem Atlas (scripts/build-cockpit-aufkleber.mjs), liegen knapp über der Fläche
     const c = src.clone(); c.vertexColors = false; c.color.set(0xffffff); c.map = aufkleberTex(); c.transparent = true; c.alphaTest = 0.06; c.depthWrite = false;
     c.polygonOffset = true; c.polygonOffsetFactor = -2; c.polygonOffsetUnits = -2; c.envMapIntensity = 0.3; shaderHaken2(c, 0, 0, U, ''); m = c;
+  }
+  else if (name === 'Kanzel Glas') {      // gewölbte Haube (Würger): zum Rand hin spiegelt das Glas stärker und wird dichter (Fresnel), geradeaus bleibt es klar
+    const g = new THREE.MeshStandardMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.035, roughness: 0.03, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+    g.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', [
+        'float cpGf = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6);',
+        'outgoingLight *= 1.0 + cpGf * ' + GLAS_TUNE.spiegel.toFixed(2) + ';',
+        'outgoingLight += vec3(0.42, 0.62, 0.8) * cpGf * ' + GLAS_TUNE.schein.toFixed(3) + ';',
+        'diffuseColor.a = mix(diffuseColor.a, ' + GLAS_TUNE.rand.toFixed(2) + ', cpGf);',
+        '#include <opaque_fragment>'].join('\n'));
+    };
+    g.customProgramCacheKey = () => 'cpKanzelGlas' + GLAS_TUNE.spiegel + '_' + GLAS_TUNE.rand + '_' + GLAS_TUNE.schein; m = g;
   }
   else if (name === 'Glas') m = new THREE.MeshStandardMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
   else {
@@ -602,7 +615,7 @@ function spiegelAufnehmen() {
   envRT?.dispose(); envRT = pmrem!.fromCubemap(cubeRT.texture);
   for (const m of MATS.values()) {
     const s = m as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial || !m.name.startsWith('cp_')) continue;
-    s.envMap = envRT.texture; s.envMapIntensity = (s.transparent ? SPIEGEL_TUNE.glas : SPIEGEL_TUNE.staerke * (s.metalness > 0.5 ? 0.45 : 1)) * (m.name === 'cp_Schirmglas' ? 1.4 : 1);      // Metall spiegelt sonst das Kabinenlicht zu farbig
+    s.envMap = envRT.texture; s.envMapIntensity = (s.transparent ? SPIEGEL_TUNE.glas : SPIEGEL_TUNE.staerke * (s.metalness > 0.5 ? 0.45 : 1)) * (m.name === 'cp_Schirmglas' ? 1.4 : m.name === 'cp_Spiegel' ? 5 : 1);      // Metall spiegelt sonst das Kabinenlicht zu farbig
   }
 }
 /** für Prüfungen: Spiegelbild neu aufnehmen */

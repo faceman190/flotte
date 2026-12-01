@@ -48,6 +48,16 @@ Der Nutzer war mit dem Look noch nicht zufrieden und zeigte ein Jäger-Cockpit a
 ![Runde 3, Blick über den Knüppel](bilder/wuerger-runde3-vorn.jpg)
 ![Runde 3, linke Konsole](bilder/wuerger-runde3-links.jpg)
 ![Runde 3, rechte Konsole](bilder/wuerger-runde3-rechts.jpg)
+- Vierte Runde (01.12.2026) nach Rückmeldung „Canopy schöner, Glas und Streben sind sehr einfach, eckig“:
+  - **Ursache**: Die Kanzel des Rumpfs (`asset-src/neu/wuerger/wue_kit.py`) war ein Loft aus 5 Querschnitten mit je 7 Punkten, die Streben ein Drahtgitter über allen Kanten (WIREFRAME); das Glas hatte im Spiel 66 Dreiecke. Das Cockpit kopierte beides aus dem Rumpfmodell.
+  - **Rumpf**: `canopy()` baut jetzt eine glatt gewölbte Haube. Querschnitt als Superellipse (`ring_pts`, Exponent aus dem Verhältnis obere/untere Breite, `canopy_e`), Breite, Scheitel und Wölbung laufen als glatte Kurven (`spl`, überschwingt nicht) durch die alten fünf Stationen, vorn rund auslaufend. Statt des Gitters zwei Spanten (`bogen()`: Windschutzbogen bei x = 7,1 und Spant hinter dem Kopf) und Schienen an der Unterkante (`schlauch()`), alles im eigenen Material „Kanzelrahmen“. Die Verkleidung hinter der Kanzel nutzt denselben Querschnitt. Der Rumpf baut in 2 s, danach `wue_export.py` und `simplify-hard.mjs` wie in `wue_spiel.sh` (Blender-Pfad dort auf 5.3 gestellt). 65.400 Dreiecke (vorher 62.700).
+  - **Maße für das Cockpit**: `wue_kit.py` schreibt `wue-kanzel.json` (Stationen alle 5 cm: x, halbe Breite, z unten, z Scheitel, Exponent; Lage der Spanten). `cp_wuerger.py` liest sie (`kz`, `kpt`, `knorm`; Umrechnung Y = x + 0,375, Z = z − 2,4885) und baut daraus in `kanzel()` das Glas (Material „Kanzel Glas“, 36 Teilungen) und den feinen Rahmen: Spanten mit Steg und Flanschen (`schweif()`), Schraubenreihen (`am_glas()` stellt den Rahmen auf die Glasfläche), Gummidichtungen, Fußplatten, drei Rückspiegel und zwei Haltegriffe am Windschutzbogen, Stellzylinder und Riegel am hinteren Spant, Schienen mit Innenstufe, Dichtwulst und Schrauben. `RING`/`sill()` (Höhe der Glasunterkante für das Fachwerk) kommen aus denselben Maßen.
+  - **Im Spiel**: `aus` des Würgers blendet „Kanzelrahmen“ des Rumpfs aus. „Kanzel Glas“ bekommt einen eigenen Shader-Zusatz (`GLAS_TUNE`): geradeaus fast klar (Deckkraft 0,035), bei flachem Blick dichter, stärkere Spiegelung und ein schwacher kühler Schimmer. „Spiegel“ ist dunkles Metall mit starker Spiegelung der Kabine (heller Grundton leuchtete wie eine Lampe).
+  - Nebenbei: Die Aufkleber an der Stirnseite des Kopfkastens standen spiegelverkehrt (gewendet). 388.000 Dreiecke.
+  - Wer die Kanzel des Rumpfs ändert, muss danach Rumpf **und** Cockpit neu bauen und exportieren (das Cockpit liest `wue-kanzel.json`).
+
+![Runde 4, Blick nach vorn](bilder/wuerger-runde4-vorn.jpg)
+![Runde 4, Blick nach links oben](bilder/wuerger-runde4-hoch.jpg)
 
 ## Würger: eigene Jäger-Form (erste Fassung, 30.11.2026)
 
