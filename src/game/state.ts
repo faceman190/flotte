@@ -102,7 +102,7 @@ export const emptyUp = () => { const u = {} as Record<UpgId, number>; for (const
 
 export function newPlayer(name: string): Player {
   return {
-    v: 2, name, credits: 300, cargo: emptyCargo(), up: emptyUp(), hull: 100, shield: 40, ammo: 300, rockets: 4,
+    v: 2, name, credits: 300, cargo: emptyCargo(), up: emptyUp(), hull: SHIPS.milan.hull, shield: SHIPS.milan.shield, ammo: SHIPS.milan.ammo, rockets: SHIPS.milan.rockets,      // volle Werte des Startschiffs (vorher 100/40/4: Hülle und Schild standen beim ersten Start nicht auf voll)
     sector: 'heimstatt', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0,
     home: { sector: 'heimstatt', station: 'bastion' }, visited: ['heimstatt'], route: null, kills: 0, earned: 0, playtime: 0,
     tool: 'guns', mined: 0, market: {}, contracts: [], cctr: {},
