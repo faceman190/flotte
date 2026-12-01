@@ -14,6 +14,7 @@ const N = 2048;
 export const U2 = {
   schM: { value: new THREE.Matrix4() }, schT: { value: null as THREE.Texture | null }, schAn: { value: 0 },
   knP: { value: [new THREE.Vector3(), new THREE.Vector3()] }, knQ: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },      // Steuerknüppel links, rechts: Drehpunkt und Drehung
+  lampP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, lampC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },      // Kabinenlampen (Blickraum, Farbe × Stärke)
   kalt: { value: new THREE.Vector3(0.42, 0.72, 1.0) }, warm: { value: new THREE.Vector3(1.0, 0.52, 0.16) }, kaltK: { value: 1 }, warmK: { value: 1 },
 };
 let rt: THREE.WebGLRenderTarget | null = null, proxy: THREE.Object3D | null = null, radius = 3;
@@ -59,10 +60,43 @@ export function schattenUpdate(L: THREE.Vector3) {
 export function musterVon(name: string): number {
   return /^Stoff/.test(name) ? 1 : /^Bodenrost/.test(name) ? 2 : /^Gummi/.test(name) ? 3 : /^Formteil|^Verkleidung|^Rahmen/.test(name) ? 4 : 0;
 }
-export interface Gemeinsam { fill: { value: number }; ldir: { value: THREE.Vector3 }; inv: { value: THREE.Matrix4 }; abrieb: { value: number }; ao: { value: number } }
+export interface Gemeinsam { fill: { value: number }; ldir: { value: THREE.Vector3 }; inv: { value: THREE.Matrix4 }; invI?: { value: THREE.Matrix4 }; abrieb: { value: number }; ao: { value: number } }
 
-export function shaderHaken2(m: THREE.MeshStandardMaterial, muster: number, abrieb: number, U: Gemeinsam) {
+// Detailtexturen (seit 01.12.2026, scripts/build-cockpit-detail.mjs; Lackstahl, Leder, Blech von Poly Haven, CC0): je Material eine kachelnde Oberfläche,
+// dreiachsig aufgelegt. R, G Normale, B Rauheit (0,5 = unverändert), A Vertiefung. s: Kachelgröße in Metern, k: Stärke der Normale, r: Rauheit, c: Schmutz.
+interface Detail { art: string; s: number; k: number; r: number; c: number }
+export const DETAIL_TUNE = { an: true, k: 1, r: 1, c: 1 };
+const DETAILS: [RegExp, Detail][] = [
+  [/^Formteil boden|^Bodenrost/, { art: 'blech', s: 0.6, k: 0.9, r: 0.8, c: 0.5 }],
+  [/^Formteil hell/, { art: 'carbon', s: 0.09, k: 0.45, r: 0.45, c: 0.0 }],
+  [/^Formteil grau|^Bruecke grau/, { art: 'lackstahl', s: 0.5, k: 0.6, r: 0.7, c: 0.3 }],
+  [/^Bruecke haut|^Himmel|^Verkleidung/, { art: 'lack', s: 0.9, k: 0.18, r: 0.4, c: 0.12 }],      // Decken und Wände: kaum Kratzer
+  [/^Formteil weiss|^Bruecke weiss/, { art: 'lack', s: 0.8, k: 0.22, r: 0.5, c: 0.2 }],
+  [/^Formteil|^Rahmen|^Akzent|^Warn/, { art: 'lackstahl', s: 0.7, k: 1.1, r: 1.0, c: 0.5 }],
+  [/^Metall blank/, { art: 'metall', s: 0.25, k: 0.6, r: 0.9, c: 0.0 }],
+  [/^Metall/, { art: 'metall', s: 0.3, k: 0.5, r: 0.8, c: 0.2 }],
+  [/^Gummi|^Kabel/, { art: 'gummi', s: 0.12, k: 0.8, r: 0.6, c: 0.4 }],
+  [/^Stoff/, { art: 'leder', s: 0.35, k: 1.0, r: 1.0, c: 0.5 }],
+  [/^Taste/, { art: 'lack', s: 0.25, k: 0.3, r: 0.5, c: 0.2 }],
+];
+const DET_TEX: Record<string, THREE.Texture | null> = {};
+function detTex(art: string): THREE.Texture | null {
+  if (art in DET_TEX) return DET_TEX[art];
+  const url = ((window as any).TEXDATA || {})['cpd_' + art + '_nrm'];
+  if (!url) return (DET_TEX[art] = null);
+  const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return (DET_TEX[art] = t);
+}
+export function detailVon(name: string): Detail | null { for (const [re, d] of DETAILS) if (re.test(name)) return d; return null; }
+
+const DT = { k: { value: 1 }, r: { value: 1 }, c: { value: 1 } };
+export function detailTuneAnwenden() { DT.k.value = DETAIL_TUNE.an ? DETAIL_TUNE.k : 0; DT.r.value = DETAIL_TUNE.an ? DETAIL_TUNE.r : 0; DT.c.value = DETAIL_TUNE.an ? DETAIL_TUNE.c : 0; }
+const LEER = new THREE.Matrix4();
+export function shaderHaken2(m: THREE.MeshStandardMaterial, muster: number, abrieb: number, U: Gemeinsam, name = '') {
+  const d = detailVon(name), dt = d ? detTex(d.art) : null;
   m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { cpDet: { value: dt }, cpDetAn: { value: dt ? 1 : 0 }, cpDetS: { value: d ? 1 / d.s : 1 }, cpDetK: { value: d ? d.k : 0 }, cpDetR: { value: d ? d.r : 0 },
+      cpDetC: { value: d ? d.c : 0 }, cpLampP: U2.lampP, cpLampC: U2.lampC, cpDtK: DT.k, cpDtR: DT.r, cpDtC: DT.c, cpInvI: U.invI || { value: LEER } });
     Object.assign(sh.uniforms, { cpFill: U.fill, cpL: U.ldir, cpInv: U.inv, cpWearK: U.abrieb, cpAoK: U.ao, cpWear: { value: abrieb }, cpMuster: { value: muster },
       cpSchM: U2.schM, cpSchT: U2.schT, cpSchAn: U2.schAn, cpKalt: U2.kalt, cpWarm: U2.warm, cpKaltK: U2.kaltK, cpWarmK: U2.warmK, cpKnP: U2.knP, cpKnQ: U2.knQ });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 color;\nuniform mat4 cpInv;\nuniform vec3 cpKnP[2];\nuniform vec4 cpKnQ[2];\nvarying vec4 vCp;\nvarying vec3 vCpPos;\nvarying vec3 vCpN;')
@@ -89,7 +123,10 @@ float cpSchatten(vec3 p, vec3 n) {
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(q.z - 0.0016, texture2D(cpSchT, q.xy + vec2(float(i), float(j)) * (1.3 / ${N}.0)).r);
   return s / 9.0;
 }
-float cpAO, cpEdge, cpWk, cpRau, cpLoch;`)
+float cpAO, cpEdge, cpWk, cpRau, cpLoch;
+uniform vec3 cpLampP[4], cpLampC[4];
+uniform sampler2D cpDet; uniform float cpDetAn, cpDetS, cpDetK, cpDetR, cpDetC, cpDtK, cpDtR, cpDtC; uniform mat4 cpInvI;
+vec3 cpDN, cpDv; float cpDR, cpDC;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   { float n1 = cpN(vCpPos * 160.0), n2 = cpN(vCpPos * 18.0), n3 = cpN(vCpPos * 520.0);
     cpAO = mix(1.0, clamp(vCp.r * 1.35, 0.0, 1.0), cpAoK); cpRau = 0.0; cpLoch = 0.0;
@@ -109,22 +146,43 @@ float cpAO, cpEdge, cpWk, cpRau, cpLoch;`)
     cpWk = smoothstep(0.78, 1.0, cpEdge * 0.9 + (n3 - 0.5) * 0.45 + (n1 - 0.5) * 0.3) * cpWear * cpWearK * 0.1;      // nur wenig Abrieb: die Kanten leben vom Licht
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.6 + 0.03, cpWk * 0.5);
     diffuseColor.rgb *= 1.0 + 0.3 * cpEdge * cpWear;
-    diffuseColor.rgb *= 1.0 - 0.35 * (1.0 - cpAO) * (0.5 + 0.5 * n2); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + cpRau - cpWk * 0.2 - cpEdge * 0.06 + (1.0 - cpAO) * 0.15, 0.08, 1.0);')
+    diffuseColor.rgb *= 1.0 - 0.35 * (1.0 - cpAO) * (0.5 + 0.5 * n2);
+    // Detailtextur dreiachsig: Normale (im Cockpit-Raum), Rauheit, Schmutz in Vertiefungen (mehr in den Ecken mit wenig Licht)
+    cpDN = vec3(0.0); cpDR = 0.0; cpDC = 1.0;
+    if (cpDetAn > 0.5) {
+      vec3 nn = normalize(vCpN), w = pow(abs(nn), vec3(4.0)); w /= (w.x + w.y + w.z);
+      vec3 p = vCpPos * cpDetS;
+      vec4 tx = texture2D(cpDet, p.zy), ty = texture2D(cpDet, p.xz), tz = texture2D(cpDet, p.xy);
+      vec2 ax = tx.xy * 2.0 - 1.0, ay = ty.xy * 2.0 - 1.0, az = tz.xy * 2.0 - 1.0;
+      cpDN = vec3(0.0, ax.y, ax.x) * w.x + vec3(ay.x, 0.0, ay.y) * w.y + vec3(az.x, az.y, 0.0) * w.z;
+      cpDR = (tx.b * w.x + ty.b * w.y + tz.b * w.z) - 0.5;
+      cpDC = tx.a * w.x + ty.a * w.y + tz.a * w.z;
+      diffuseColor.rgb *= mix(1.0, cpDC, cpDetC * cpDtC * (0.6 + 0.8 * (1.0 - cpAO)));
+    } }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + cpRau - cpWk * 0.2 - cpEdge * 0.06 + (1.0 - cpAO) * 0.15 + cpDR * cpDetR * cpDtR + (1.0 - cpDC) * cpDetC * cpDtC * 0.3, 0.06, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  cpDv = vec3(0.0); if (cpDetAn > 0.5) { cpDv = mat3(viewMatrix) * (mat3(cpInvI) * cpDN) * cpDetK * cpDtK; normal = normalize(normal + cpDv); }')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.9, cpWk * 0.6);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { float kl = vCp.b * vCp.b * cpKaltK * 5.0, wl = vCp.a * vCp.a * cpWarmK * 4.0;      // gebackenes Licht (Wurzel gespeichert)
     kl = kl / (1.0 + 0.7 * kl); wl = wl / (1.0 + 0.7 * wl);      // nah an den Leuchten nicht ausbrennen
     vec3 bak = cpKalt * kl + cpWarm * wl;
+    bak *= clamp(1.0 + 0.9 * dot(cpDv, cpL) - 0.2 * length(cpDv), 0.6, 1.4);      // Relief der Detailtextur auch im gebackenen Licht (sonst sieht man es nur in der Sonne)
     float kante = 1.0 + 1.2 * cpEdge;      // Fasen fangen das Licht: helle Kanten wie an echten Formteilen
     totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + vec3(0.03) * (1.0 - roughnessFactor)) * bak * kante * (1.0 - cpLoch);
-    totalEmissiveRadiance += diffuseColor.rgb * cpFill * (0.15 + 0.85 * cpAO) * (0.3 + 0.9 * max(0.0, dot(normal, cpL))); }`)
+    totalEmissiveRadiance += diffuseColor.rgb * cpFill * (0.15 + 0.85 * cpAO) * (0.3 + 0.9 * max(0.0, dot(normal, cpL)));
+    // Kabinenlampen (seit 01.12.2026): Licht der Anzeigen und Deckenbänder mit Glanz. Erst die Glanzlichter zeigen Kratzer, Carbon und Lack.
+    vec3 cpV = normalize(vViewPosition), cpP = -vViewPosition; float cpSh = max(2.0 / max(0.002, pow(roughnessFactor, 4.0)) - 2.0, 1.0);      // nie pow(0, 0): sonst NaN und schwarze Flächen
+    for (int i = 0; i < 4; i++) {
+      vec3 Lv = cpLampP[i] - cpP; float dd = dot(Lv, Lv); Lv *= inversesqrt(max(dd, 1e-4));
+      float att = 1.0 / (1.0 + dd * 1.6), ndl = max(dot(normal, Lv), 0.0), sp = pow(max(dot(normal, normalize(Lv + cpV)), 0.0), min(cpSh, 2048.0)) * (cpSh + 8.0) / 25.0;
+      totalEmissiveRadiance += cpLampC[i] * att * cpAO * (diffuseColor.rgb * ndl * 0.6 + mix(vec3(0.04), diffuseColor.rgb, metalnessFactor) * sp * ndl);
+    } }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   { float a = mix(1.0, cpAO, 0.9), lit = cpSchatten(vCpPos, vCpN) * mix(1.0, cpAO, 0.4);
     reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a * a;
     reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit; }`);
   };
-  m.customProgramCacheKey = () => 'cockpitS2d';
+  m.customProgramCacheKey = () => 'cockpitS2e';
 }
 // Pilot in der Kabine: eigene Fassung der Figurmaterialien. Die Sonne erreicht die Figur nur, wo die Schattenkarte es erlaubt, das Umgebungslicht
 // ist gedämpft (die Kabine ist dunkel), dazu etwas vom kalten Licht der Anzeigen. Sonst leuchteten die Hände hell aus dem dunklen Cockpit.

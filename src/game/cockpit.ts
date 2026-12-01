@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { camera, bodyPass, BODY_LAYER } from '../core/engine';
+import { camera, bodyPass, BODY_LAYER, renderer, scene } from '../core/engine';
 import { sunDir } from '../core/sky';
 import { clamp, d3, fmtD } from '../core/util';
 import { decoLaden, decoVorlage } from '../models/bojen';
@@ -11,7 +11,7 @@ import { SHIP } from './player';
 import { navTarget, SF } from './schnellflug';
 import { radio } from '../ui/radio';
 import { pilotUpdate, pilotWeg, pilotNeu, pilotArme, type Sitz } from './fahrer';
-import { U2, schattenModell, schattenUpdate, shaderHaken2, musterVon, pilotMaterial } from './cockpitStil2';
+import { U2, schattenModell, schattenUpdate, shaderHaken2, musterVon, pilotMaterial, detailTuneAnwenden, DETAIL_TUNE } from './cockpitStil2';
 import { keys } from '../core/input';
 import { ITEMS } from '../data/items';
 import { MINE, SCAN, COOL_WIN } from './mining';
@@ -36,8 +36,9 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 // griff: Griffpunkte der Steuerknüppel links und rechts (cp-<schiff>.json), dort liegen die Hände des Piloten
 // farbe: Licht und Anzeigen (Standard Blau-Weiß; 'bernstein' für die Militärschiffe der Bastion, seit 2026-11-30 im Würger; 'petrol' für die Gilde, Elster).
 // joch: Steuerhorn in der linken Hand (Hebel 0 rollt und nickt, das Horn dreht sich um die Säule), Schubgriff rechts (Hebel 1, nur Schub)
+// lampen: bis zu vier Kabinenlampen mit Glanzlicht [x, y, z (Modell), Farbe 0xRRGGBB, Stärke]
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; fuss?: [[number, number, number] | null, [number, number, number] | null] }
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null] }
 const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
@@ -56,7 +57,8 @@ const COCKPITS: Record<string, CockpitDef> = {
   // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
   // die Innenmaterialien ausgeblendet (die Tür zum Gang ist im Cockpitmodell zu). Steuerhorn links (joch), Schubgriff vorn auf der Armlehne rechts.
   wisent: { datei: 'WisentCockpit', auge: [-1.25, 2.66, -31.3], laenge: 83.3, stil: 2, aus: / ~cp|^Sichtbandglas|^Pult |^Taste|^Anzeige|^Kunststoff Weiss|^Lichtband|^Bodenlicht|^Sitzleder|^Gurt|^Gummi|^Kolbenstange|^ext_pan_innen|^ext_pan_boden|^Licht Rot/,
-    fill: [0.22, 0.16], griff: [[-1.43, 2.0872, -31.7903], [-0.88, 2.17, -31.58]], fuss: [[-1.25, 2.085, -31.8], [-0.88, 2.087, -31.58]], farbe: 'weiss', joch: true },
+    fill: [0.22, 0.16], griff: [[-1.43, 2.0872, -31.7903], [-0.88, 2.17, -31.58]], fuss: [[-1.25, 2.085, -31.8], [-0.88, 2.087, -31.58]], farbe: 'weiss', joch: true,
+    lampen: [[-1.25, 2.3, -32.0, 0x8fc4ff, 7], [1.25, 2.3, -32.0, 0x8fc4ff, 5], [0, 3.0, -31.9, 0xeaf2ff, 8], [-0.9, 1.25, -31.5, 0xffb070, 3]] },
 };
 export const COCKPIT = { an: false, sicht: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild
 let grp: THREE.Group | null = null, grpCls = '', laedt = false, teileAus = false, teileVon: THREE.Object3D | null = null;
@@ -365,9 +367,10 @@ function schirmeZeichnen(dt: number) {
 }
 
 // ---------- Materialien ----------
-const U = { fill: { value: 5 }, ldir: { value: new THREE.Vector3(0, 1, 0) }, inv: { value: new THREE.Matrix4() }, abrieb: { value: 1 }, ao: { value: 0.8 },
+const U = { fill: { value: 5 }, ldir: { value: new THREE.Vector3(0, 1, 0) }, inv: { value: new THREE.Matrix4() }, invI: { value: new THREE.Matrix4() }, abrieb: { value: 1 }, ao: { value: 0.8 },
   sonne: { value: new THREE.Vector3(0, 1, 0) }, tafel: { value: new THREE.Vector3() }, schein: { value: 1 } };
 /** Stellwerte (auch für das Testlabor): Kabinenlicht im All und über Planeten, Stärke von Abrieb und Verdeckung */
+export { DETAIL_TUNE };
 export const CP_TUNE = { fillAll: 1.0, fillPlanet: 0.6, abrieb: 1, ao: 1, schein: 1, fill2: 1, kalt: 1, warm: 1, blick: null as null | [number, number] };      // Kabinenlicht: Stärke und Richtung (im Blick der Kamera)
 const KEIN_ABRIEB = /Blendschutz|Sitzbezug|Gurt|Plakette|Licht|Kabel|Gummi|rubber|Schrift|Zifferblatt|Kuehl/i;
 function shaderHaken(m: THREE.MeshStandardMaterial, abrieb: number) {
@@ -412,19 +415,31 @@ float cpAO, cpEdge, cpDirt, cpWk;`)
   m.customProgramCacheKey = () => 'cockpit7';
 }
 const MATS = new Map<string, THREE.Material>();
+// Bildschirme (Stil 2): Bildpunkt-Raster aus der Nähe (blendet aus, sobald ein Bildpunkt kleiner als ein Pixel ist), zum Rand etwas dunkler
+function schirmHaken(m: THREE.MeshBasicMaterial, w: number, h: number) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.cpRes = { value: new THREE.Vector2(w, h) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 cpRes;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  { vec2 px = vMapUv * cpRes, f = fract(px); float g = smoothstep(0.0, 0.22, f.x) * smoothstep(1.0, 0.78, f.x) * smoothstep(0.0, 0.3, f.y) * smoothstep(1.0, 0.7, f.y);
+    float k = clamp(1.8 - length(fwidth(px)) * 1.6, 0.0, 1.0); diffuseColor.rgb *= mix(1.0, 0.68 + 0.45 * g, k * 0.55);
+    vec2 q = vMapUv - 0.5; diffuseColor.rgb *= 1.0 - dot(q, q) * 0.5; }`);
+  };
+  m.customProgramCacheKey = () => 'cpSchirm1';
+}
 function material2(src: THREE.MeshStandardMaterial): THREE.Material {
   const name = (src.name || '').replace(/^ext_cp_/, '').replace(/\.\d+$/, ''), key = '2:' + name;
   const alt = MATS.get(key); if (alt) return alt;
   let m: THREE.Material;
   if (name === 'Schirm Holo') { const s = schirm(name, ...GROESSE2[name]); m = new THREE.MeshBasicMaterial({ map: s.t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, opacity: 0.8 }); }
-  else if (/^Schirm /.test(name)) { const s = schirm(name, ...(GROESSE2[name] || [512, 384, 384])); m = new THREE.MeshBasicMaterial({ map: s.t, toneMapped: false }); (m as THREE.MeshBasicMaterial).color.setScalar(1.35); }
-  else if (name === 'Glas') m = new THREE.MeshStandardMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.04, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+  else if (/^Schirm /.test(name)) { const s = schirm(name, ...(GROESSE2[name] || [512, 384, 384])); m = new THREE.MeshBasicMaterial({ map: s.t, toneMapped: false }); (m as THREE.MeshBasicMaterial).color.setScalar(1.35); schirmHaken(m as THREE.MeshBasicMaterial, s.c.width, s.c.height); }
+  else if (name === 'Glas') m = new THREE.MeshStandardMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
   else {
     const c = src.clone(); c.vertexColors = false; c.envMapIntensity = name === 'Schirmglas' ? 0.9 : 0.5;
     const licht = (c.emissive.r + c.emissive.g + c.emissive.b) > 0.01 && c.emissiveIntensity > 0;
     if (licht) { c.emissiveIntensity = Math.min(c.emissiveIntensity * 2.2, 4); c.toneMapped = true; }
     if (/^Schrift$/.test(name)) { c.emissive.set(0.55, 0.75, 1.0); c.emissiveIntensity = 0.5; }      // Beschriftung von hinten beleuchtet
-    shaderHaken2(c, musterVon(name), licht || /^Schrift|^Stoff|^Gummi|^Kabel|^Schirmglas|^Warn|^Licht/.test(name) ? 0 : 1, U);
+    shaderHaken2(c, musterVon(name), licht || /^Schrift|^Stoff|^Gummi|^Kabel|^Schirmglas|^Warn|^Licht/.test(name) ? 0 : 1, U, licht ? '' : name);
     m = c;
   }
   m.name = 'cp_' + name; MATS.set(key, m); return m;
@@ -540,10 +555,39 @@ export function cockpitKamera(yaw: number, pitch: number): boolean {
   camera.position.copy(auge);
   _e.set(clamp(pitch, -1.1, 1.2), clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -2.5, 2.5), 0);
   camera.quaternion.copy(SHIP.g.quaternion).multiply(_q.setFromEuler(_e));
-  camera.updateMatrixWorld(); grp.updateMatrixWorld(true); U.inv.value.copy(grp.matrixWorld).invert();      // Shader rechnet in Metern des Cockpit-Modells
+  camera.updateMatrixWorld(); grp.updateMatrixWorld(true); U.inv.value.copy(grp.matrixWorld).invert(); U.invI.value.copy(grp.matrixWorld); detailTuneAnwenden();      // Shader rechnet in Metern des Cockpit-Modells
   U.sonne.value.copy(sunDir).applyQuaternion(_q.copy(SHIP.g.quaternion).invert()).normalize();
   if (C.stil === 2) schattenUpdate(U.sonne.value);
   U.tafel.value.set(0, 0.66, -2.98).applyMatrix4(grp.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
   U.ldir.value.set(0.12, 0.86, 0.5).normalize().applyQuaternion(SHIP.g.quaternion).transformDirection(camera.matrixWorldInverse);      // Kabinenlicht: fest im Schiff
+  for (let i = 0; i < 4; i++) {
+    const l = C.lampen?.[i]; if (!l || !LAMPEN_TUNE.an) { U2.lampC.value[i].set(0, 0, 0); continue; }
+    U2.lampP.value[i].set(l[0], l[1], l[2]).applyMatrix4(grp.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    _lc.setHex(l[3]); U2.lampC.value[i].set(_lc.r, _lc.g, _lc.b).multiplyScalar(l[4] * LAMPEN_TUNE.staerke);
+  }
+  if (C.stil === 2 && SPIEGEL_TUNE.an && spiegelVon !== grp && ++spiegelWarte > 40) spiegelAufnehmen();
   return true;
 }
+// Spiegelungen aus dem Cockpit (seit 01.12.2026): Nach dem Einsteigen wird das Cockpit einmal vom Augpunkt aus als Würfelbild aufgenommen (nur die Ebene
+// BODY_LAYER: Cockpit, Pilot, dazu der Himmel). Glänzende Flächen und die Scheibe spiegeln damit Anzeigen, Lichtleisten und Fenster statt nur den Himmel.
+export const LAMPEN_TUNE = { an: true, staerke: 1 };
+const _lc = new THREE.Color();
+export const SPIEGEL_TUNE = { an: true, staerke: 0.9, glas: 1.6 };
+let spiegelVon: THREE.Group | null = null, spiegelWarte = 0, cubeRT: THREE.WebGLCubeRenderTarget | null = null, cubeCam: THREE.CubeCamera | null = null;
+let pmrem: THREE.PMREMGenerator | null = null, envRT: THREE.WebGLRenderTarget | null = null;
+function spiegelAufnehmen() {
+  spiegelVon = grp; spiegelWarte = 0;
+  if (!cubeRT) {
+    cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }); cubeCam = new THREE.CubeCamera(0.03, 60, cubeRT);
+    cubeCam.children.forEach(c => c.layers.set(BODY_LAYER)); pmrem = new THREE.PMREMGenerator(renderer);
+  }
+  cubeCam!.position.copy(auge); cubeCam!.updateMatrixWorld(true);
+  cubeCam!.update(renderer, scene);
+  envRT?.dispose(); envRT = pmrem!.fromCubemap(cubeRT.texture);
+  for (const m of MATS.values()) {
+    const s = m as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial || !m.name.startsWith('cp_')) continue;
+    s.envMap = envRT.texture; s.envMapIntensity = (s.transparent ? SPIEGEL_TUNE.glas : SPIEGEL_TUNE.staerke * (s.metalness > 0.5 ? 0.45 : 1)) * (m.name === 'cp_Schirmglas' ? 1.4 : 1);      // Metall spiegelt sonst das Kabinenlicht zu farbig
+  }
+}
+/** für Prüfungen: Spiegelbild neu aufnehmen */
+export function spiegelNeu() { spiegelVon = null; spiegelWarte = 999; }
