@@ -56,7 +56,7 @@ import { updateControls } from './ui/controls';
 import { netUpdate, NET, isOnline, gastAusstieg, meldeFehler, gastSchiff, gastFahrt, gaestePflege, mitMelden, netSitz } from './game/net';
 import { cockpitUpdate, cockpitKamera, cockpitUmschalten, cockpitLaden, sitzFuer } from './game/cockpit';
 netSitz.fuer = sitzFuer;      // der Besitzer am Steuer, gesehen vom Gast an Bord (net.ts bordFiguren)
-import { TRADE, requestTrade } from './game/trade';
+import { TRADE, giftStart } from './game/trade';
 import { openChat } from './ui/mp';
 // Die Galaxiekarte ist eine App im Flottenband
 const openMap = () => openBand('karte'), closeMap = closeBand;
@@ -635,7 +635,8 @@ onKey(code => {
   if (code === 'KeyT' && (G.mode === 'walk' || G.mode === 'play' || G.mode === 'dock' || G.mode === 'rover')) {
     if (TRADE.ask && performance.now() - TRADE.ask.at < 90000) { openBand('handel'); return; }
     const o = G.mode === 'walk' && isOnline() ? nearestOther() : null;
-    if (o) requestTrade(o.id);
+    if (o) giftStart(o.id, o.name);      // seit 2026-12-01: gleich das Fenster „Geben“ für diesen Piloten (vorher eine Handelsanfrage, die er erst annehmen musste)
+    if (isOnline()) openBand('handel');
     return;
   }
   if (code === 'KeyR' && G.mode === 'play') { scan(); noteScan(); return; }

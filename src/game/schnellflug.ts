@@ -5,7 +5,8 @@ import { snd, sfx, sfxHeld } from '../core/audio';
 import { P, G, stats } from './state';
 import { world, SECTOR_RADIUS, SECTOR_HEIGHT } from './world';
 import { radio } from '../ui/radio';
-import { storyMarkers } from './story';
+import { storyMarkers, storyWillLanden } from './story';
+import { planetBaseId } from '../data/planets';
 import { missionMarkers } from './missions';
 import { aufgabenMarkers } from './aufgaben';
 import { begegnungMarkers } from './begegnungen';
@@ -82,8 +83,14 @@ export function setNav(p: NavRef | null, vomZiel = false) {
 export function goalNav(): NavPoint | null {
   if (!world.def || world.surface) return null;
   const ms: { x: number; y: number; z: number; label: string; big?: boolean }[] = [...storyMarkers(), ...aufgabenMarkers(), ...missionMarkers()], m = ms.find(q => q.big) || ms[0] || null;
-  if (!m) return null;
   const pts = navPoints();
+  if (!m) {
+    // Kein Ziel im All, aber der Auftrag führt auf den Planeten dieses Sektors (seit 2026-12-01): Dann ist dessen Anflugpunkt das Ziel.
+    // Spieltest: „Auftrag ist nach Schmelzwerk 12, aber er weiß nicht, wo das ist“ – im Sektor angekommen gab es keinen Hinweis mehr.
+    if (!world.orbit) return null;
+    const c = (P.contracts || []).find(q => q.id === P.track) || (P.contracts || [])[0];
+    return storyWillLanden() || (!!c && c.sector === P.sector && c.station === planetBaseId(P.sector)) ? pts.find(p => p.kind === 'orbit') || null : null;
+  }
   const st = world.stations.find(s => d3(m.x, m.y, m.z, s.x, s.y, s.z) < s.R + 1500);
   if (st) return pts.find(p => p.kind === 'st' && p.id === st.id) || null;
   return pts.find(p => p.kind === 'mark' && p.id === m.label) || null;

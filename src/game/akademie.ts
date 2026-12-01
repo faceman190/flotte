@@ -173,6 +173,9 @@ function placeDrone(d: Drone, i = Math.floor(Math.random() * 1000)) {
   d.w.set(rand(0.09, 0.16), rand(0.07, 0.13), rand(0.09, 0.16));
   d.ph.set(rand(0, 6.28), rand(0, 6.28), rand(0, 6.28));
   d.hp = d.maxhp = 45; d.alive = true; d.mesh.visible = true; d.respawn = 0;
+  // Lage sofort setzen (seit 2026-12-01): Bis zum ersten Update standen die Drohnen rechnerisch im Ursprung, also in der Bastion, und die
+  // Raketenerfassung sprang beim Anflug auf die Bastion auf sie an („Ziel erfasst“ ohne Gegner).
+  d.x = C.x + d.c.x; d.y = C.y + d.c.y; d.z = C.z + d.c.z;
 }
 function hitDrone(d: Drone, dmg: number) {
   if (!d.alive) return;

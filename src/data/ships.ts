@@ -18,8 +18,8 @@ export const SHIPS = {
   // Eigenes Modell (asset-src/neu/milan, Blender-Skripte, docs/milan.md): 15,8 × 11,6 × 4,3 m, einsitziger leichter Jäger mit Blasenkanzel,
   // Seiteneinläufen, einziehbarem Fahrwerk, Bordleiter und Frachtfach für eine Normkiste im Rückengrat. Startschiff seit 2026-11-25 (ersetzt die Venom).
   milan: {
-    n: 'Milan', role: 'Leichter Jäger', price: 0, desc: 'Leichter Jäger der Bastion: wendig, zwei Kanonen, zwei Flugkörper, ein Werkzeuglaser unter dem Kinn und ein Frachtfach für eine Normkiste. Das Schiff, auf dem jeder Pilot anfängt.',
-    hull: 115, shield: 45, speed: 290, acc: 530, turn: 1.05, cargo: 10, ammo: 300, rockets: 2, dmg: 1,
+    n: 'Milan', role: 'Leichter Jäger', price: 0, desc: 'Leichter Jäger der Bastion: wendig, zwei Kanonen, zwei Flugkörper, ein Werkzeuglaser unter dem Kinn und ein Frachtfach für zwei Normkisten. Das Schiff, auf dem jeder Pilot anfängt.',
+    hull: 115, shield: 45, speed: 290, acc: 530, turn: 1.05, cargo: 20, ammo: 300, rockets: 2, dmg: 1,
     laser: 1, beams: 1, laserRange: 220, heat: 1, scan: 1300, charges: 0, drones: 0, radius: 6.5, camUp: 6, camBack: 23, upMul: 1, col: 0xd8892a, model: 'Milan', len: 15.82,
   },
   // Eigenes Modell (asset-src/neu/dohle, Blender-Skripte, docs/dohle.md): 16,7 × 8,2 × 5,5 m, kleiner einsitziger Frachter mit Rundumverglasung,

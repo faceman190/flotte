@@ -18,8 +18,8 @@ import { stationFaction } from '../game/reputation';
 import { begegnungMarkers } from '../game/begegnungen';
 import { storyObjective, storyMarkers } from '../game/story';
 import { floats } from '../game/fx';
-import { PLANETS } from '../data/planets';
-import { SF, SF_MAX, navTarget, sfEta } from '../game/schnellflug';
+import { PLANETS, planetBaseId } from '../data/planets';
+import { SF, SF_MAX, navTarget, sfEta, goalNav } from '../game/schnellflug';
 import { ORTE, orteHud, ortePrompt } from '../game/orte';
 import { COCKPIT } from '../game/cockpit';
 
@@ -39,7 +39,7 @@ let labelSlots: number[][] = [];
 // (Raute Station, Ring Tor/Anflug, Quadrat Ort); der Name erscheint in der Nähe, nahe am Fadenkreuz, für Ziel und nächstes Tor der Route
 // immer, mit gehaltener Alt-Taste für alle. Namen stehen auf einem dunklen Schild (Name groß, Entfernung klein darunter) und werden pro
 // Bild nach Wichtigkeit gesetzt: Was keinen freien Platz findet, bleibt beim Symbol (außer always).
-interface Tag { x: number; y: number; name: string; sub: string; col: string; prio: number; d: number; always?: boolean; icon?: '' | 'dia' | 'ring' | 'sq'; bold?: boolean }
+interface Tag { x: number; y: number; name: string; sub: string; col: string; prio: number; d: number; always?: boolean; icon?: '' | 'dia' | 'ring' | 'sq'; bold?: boolean; mehr?: number }
 let tags: Tag[] = [];
 const NAH = 6000;      // Meter: bis hierher steht der Name immer da
 const alleNamen = () => !!(keys.AltLeft || keys.AltRight);
@@ -61,9 +61,20 @@ function drawTags() {
   for (const t of tags) if (t.icon) symbol(t, k);
   const H = view.H, kr = 30 * k, placed: number[][] = [[W / 2 - kr, H / 2 - kr, W / 2 + kr, H / 2 + kr]];      // Mitte frei: Schilder nicht über dem Fadenkreuz
   const frei = (r: number[]) => !placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
-  ux.textAlign = 'left'; ux.textBaseline = 'alphabetic';
+  // Entzerren (seit 2026-12-01, Spieltest: „überlappende Ziele, unübersichtlich“):
+  //  - Beschriftungen der Randpfeile zählen als belegt (sie wurden vorher gezeichnet und lagen unter den Schildern)
+  //  - Marken, die im Bild fast aufeinander liegen, teilen sich ein Schild: das wichtigste bleibt, die anderen stehen als „+2“ dabei
+  //  - ein Schild, das stehen muss (always), sucht weiter oben und unten Platz, statt sich über ein anderes zu legen
+  for (const q of labelSlots) placed.push([q[0] - 110, q[1] - 12, q[0] + 110, q[1] + 4]);
+  const eng = 30 * k, gezeigt: Tag[] = [];
   for (const t of tags) {
     if (!t.name) continue;
+    const g = t.always ? null : gezeigt.find(q => Math.abs(q.x - t.x) < eng && Math.abs(q.y - t.y) < eng);
+    if (g) g.mehr = (g.mehr || 0) + 1; else gezeigt.push(t);
+  }
+  ux.textAlign = 'left'; ux.textBaseline = 'alphabetic';
+  for (const t of gezeigt) {
+    if (t.mehr) t.sub = (t.sub ? t.sub + ' · ' : '') + '+' + t.mehr;
     ux.font = `700 ${fN}px ${FONT_M}`; const wN = ux.measureText(t.name).width;
     ux.font = `${fS}px ${FONT_M}`; const wS = t.sub ? ux.measureText(t.sub).width : 0;
     const w = Math.max(wN, wS) + pad * 2 + 2, h = (t.sub ? fN + fS + 4 : fN) + pad * 1.4, off = (t.icon ? 7 * k : 0) + 3;
@@ -71,6 +82,7 @@ function drawTags() {
     let r: number[] | null = null;
     const sx = 8 * k + off, xr = clamp(t.x + sx, 4, W - w - 4), xl = clamp(t.x - sx - w, 4, W - w - 4);      // über, unter, rechts, links, dann weiter oben/unten
     for (const [cx, y0] of [[x0, t.y - off - h], [x0, t.y + off], [xr, t.y - h / 2], [xl, t.y - h / 2], [x0, t.y - off - 2 * h - 3], [x0, t.y + off + h + 3]]) { const c = [cx, y0, cx + w, y0 + h]; if (frei(c)) { r = c; break; } }
+    if (!r && t.always) for (let n = 2; n <= 6 && !r; n++) for (const y0 of [t.y - off - n * (h + 3), t.y + off + (n - 1) * (h + 3)]) { const c = [x0, y0, x0 + w, y0 + h]; if (y0 > 4 && y0 + h < H - 4 && frei(c)) { r = c; break; } }
     if (!r) { if (!t.always) continue; r = [x0, t.y - off - h, x0 + w, t.y - off]; }
     placed.push(r);
     ux.fillStyle = 'rgba(5,12,20,.66)'; ux.fillRect(r[0], r[1], w, h);
@@ -140,11 +152,16 @@ export function drawHUD() {
   // Seit 2026-11-28 (Wunsch des Spielers): Stations- und Ortsmarken nur im Navigationsflug (Umschalt) oder Schnellflug. Im normalen Flug
   // bleiben nur das gewählte Ziel (N, Karte, Auftrag), Alt (alle Namen) und der Andockrahmen; so bleibt das Bild im Gefecht frei.
   const nt = navTarget(), alle = alleNamen(), navi = navMarken();
+  // Namen ohne Zutun nur für die drei nächsten Orte (seit 2026-12-01; vorher für alles näher als 6 km, an der Bastion ein Dutzend Schilder).
+  // Alle anderen zeigen ihr Symbol; der Name kommt am Fadenkreuz, als Ziel oder mit Alt.
+  const nahD = [...world.stations.map(q => d3(q.x, q.y, q.z, P.x, P.y, P.z)), ...ORTE.map(q => d3(q.x, q.y, q.z, P.x, P.y, P.z)), ...world.gates.map(q => d3(q.x, q.y, q.z, P.x, P.y, P.z))].sort((a, b) => a - b)[2] ?? Infinity;
+  const nah = (d: number) => d < NAH && d <= nahD;
+  const marken = [...storyMarkers(), ...missionMarkers(), ...aufgabenMarkers(), ...begegnungMarkers(), ...parkMarkers(), ...kistenMarker()];
   for (const s of world.stations) {
     const p = proj(s.x, s.y + s.R * 0.9, s.z), d = d3(s.x, s.y, s.z, P.x, P.y, P.z), ziel = nt?.kind === 'st' && nt.id === s.id;
     if (!navi && !ziel && !alle) { /* nur Andockrahmen (unten) */ }
     else if (onScreen(p, 20)) {
-      const name = alle || ziel || d < NAH || amKreuz(p);
+      const name = alle || ziel || nah(d) || amKreuz(p);
       tag({ x: p.x, y: p.y, name: name ? s.name.toUpperCase() : '', sub: fmtD(d), col: '#5fd0ff', prio: ziel ? 95 : d < NAH ? 60 : 40, d, always: ziel, icon: 'dia' });
     } else if (!ziel && navi && s.id === P.home.station) edgeArrow(p, '#5fd0ff', `⌂ ${s.name} · ${fmtD(d)}`);
     const dd = d3(s.dock.x, s.dock.y, s.dock.z, P.x, P.y, P.z);
@@ -163,7 +180,7 @@ export function drawHUD() {
     if (d < o.R * 0.6) continue;
     const p = proj(o.x, o.y + Math.min(o.R * 0.3, 400), o.z), ziel = nt?.kind === 'ort' && nt.id === o.id;
     if (!navi && !ziel && !alle) continue;
-    if (onScreen(p, 20)) tag({ x: p.x, y: p.y, name: alle || ziel || d < NAH || amKreuz(p) ? o.name.toUpperCase() : '', sub: fmtD(d), col: '#a8c8d8', prio: ziel ? 95 : d < NAH ? 50 : 30, d, always: ziel, icon: 'sq' });
+    if (onScreen(p, 20)) tag({ x: p.x, y: p.y, name: alle || ziel || nah(d) || amKreuz(p) ? o.name.toUpperCase() : '', sub: fmtD(d), col: '#a8c8d8', prio: ziel ? 95 : d < NAH ? 50 : 30, d, always: ziel, icon: 'sq' });
   }
   for (const h of orteHud) h({ proj, onScreen, edgeArrow, brackets });
   ux.textAlign = 'center';
@@ -178,7 +195,7 @@ export function drawHUD() {
     const p = proj(g.x, g.y + 100, g.z), d = d3(g.x, g.y, g.z, P.x, P.y, P.z), col = FACTION[g.faction].c, isHop = g.to === hop, ziel = nt?.kind === 'gate' && nt.id === g.to;
     const label = `${isHop ? '▶ ' : ''}TOR → ${g.name.toUpperCase()}`;
     if (onScreen(p, 20)) {
-      tag({ x: p.x, y: p.y, name: alle || isHop || ziel || d < NAH || amKreuz(p) ? label : '', sub: fmtD(d), col, prio: ziel ? 95 : isHop ? 90 : d < NAH ? 65 : 45, d, always: isHop || ziel, icon: 'ring' });
+      tag({ x: p.x, y: p.y, name: alle || isHop || ziel || nah(d) || amKreuz(p) ? label : '', sub: fmtD(d), col, prio: ziel ? 95 : isHop ? 90 : d < NAH ? 65 : 45, d, always: isHop || ziel, icon: 'ring' });
       if (isHop) { const c = proj(g.x, g.y, g.z); if (onScreen(c)) brackets(c, clamp(9000 / Math.max(d, 1), 12, 90), col, 2); }
     } else if (isHop && !ziel) edgeArrow(p, col, `${label} · ${fmtD(d)}`);
   }
@@ -189,7 +206,9 @@ export function drawHUD() {
       const br = clamp(nt.R * 260 / Math.max(d, 1), 14, 80);
       brackets(p, br, col, 1.5);
       // Stationen, Tore, Orte und Anflugzone tragen schon ihren Namen: dann nur die Klammern. Felder und Aufträge haben keine eigene Beschriftung.
-      if (nt.kind === 'field' || nt.kind === 'mark') tag({ x: p.x, y: p.y + br + 4, name: `◇ ZIEL · ${nt.name.toUpperCase()}`, sub: fmtD(d), col, prio: 96, d, always: true });
+      // Steht dort schon die Marke eines Auftrags (dieselbe Stelle), reicht deren Schild: kein zweites daneben
+      const doppelt = marken.some(mk => d3(mk.x, mk.y, mk.z, nt.x, nt.y, nt.z) < Math.max(400, nt.R));
+      if ((nt.kind === 'field' || nt.kind === 'mark') && !doppelt) tag({ x: p.x, y: p.y + br + 4, name: `◇ ZIEL · ${nt.name.toUpperCase()}`, sub: fmtD(d), col, prio: 96, d, always: true });
     } else edgeArrow(p, col, `◇ ${nt.name} · ${fmtD(d)}`);
   }
   // Verkehr
@@ -237,7 +256,7 @@ export function drawHUD() {
     if (onScreen(p) && dw < 1500) tag({ x: p.x, y: p.y, name: w.name, sub: '', col: w.col, prio: 15, d: dw, bold: false });
   }
   // Missionsziele (Messpunkte, Wrackfeld, Kapseln)
-  for (const mk of [...storyMarkers(), ...missionMarkers(), ...aufgabenMarkers(), ...begegnungMarkers(), ...parkMarkers(), ...kistenMarker()]) {
+  for (const mk of marken) {
     const p = proj(mk.x, mk.y, mk.z), d = d3(mk.x, mk.y, mk.z, P.x, P.y, P.z), label = `◆ ${mk.label} · ${fmtD(d)}`;
     if (onScreen(p, 20)) {
       const r = clamp((mk.big ? 9000 : 1600) / Math.max(d, 1), 8, mk.big ? 70 : 26);
@@ -703,17 +722,31 @@ function routeLines(target: string) {
   const r = findRoute(P.sector, target), hop = r && r.length > 1 ? r[1] : null;
   if (!r || !hop) return L;
   const g = world.gates.find(q => q.to === hop);
-  L.push([`Springe nach <b>${SECTOR[target].name}</b> · ${r.length - 1} ${r.length - 1 === 1 ? 'Sprung' : 'Sprünge'}`, false, false]);
+  L.push([`Springe nach <b>${SECTOR[target].name}</b> · ${r.length - 1} ${r.length - 1 === 1 ? 'Sprung' : 'Sprünge'} · <b>J</b> springt`, false, false]);
   L.push([`Nächstes Tor: ${SECTOR[hop].name}${g ? ` · <b>${fmtD(d3(g.x, g.y, g.z, P.x, P.y, P.z))}</b>` : ''}`, false, true]);
   return L;
 }
+// Zielführung (seit 2026-12-01). Spieltest: Der Auftrag nannte „Schmelzwerk Zwölf“, der Spieler wusste nicht, wo das liegt und wie er hinkommt.
+// Unter jedem Auftrag steht deshalb der nächste Schritt des Wegs mit seiner Taste: erst die Sprünge, im Zielsektor der Anflug auf den Planeten.
+function wegSub(target: string): [string, boolean, boolean][] {
+  if (!target || target === P.sector || !SECTOR[target]) return [];
+  const r = findRoute(P.sector, target), hop = r && r.length > 1 ? r[1] : null; if (!r || !hop) return [];
+  const n = r.length - 1;
+  return [[`Weg nach <b>${SECTOR[target].name}</b>: ${n} ${n === 1 ? 'Sprung' : `Sprünge, zuerst nach ${SECTOR[hop].name}`} · <b>J</b> springt`, false, true]];
+}
+function anflugSub(): [string, boolean, boolean][] {
+  if (world.surface || !world.orbit || goalNav()?.kind !== 'orbit') return [];
+  const o = world.orbit;
+  return [[`Anflugpunkt von <b>${o.name}</b> · ${fmtD(d3(o.x, o.y, o.z, P.x, P.y, P.z))} · <b>N</b> setzt Kurs, <b>H</b> springt hin. Hineinfliegen, die Landung beginnt von selbst.`, false, true]];
+}
+const aufPlanet = (sector: string, station: string) => (station === planetBaseId(sector) && PLANETS[sector] ? PLANETS[sector].name : '');
 function updateObjectives() {
   // verfolgt wird eine Mission (P.track), sonst ein Lieferauftrag, sonst die erste Mission
   const tm = trackedMission(), c = tm ? null : trackedContract(), mm = tm || (!c ? (P.missions || [])[0] : null);
   let title = '', lines: [string, boolean, boolean][] = [];
   const so = storyObjective();   // der Prolog hat Vorrang
   const au = so ? null : aufgabeObjective();      // Stationsaufgabe: wenn verfolgt oder sonst nichts läuft
-  if (so) { title = so.title; lines = so.lines; }
+  if (so) { title = so.title; lines = [...so.lines, ...(P.route ? wegSub(P.route) : []), ...anflugSub()]; }
   else if (au && (String(P.track || '').startsWith('auf:') || (!mm && !c))) { title = au.title; lines = au.lines; }
   else if (mm) {
     const ml = missionLines(mm);
@@ -725,12 +758,14 @@ function updateObjectives() {
     const it = ITEMS[c.item], have = Math.min(P.cargo[c.item], c.amount), here = c.sector === P.sector && !world.surface;
     title = `Lieferauftrag · ${c.stName}`;
     lines.push([`${c.amount}× ${it.n} laden · <b>${have}/${c.amount}</b>`, have >= c.amount, false]);
+    const pl = aufPlanet(c.sector, c.station);      // Ziel ist die Basis auf dem Planeten: dazusagen, wo sie liegt
     if (!here) lines.push(...routeLines(c.sector));
+    else if (pl) { lines.push([`Auf <b>${pl}</b> landen`, false, false]); lines.push(...anflugSub()); }
     else {
       const st = world.stations.find(s => s.id === c.station);
       lines.push([`Fliege zu ${c.stName}${st ? ` · <b>${fmtD(d3(st.x, st.y, st.z, P.x, P.y, P.z))}</b>` : ''}`, false, false]);
     }
-    lines.push([`Bei ${c.stName} abliefern`, false, false]);
+    lines.push([`Bei ${c.stName}${pl ? ` (auf ${pl}, ${SECTOR[c.sector]?.name || c.sector})` : ''} abliefern`, false, false]);
     lines.push([`Belohnung <b>${fmtN(c.reward)} Cr</b>${P.contracts.length > 1 ? ` · ${P.contracts.length - 1} weitere im Flottenband` : ''}`, false, true]);
   } else if (P.route && P.route !== P.sector) {
     title = `Route · ${SECTOR[P.route].name}`;

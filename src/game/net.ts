@@ -494,6 +494,20 @@ function driveRemoteRover(r: Remote, dt: number, k: number) {
   else r.fahrer?.zeigen(false);
   (m.beacon.material as THREE.SpriteMaterial).opacity = Math.sin(performance.now() / 160) > 0 ? 1 : 0.2;
 }
+/** Piloten, denen man etwas geben kann (trade.ts „Geben“): in derselben Station, an Bord desselben Schiffs oder näher als 1 km */
+export function nahePiloten() {
+  const st = myStation(), ich = myState(), mp = ich.m === 'schiff' || ich.m === 'eva' ? P : ich.o.position, out: { id: number; name: string; wo: string; station: boolean }[] = [];
+  for (const r of remotes.values()) {
+    if (st && r.d === st) { out.push({ id: r.id, name: r.name, wo: 'in dieser Station', station: true }); continue; }
+    if (st || r.d) continue;      // einer von beiden ist in einer Station, der andere nicht
+    if (r.bfig?.av || r.bsitz?.holder?.visible) { out.push({ id: r.id, name: r.name, wo: 'an Bord', station: false }); continue; }
+    const fig = (r.m === 'fuss' || r.m === 'eva' || r.m === 'bord') && r.fig?.av ? r.fig : null, o = fig ? null : r.m === 'rover' && r.rover ? r.rover : r.ship?.g;
+    if (!fig && (!o || !o.visible)) continue;
+    const p = fig || o!.position, d = Math.hypot(p.x - mp.x, p.y - mp.y, p.z - mp.z);
+    if (d < 1000) out.push({ id: r.id, name: r.name, wo: `${Math.round(d)} m entfernt`, station: false });
+  }
+  return out;
+}
 // Für Anzeigen: wo sind die anderen gerade sichtbar?
 export function remoteMarkers() {
   const out: { name: string; x: number; y: number; z: number; m: string }[] = [];

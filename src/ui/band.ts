@@ -16,8 +16,8 @@ import { radioLog, radioHooks } from './radio';
 import { itemIcon } from './icons';
 import { showMap, hideMap, drawMap } from './galaxyMap';
 import { SIL, trackedContract } from './hud';
-import { NET, netHooks, sendChat, isOnline, pilotsHere, myStation } from '../game/net';
-import { TRADE, tradeHooks, requestTrade, acceptTrade, declineTrade, withdrawTrade, cancelTrade, setOffer, setReady, tradeValue, offerCount, cargoSpaceAfter, offerCovered, type Offer } from '../game/trade';
+import { NET, netHooks, sendChat, isOnline, pilotsHere, myStation, nahePiloten } from '../game/net';
+import { GIFT, giftStart, giftCancel, giftSet, giftSend, TRADE, tradeHooks, requestTrade, acceptTrade, declineTrade, withdrawTrade, cancelTrade, setOffer, setReady, tradeValue, offerCount, cargoSpaceAfter, offerCovered, type Offer } from '../game/trade';
 import { roomName } from './mp';
 import { REP, REP_IDS, RANKS, TRUST_LV, level, nextRank, rankName, repOf, repHooks, unlocks, type RepId } from '../game/reputation';
 import { abandonMission, missionLines, missionTypeName, missionHooks } from '../game/missions';
@@ -137,6 +137,11 @@ function render() {
     cr.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') cr.blur(); });
     cr.addEventListener('change', go);
   }
+  const gc = document.getElementById('gfCr') as HTMLInputElement | null;
+  if (gc) {
+    gc.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') gc.blur(); });
+    gc.addEventListener('change', () => giftSet('cr', Math.floor(+gc.value || 0)));
+  }
 }
 // Online-Liste oder neue Funkmeldung: Übersicht und Funk neu zeichnen (ohne eine angefangene Nachricht zu verlieren)
 const prevNet = netHooks.changed;
@@ -144,8 +149,8 @@ netHooks.changed = () => { prevNet(); if (bandOpen() && (app === 'start' || (app
 // Handel: Fenster neu zeichnen (ohne eine angefangene Credit-Eingabe zu verlieren); angenommener Handel öffnet die App
 tradeHooks.changed = () => {
   if (!bandOpen() || (app !== 'handel' && app !== 'start')) return;
-  const ci = document.getElementById('trCr') as HTMLInputElement | null;
-  if (ci && document.activeElement === ci) return;
+  const ci = document.getElementById('trCr') as HTMLInputElement | null, gi = document.getElementById('gfCr') as HTMLInputElement | null;
+  if ((ci && document.activeElement === ci) || (gi && document.activeElement === gi)) return;
   render();
 };
 tradeHooks.opened = () => { if (bandOpen()) setApp('handel'); else if (G.mode === 'play' || G.mode === 'dock' || G.mode === 'walk' || G.mode === 'rover') openBand('handel'); };
@@ -166,7 +171,7 @@ function act(a: string, k: string) {
   if (a === 'abwurf') { const [w, n] = k.split(':'); radio('SYSTEM', abwerfen(w as ItemId, +n)); saveGame(); }
   if (a === 'app') { setApp(k as App); return; }
   if (invAct(a, k)) { saveGame(); $('bandCr').textContent = `${fmtN(P.credits)} Cr`; render(); return; }
-  if (a.startsWith('tr')) { tradeAct(a, k); return; }
+  if (a.startsWith('tr') || a.startsWith('gf')) { tradeAct(a, k); return; }
   saveGame();
   render();
 }
@@ -350,6 +355,10 @@ function tradeAct(a: string, k: string) {
   else if (a === 'trCancel') cancelTrade();
   else if (a === 'trReady') setReady(!TRADE.readyMe);
   else if (a === 'trSet') { const [item, n] = k.split(':'); setOffer(item as ItemId, +n); }
+  else if (a === 'gfStart') { const r = nahePiloten().find(q => q.id === +k); if (r) giftStart(r.id, r.name); }
+  else if (a === 'gfSet') { const [item, n] = k.split(':'); giftSet(item as ItemId, +n); }
+  else if (a === 'gfSend') giftSend();
+  else if (a === 'gfBack') giftCancel();
   render();
 }
 const offerList = (o: Offer) => {
@@ -389,12 +398,25 @@ function tradeApp() {
     <div class="btnRow" style="justify-content:flex-start"><button class="pri" data-a="trYes">Annehmen</button><button data-a="trNo">Ablehnen</button></div></div>` : '';
   const sent = TRADE.sent && now - TRADE.sent.at < 90000 ? `<div class="bcard"><h4>Anfrage gesendet</h4><p>Warte auf Antwort von <b>${esc(TRADE.sent.name)}</b> …</p>
     <div class="btnRow" style="justify-content:flex-start"><button data-a="trBack">Zurückziehen</button></div></div>` : '';
-  const stn = myStation(), list = pilotsHere();
-  const here = !stn ? '<p>Handeln geht nur in einer Station: Dockt beide an derselben Station an (oder lauft dort zu Fuß herum). Dann tauscht ihr Waren aus dem Frachtraum und Credits.</p>'
-    : list.length ? list.map(r => `<div class="row" style="align-items:center"><span style="color:var(--grn)">${esc(r.name)}</span>${TRADE.ask?.id === r.id ? '<span class="amb">fragt dich an</span>' : `<button class="pri mini" data-a="trAsk" data-k="${r.id}" ${TRADE.sent?.id === r.id ? 'disabled' : ''}>Handel anbieten</button>`}</div>`).join('')
-    : '<p class="hint">Gerade ist kein anderer Pilot in dieser Station. Zu Fuß kannst du auch direkt zu einem Piloten gehen und <kbd>T</kbd> drücken.</p>';
-  return `${last}<div class="bgrid">${ask}${sent}<div class="bcard"><h4>Piloten in dieser Station</h4>${here}</div>
-    <div class="bcard"><h4>So geht's</h4><p>1. Handel anbieten (hier oder zu Fuß mit <kbd>T</kbd> bei einem Piloten).<br>2. Beide legen Waren aus dem Frachtraum und Credits aufs Angebot.<br>3. Beide bestätigen. Erst dann wird getauscht.</p><p class="hint">Was nicht in den Frachtraum passt, kommt ins Lager der Station.</p></div></div>`;
+  // Geben (seit 2026-12-01): ohne Anfrage und Bestätigung an einen Piloten in der Nähe; der Tausch mit Bestätigung bleibt für echte Geschäfte
+  const nahe = nahePiloten();
+  if (GIFT.to && !nahe.some(r => r.id === GIFT.to) && !GIFT.wait) giftCancel();
+  let geben = '';
+  if (GIFT.to) {
+    const ks = ITEM_IDS.filter(k => P.cargo[k] > 0 || GIFT.items[k]), zu = !!GIFT.wait;
+    const btn = (k: string, n: number, label: string, on: boolean) => `<button class="mini" data-a="gfSet" data-k="${k}:${n}" ${on && !zu ? '' : 'disabled'}>${label}</button>`;
+    const rows = ks.map(k => { const n = GIFT.items[k] || 0, have = P.cargo[k] || 0;
+      return `<tr><td>${itemIcon(k, 20)}${ITEMS[k].n}<div class="sm">an Bord ${have}</div></td><td class="trQ">${btn(k, 0, '0', n > 0)}${btn(k, n - 10, '−10', n > 0)}${btn(k, n - 1, '−1', n > 0)}<b>${n}</b>${btn(k, n + 1, '+1', n < have)}${btn(k, n + 10, '+10', n < have)}${btn(k, have, 'Alles', n < have)}</td></tr>`; }).join('');
+    geben = `<div class="bcard" style="border-color:var(--amb)"><h4>An ${esc(GIFT.name)} abgeben</h4>
+      ${ks.length ? `<table class="trT"><tbody>${rows}</tbody></table>` : '<p class="hint">Dein Frachtraum ist leer. Credits kannst du trotzdem geben.</p>'}
+      <div class="row" style="margin-top:12px;align-items:center"><span>Credits (du hast ${fmtN(P.credits)})</span><input id="gfCr" type="number" min="0" max="${Math.floor(P.credits)}" step="10" value="${GIFT.cr}" ${zu ? 'disabled' : ''} style="width:130px;text-align:right"></div>
+      <p class="hint">${esc(GIFT.name)} bekommt es sofort, ohne Rückfrage. Was dort nicht in den Frachtraum passt, bleibt bei dir (in einer Station geht es in das Lager des Empfängers).</p>
+      <div class="btnRow" style="justify-content:flex-start"><button class="pri" data-a="gfSend" ${zu ? 'disabled' : ''}>${zu ? 'Wird übergeben …' : 'Abgeben'}</button><button data-a="gfBack">Abbrechen</button></div></div>`;
+  }
+  const liste = nahe.length ? nahe.map(r => `<div class="row" style="align-items:center"><span><b style="color:var(--grn)">${esc(r.name)}</b> <span class="sm">${r.wo}</span></span><span>${TRADE.ask?.id === r.id ? '<span class="amb">fragt dich an </span>' : ''}<button class="pri mini" data-a="gfStart" data-k="${r.id}">Geben</button>${r.station && TRADE.ask?.id !== r.id ? ` <button class="mini" data-a="trAsk" data-k="${r.id}" ${TRADE.sent?.id === r.id ? 'disabled' : ''}>Tauschen</button>` : ''}</span></div>`).join('')
+    : '<p class="hint">Gerade ist kein anderer Pilot in der Nähe. Geben geht in derselben Station, an Bord desselben Schiffs oder auf weniger als 1 km Abstand.</p>';
+  return `${last}<div class="bgrid">${ask}${sent}${geben}<div class="bcard"><h4>Piloten in der Nähe</h4>${liste}</div>
+    <div class="bcard"><h4>So geht's</h4><p><b>Geben:</b> Pilot wählen, Menge wählen, abgeben. Der andere bekommt es sofort. Zu Fuß reicht <kbd>T</kbd> bei einem Piloten.</p><p><b>Tauschen:</b> für Geschäfte auf Gegenseitigkeit, nur in derselben Station. Beide legen ihr Angebot hin und bestätigen, erst dann wird getauscht.</p></div></div>`;
 }
 
 // ---------- Ruf ----------
