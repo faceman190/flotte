@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import { scene, camera, view, ux, overlay } from '../core/engine';
 import { mouse } from '../core/input';
 import { rng, hashStr, clamp } from '../core/util';
-import { sfx, snd, shotSfx } from '../core/audio';
+import { sfx, snd, shotSfx, gunShot } from '../core/audio';
 import { ngMuzzle, ngVmFlash } from './ngfx';
-import { shotTrail, shotPending, shotFlush, impact, vmShell, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, SHELL_PORT, type ImpStoff } from './footfx';
+import { tracer as fremdSpur, shotTrail, shotPending, shotFlush, impact, vmShell, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, SHELL_PORT, type ImpStoff } from './footfx';
 import { P, G, saveGame } from './state';
 import { world } from './world';
 import { terrainAt, liquidAt } from './surface';
 import { buildDrone, buildViewModel, viewModelId, poseViewModel, type DroneVis, type ViewModel } from './mineArt';
 import { weapon, shotSound } from './dungeon';
 import { throwGrenade, updateGrenades } from './granate';
-import { fireLauncher, updateLauncher, type GwEnv } from './granatwerfer';
+import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
 import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir } from './footgun';
 import { drawFootRing } from '../ui/footHud';
 import { flinch, noteShot } from './avatar';
@@ -120,6 +120,36 @@ export const feldKoop = () => ({ mates, client: isClient() });
 onCoop('ffull', m => { if (m.s === P.sector && isFinite(+m.since)) grp.since.set(+m.from, +m.since); });
 const sameField = (m: any) => !!world.surface && m.s === P.sector && sector === P.sector;
 const byId = (id: number) => FIGHT.foes.find(f => f.id === id && id >= 0);
+// Schüsse der Mitspieler am Boden (seit 2026-12-01; vorher sah man nur die Schussbewegung der Figur): Leuchtspur, Einschlag und Ton bei allen, die
+// auf demselben Planeten zu Fuß oder im Fahrzeug unterwegs sind. Schaden rechnet weiter nur der Schütze (bzw. der Gastgeber über 'fh').
+onCoop('fs', (m: any) => {
+  if (m.s !== P.sector || !world.surface || sector !== P.sector || !Array.isArray(m.a)) return;
+  const a = new THREE.Vector3(+m.a[0], +m.a[1], +m.a[2]), dist = a.distanceTo(camera.position);
+  if (!(dist < 700)) return;
+  const laut = Math.max(0, 1 - dist / 280) ** 1.5, rate = 0.96 + Math.random() * 0.08;
+  if (m.g) {      // Granatwerfer: das Geschoss fliegt und platzt hier ohne Schaden
+    const d = new THREE.Vector3(+m.d?.[0], +m.d?.[1], +m.d?.[2]); if (!(d.lengthSq() > 0.5)) return;
+    fireLauncher(a, d, { ...feldEnv(), blast: () => {} }, 0);
+    if (laut > 0.25) launcherShot();
+    return;
+  }
+  const e = m.e as number[]; if (!Array.isArray(e)) return;
+  const col = /^#[0-9a-fA-F]{3,8}$/.test(String(m.c)) ? String(m.c) : '#ffd9a0';
+  for (let i = 0; i + 3 < e.length && i < 48; i += 4) {
+    const b = new THREE.Vector3(+e[i], +e[i + 1], +e[i + 2]), d = b.clone().sub(a), L = d.length(); if (!(L > 0.5) || L > 200) continue;
+    d.divideScalar(L);
+    fremdSpur(a.clone().addScaledVector(d, 0.7), b, col, e.length > 4 ? 0.04 : 0.065);
+    const k = +e[i + 3];
+    if (k === 1) impact(b, d, 'metall'); else if (k === 3) impact(b, d, 'boden', '#a03020', 'fleisch');
+    else if (k === 2) { const st = FELD_EXTRA.stoff(b.x, b.y, b.z); impact(b, d, st === 'metall' ? 'metall' : 'boden', col, st, hitNormal(b, d)); }
+  }
+  if (laut > 0.03) {
+    const laser = () => sfx('gun', 0.32 * laut, +m.n || 1, () => snd(900, 0.06, 'square', 0.04 * laut, -500));
+    if (m.wk === 'rifle' || m.wk === 'pistol' || m.wk === 'shotgun') gunShot(m.wk, 0.55 * laut, rate, laser);
+    else if (typeof m.x === 'string' && /^[a-z0-9_]{1,24}$/.test(m.x)) shotSfx(m.x, 0.5 * laut, rate, laser, 'fremd_' + m.x);
+    else laser();
+  }
+});
 onCoop('fh', m => {
   if (!sameField(m) || isClient()) return;
   const f = byId(+m.i); if (!f || f.dead) return;
@@ -212,8 +242,10 @@ function shoot() {
     camShake(0.35);
     fireLauncher(a.addScaledVector(d, 0.5), d, feldEnv(), w.dmg);
     FELD_EXTRA.laerm(E.x, E.y, E.z, 80);
+    coopSend('fs', { s: P.sector, g: 1, a: pack(a.x, a.y, a.z), d: [d.x, d.y, d.z].map(v => Math.round(v * 1000) / 1000) });      // für die Mitspieler am selben Ort (siehe onCoop('fs'))
     return;
   }
+  const netz: number[] = [];      // je Kugel: Ende (x, y, z) und was sie traf (0 nichts, 1 Metall, 2 Boden oder Wand, 3 Lebewesen)
   for (let s = 0; s < w.n; s++) {
     // 1) entlang des Kamerastrahls durch das Fadenkreuz (mit Streuung): Das ist der Zielpunkt dieser Kugel
     const d = spreadDir(ZIEL.d, sp, _d);
@@ -236,7 +268,9 @@ function shoot() {
     } else if (h.wall) { const st = FELD_EXTRA.stoff(end.x, end.y, end.z); impact(end, d, st === 'metall' ? 'metall' : 'boden', w.col, st, hitNormal(end, d)); }
     shotTrail(end, w.col, w.n > 1 ? 0.04 : 0.065);                    // Leuchtspur je Kugel: beginnt an der Mündung des Bildes (fieldShotFx)
     SHOT.end.copy(end); SHOT.n++;
+    netz.push(...pack(end.x, end.y, end.z), h.ex ? 3 : best ? 1 : h.wall ? 2 : 0);
   }
+  coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd });      // kein Feld k oder t: Die tragen die Art der Meldung
   FELD_EXTRA.laerm(E.x, E.y, E.z, 70);
 }
 /** nur für Prüfskripte: Endpunkt der letzten Kugel und Mündung, von der ihre Leuchtspur ausging */

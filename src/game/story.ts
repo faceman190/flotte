@@ -350,6 +350,12 @@ export function updateStory(dt: number) {
   if (s.done()) goto(n + 1);
 }
 // Anzeigen
+/** Verlangt der aktuelle Schritt eine Landung (offene Zeile mit „landen“ oder „Orbit“)? Dann führt N zum Anflugpunkt des Planeten
+ *  (schnellflug.ts goalNav, seit 2026-12-01). Aus dem Text gelesen, damit nicht jeder Schritt aller Kapitel ein eigenes Feld braucht. */
+export function storyWillLanden(): boolean {
+  const k = cur(), s = k && k.c.steps[k.n]; if (!s) return false;
+  try { return s.lines().some(([t, done, sub]) => !done && !sub && /landen|Orbit/i.test(String(t))); } catch { return false; }
+}
 export function storyObjective(): { title: string; lines: Obj[] } | null {
   const k = cur(), s = k && k.c.steps[k.n];
   return s ? { title: s.title, lines: s.lines() } : null;

@@ -13,7 +13,7 @@ import { buildShipModel, type ShipModel } from '../models/playerShips';
 import { shipsAt, board } from './fleet';
 import { SHIPS, hasInterior } from '../data/ships';
 import { SECTORS, FACTION } from '../data/galaxy';
-import { RAMP, rampenVon, doorProgress, setGear, setDoors, type Paint } from '../models/gltfShips';
+import { RAMP, rampenVon, doorProgress, setGear, setDoors, inStandlage, type Paint } from '../models/gltfShips';
 import { HB, buchtFremd, buchtEinladungen, buchtHooks } from './hangarbucht';
 import { hasChar, charInstance, animInit, animStep, animTalk, animTurn, animTurning, animHasTurn, type CharAnim } from '../models/charModels';
 import { buildShipRoom, type ShipRoom, type ShipSpot } from './shipInterior';
@@ -668,7 +668,8 @@ function build(st: Station) {
 }
 
 // ---------- Schiffe im Hangar ----------
-function measure(m: ShipModel) {
+function measure(m: ShipModel) { return inStandlage(m.g, () => messen(m)); }      // immer in der Standlage: Fahrwerk aus, Rampe und Luken zu
+function messen(m: ShipModel) {
   const sh = m.shield, par = sh.parent;
   par?.remove(sh);
   const pos = m.g.position.clone(), rot = m.g.rotation.clone();
