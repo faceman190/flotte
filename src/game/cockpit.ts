@@ -51,7 +51,8 @@ const COCKPITS: Record<string, CockpitDef> = {
   moewe: { datei: 'MoeweCockpit', auge: [-0.78, 3.285, -16.961], laenge: 36.88, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1.16, 2.963, -17.28], [-0.4, 2.963, -17.28]] },
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
-  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.2, 0.15], griff: [[-0.522, 0.8083, -6.3994], [0, 0.502, -6.8052]], fuss: [[-0.53, 0.698, -6.38], null], farbe: 'bernstein' },
+  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.478, 0.8134, -6.403], [0, 0.509, -6.8052]], fuss: [[-0.49, 0.65, -6.38], null], farbe: 'bernstein',
+    lampen: [[0, 0.87, -6.8, 0xffa040, 4], [0, 1.6, -6.6, 0xdfe8ff, 2.6], [-0.42, 0.95, -6.42, 0xffe2c4, 2.2], [0.42, 0.95, -6.42, 0xffe2c4, 2.2]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
   // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
@@ -415,6 +416,13 @@ float cpAO, cpEdge, cpDirt, cpWk;`)
   m.customProgramCacheKey = () => 'cockpit7';
 }
 const MATS = new Map<string, THREE.Material>();
+let _aufkleber: THREE.Texture | null = null;
+function aufkleberTex() {
+  if (_aufkleber) return _aufkleber;
+  const url = ((window as any).TEXDATA || {})['cp_aufkleber'];
+  const t = url ? new THREE.TextureLoader().load(url) : new THREE.Texture(); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (_aufkleber = t);
+}
 // Bildschirme (Stil 2): Bildpunkt-Raster aus der Nähe (blendet aus, sobald ein Bildpunkt kleiner als ein Pixel ist), zum Rand etwas dunkler
 function schirmHaken(m: THREE.MeshBasicMaterial, w: number, h: number) {
   m.onBeforeCompile = sh => {
@@ -433,6 +441,10 @@ function material2(src: THREE.MeshStandardMaterial): THREE.Material {
   let m: THREE.Material;
   if (name === 'Schirm Holo') { const s = schirm(name, ...GROESSE2[name]); m = new THREE.MeshBasicMaterial({ map: s.t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, opacity: 0.8 }); }
   else if (/^Schirm /.test(name)) { const s = schirm(name, ...(GROESSE2[name] || [512, 384, 384])); m = new THREE.MeshBasicMaterial({ map: s.t, toneMapped: false }); (m as THREE.MeshBasicMaterial).color.setScalar(1.35); schirmHaken(m as THREE.MeshBasicMaterial, s.c.width, s.c.height); }
+  else if (name === 'Aufkleber') {      // Aufkleber aus dem Atlas (scripts/build-cockpit-aufkleber.mjs), liegen knapp über der Fläche
+    const c = src.clone(); c.vertexColors = false; c.color.set(0xffffff); c.map = aufkleberTex(); c.transparent = true; c.alphaTest = 0.06; c.depthWrite = false;
+    c.polygonOffset = true; c.polygonOffsetFactor = -2; c.polygonOffsetUnits = -2; c.envMapIntensity = 0.3; shaderHaken2(c, 0, 0, U, ''); m = c;
+  }
   else if (name === 'Glas') m = new THREE.MeshStandardMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
   else {
     const c = src.clone(); c.vertexColors = false; c.envMapIntensity = name === 'Schirmglas' ? 0.9 : 0.5;

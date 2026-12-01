@@ -14,7 +14,27 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Elster | 2, eigene Form, Petrol | `ElsterCockpit.glb` | `asset-src/neu/cockpit/cp_elster.py` |
 | Wisent | 2, Brücke, Weiß | `WisentCockpit.glb` (Brücke hinten aus dem Modell) | `asset-src/neu/cockpit/cp_wisent.py` |
 
-## Würger: eigene Jäger-Form (seit 30.11.2026)
+## Würger-Studie „Form statt Textur“ (seit 01.12.2026, ersetzt die Fassung unten)
+
+Der Nutzer war mit dem Look noch nicht zufrieden und zeigte ein Jäger-Cockpit aus Star Citizen als Maßstab. Ein fremdes Cockpit wird nicht 1:1 nachgebaut; übernommen sind die Mittel, die den Look ausmachen (auf dem Vorbild sind kaum Texturen zu sehen): weiche, mehrstufige Fasen, ein sichtbares Tragwerk in Akzentfarbe, geschichtete Felder mit Schrauben, Mechanik zum Anfassen, Aufkleber, dunkle Kabine.
+
+![Würger-Studie, Blick nach links](bilder/wuerger-studie-links.jpg)
+![Würger-Studie, Blick nach unten](bilder/wuerger-studie-unten.jpg)
+
+| Was | Wie |
+|---|---|
+| Feinbaukasten | `asset-src/neu/cockpit/cp_fein.py`: `block`/`profil`/`balken` (mehrstufige Fasen), `koerper` (geformte Körper aus Superellipsen-Schnitten: Griffe, Gehäuse), `traeger` mit Langlöchern, `knoten` (Knotenblech mit Bolzen), `bolzen`, `bolzenreihe`, `feld` (eingelassen), `rippen` (geriffelter Rand), `drehgeber`, `kabelbaum`, `aufkleber` |
+| Aufkleber | `scripts/build-cockpit-aufkleber.mjs` zeichnet einen Atlas (SVG → `asset-src/tex-world/cp_aufkleber@2048.png`, 29 eigene Zeichen: Warndreiecke, Streifen, Rettung, Schilder, Bastion-Zeichen, Kennung) und `cp-aufkleber.json` mit den Feldern. Im Spiel Material „Aufkleber“ (Textur mit Alpha, knapp über der Fläche). |
+| Tragwerk | rotes Fachwerk aus Holmen, Pfosten, Streben und Knotenblechen an beiden Seiten, roter Bogen um den Instrumententräger; dunkle Haut mit eingelassenen Feldern dahinter; Konsolen hängen an Rohren am Fachwerk statt als Kästen bis zum Boden |
+| Instrumente | drei Anzeigen in achteckigen Gehäusen mit geriffelten Rändern (Waffen, Lage, Systeme), darunter Ziel und Antrieb, Funkzeile mit Tastenblock, vier Drehgeber mit Leuchtring, Melderzeile |
+| Steuerung | Schubeinheit: Gehäuse in Aluminiumgrau mit Kulisse, Hebel mit quer liegendem Griff (beweglich); Mittelknüppel mit geformtem Griff auf Kugelgelenk mit Balg (beweglich) |
+| Sitz | Schale, zweifarbige Polster (Anthrazit und Rot), Kopfkasten mit gelb-schwarzer Zugschlaufe, Gurte, Bastion-Zeichen |
+| Licht | `lampen`: Bernstein von den Anzeigen, weiches Weiß von oben, zwei Konsolenlichter; `fill` niedrig (dunkle Kabine) |
+
+- Helle Farben brennen aus: Der Shader verstärkt das gebackene Licht siebenfach (für fast schwarze Flächen ausgelegt). Aluminiumgrau deshalb mit Grundfarbe 0,05, Rot 0,15. Blankes Metall spiegelt die Umgebung und wird fast weiß.
+- 248.000 Dreiecke, Export mit Glätten (`cp_export.py -- Wuerger 0.09 3`).
+
+## Würger: eigene Jäger-Form (erste Fassung, 30.11.2026)
 
 Wunsch des Nutzers: „Sie sollen nicht in jedem Flieger gleich aussehen, ergibt auch keinen Sinn, alle sind verschieden groß.“ Dohle, Möwe und Harpyie
 sahen aus dem Sitz fast gleich aus (dieselben vier Anzeigen, zwei Seitenknüppel, blaue Palette). Der Würger ist das erste Cockpit mit eigener Form:

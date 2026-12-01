@@ -72,7 +72,8 @@ const DETAILS: [RegExp, Detail][] = [
   [/^Formteil grau|^Bruecke grau/, { art: 'lackstahl', s: 0.5, k: 0.6, r: 0.7, c: 0.3 }],
   [/^Bruecke haut|^Himmel|^Verkleidung/, { art: 'lack', s: 0.9, k: 0.18, r: 0.4, c: 0.12 }],      // Decken und Wände: kaum Kratzer
   [/^Formteil weiss|^Bruecke weiss/, { art: 'lack', s: 0.8, k: 0.22, r: 0.5, c: 0.2 }],
-  [/^Formteil|^Rahmen|^Akzent|^Warn/, { art: 'lackstahl', s: 0.7, k: 1.1, r: 1.0, c: 0.5 }],
+  [/^Akzent/, { art: 'guss', s: 0.16, k: 0.55, r: 0.6, c: 0.3 }],      // Pulverlack: fein gekörnt
+  [/^Formteil|^Rahmen|^Warn/, { art: 'lackstahl', s: 0.7, k: 1.1, r: 1.0, c: 0.5 }],
   [/^Metall blank/, { art: 'metall', s: 0.25, k: 0.6, r: 0.9, c: 0.0 }],
   [/^Metall/, { art: 'metall', s: 0.3, k: 0.5, r: 0.8, c: 0.2 }],
   [/^Gummi|^Kabel/, { art: 'gummi', s: 0.12, k: 0.8, r: 0.6, c: 0.4 }],
