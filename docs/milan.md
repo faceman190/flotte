@@ -80,6 +80,8 @@ Neu in `gltfShips.ts` dafür:
 
 ## Cockpit und Ich-Sicht im Flug
 
+**Seit 01.12.2026 kommt das Cockpit der Ich-Sicht aus `asset-src/neu/cockpit/cp_milan.py` (Stil 2, siehe `docs/cockpits.md`, Abschnitt „Milan auf dem Stand des Würgers“).** Der Rest dieses Abschnitts beschreibt die erste Fassung (Stil 1); `mil_cockpit.py` liefert weiter das grobe Cockpit im Schiffsmodell für den Blick von außen.
+
 Taste K schaltet im Flug in die Cockpit-Sicht (Einstellung `cockpit`, bleibt gespeichert). V mit der Maus dreht den Kopf. Radar und Schiffsanzeige des HUD sind dann aus, sie stehen auf den Anzeigen der Tafel. Andere Schiffe haben noch kein Cockpit, dort meldet der Funk das.
 
 - **Modell:** `mil_cockpit.py` (wird von `mil_kit.py` ausgeführt, Sammlung „Cockpit“).

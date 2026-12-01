@@ -12,6 +12,10 @@ import { navTarget, SF } from './schnellflug';
 // =====================================================================================
 interface Schirm { c: HTMLCanvasElement; x: CanvasRenderingContext2D; w: number; h: number }
 const FM = '"Share Tech Mono",Consolas,monospace';
+// Farbsätze: Blau-Weiß (Würger) und Bernstein (Milan). feinFarbe() stellt um; cockpit.ts ruft es mit der Farbe des Cockpits auf.
+const BLAU = { bg: '#04090f', kopf: '#0b1622', lin: 'rgba(130,200,255,.32)', fein: 'rgba(130,200,255,.07)', dim: 'rgba(165,212,245,.66)', hi: '#8fdcff', w: '#eef8ff', warn: '#ffb347' };
+const BERNSTEIN = { bg: '#0c0703', kopf: '#1d1107', lin: 'rgba(255,186,110,.34)', fein: 'rgba(255,186,110,.08)', dim: 'rgba(246,208,165,.68)', hi: '#ffc070', w: '#fff3e2', warn: '#fff08a' };
+export function feinFarbe(farbe?: string) { Object.assign(C, farbe === 'bernstein' ? BERNSTEIN : BLAU); }
 const C = { bg: '#04090f', kopf: '#0b1622', lin: 'rgba(130,200,255,.32)', fein: 'rgba(130,200,255,.07)', dim: 'rgba(165,212,245,.66)', hi: '#8fdcff', w: '#eef8ff', warn: '#ffb347', rot: '#ff5c4a', ok: '#72f5b4' };
 type X = CanvasRenderingContext2D;
 function txt(x: X, t: string, px: number, py: number, g = 8, col = C.dim, al: CanvasTextAlign = 'left', fett = false) {
