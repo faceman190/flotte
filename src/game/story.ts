@@ -110,6 +110,9 @@ function updateScene(dt: number) { if (scene) { scene.t -= dt; if (scene.t <= 0)
 export const st = () => P.story as StoryState;
 export type Obj = [string, boolean, boolean];
 export interface Marker { x: number; y: number; z: number; label: string; col: string; big?: boolean }
+// Roherz im Frachtraum (alle Sorten): Der Prolog zählt, was der Laser bringt, nicht nur Eisenerz
+const ROH = ['erz', 'kupfer', 'titan', 'iridium', 'eis'], PROLOG_ERZ = 8;
+const roherz = () => ROH.reduce((n, k) => n + ((P.cargo as any)[k] || 0), 0);
 export interface Step { title: string; enter: () => void; lines: () => Obj[]; done: () => boolean; markers?: () => Marker[]; tick?: (dt: number) => void; walk?: () => WalkGoal | null }
 interface Chain { key: 'prolog' | 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5'; steps: Step[]; resume?: (n: number) => number }
 const CHAINS: Chain[] = [];
@@ -172,6 +175,7 @@ const STEPS: Step[] = [
     enter: () => talk(['ACHTERBERG', `Gut. Und jetzt rein in die ${P.shipName}. Pilotensitz, dann holst du dir beim Lotsen die Startfreigabe.`]),
     lines: () => [[`Geh an Bord deiner ${P.shipName} · <b>E</b> am Schiff`, IN.ship != null, false], ['Vom Pilotensitz aus starten', false, false]],
     done: () => G.mode === 'play' && !G.dockedAt,
+    walk: () => zumSchiff(),
   },
   { // 3: Übungsbojen
     title: 'Prolog · Erster Flug',
@@ -189,26 +193,29 @@ const STEPS: Step[] = [
     done: () => (st().wi || 0) >= 3,
     markers: () => { const wp = st().wp, i = st().wi || 0; return wp && wp[i] ? [{ x: wp[i][0], y: wp[i][1], z: wp[i][2], label: `BOJE ${i + 1}`, col: '#ffb347', big: true }] : []; },
   },
-  { // 4: Bergbau
+  { // 4: Bergbau. Seit 2026-12-01 zählt jedes Roherz, verlangt sind 8: Der Milan fasst 10, und die meisten Brocken im Feld tragen auch Kupfer;
+    // mit „10 Eisenerz“ war der Frachtraum bei 7 von 10 voll und der Schritt hing (docs/neuling-lauf.md Nr. 1).
     title: 'Prolog · Erz für die Crew',
     enter: () => {
-      if (st().erz0 == null) st().erz0 = P.cargo.erz;
+      if (st().erz0 == null) st().erz0 = roherz();
       talk(['ACHTERBERG', 'Die Crew lebt von Erz. Kein Erz, keine Schiffe. Keine Schiffe, keine Crew. So einfach ist das.'],
         ['ACHTERBERG', 'Das markierte Feld ist Eisenerz. Taste R ist der Scanner. Dann Taste 2 für den Bergbaulaser und draufhalten, bis der Brocken zerfällt.']);
     },
     lines: () => {
-      const got = Math.max(0, P.cargo.erz - (st().erz0 || 0));
-      return [['Asteroiden scannen · <b>R</b>', world.asteroids.some(a => a.scanT > 0) || got > 0, false], [`Eisenerz abbauen · <b>${Math.min(10, got)}/10</b>`, got >= 10, false], ['Werkzeug: 1 Kanonen, 2 Laser', false, true]];
+      const got = Math.max(0, roherz() - (st().erz0 || 0));
+      return [['Asteroiden scannen · <b>R</b>', world.asteroids.some(a => a.scanT > 0) || got > 0, false], [`Erz abbauen · <b>${Math.min(PROLOG_ERZ, got)}/${PROLOG_ERZ}</b>`, got >= PROLOG_ERZ, false], ['Werkzeug: 1 Kanonen, 2 Laser', false, true]];
     },
-    done: () => P.cargo.erz - (st().erz0 || 0) >= 10,
+    done: () => roherz() - (st().erz0 || 0) >= PROLOG_ERZ,
     markers: () => { const f = world.fields.find(x => x.def.kind === 'metal'); return f && d3(f.x, f.y, f.z, P.x, P.y, P.z) > f.r ? [{ x: f.x, y: f.y, z: f.z, label: 'EISENERZFELD', col: '#ffb347', big: true }] : []; },
   },
   { // 5: erster Ferrox-Kontakt
     title: 'Prolog · Keine Übung',
     enter: () => {
       // zwei Späher bei einem Frachter (oder beim Spieler, wenn keiner da ist)
-      const t = world.traffic.reduce((b: any, s: any) => (!b || d3(s.x, s.y, s.z, P.x, P.y, P.z) < d3(b.x, b.y, b.z, P.x, P.y, P.z) ? s : b), null);
-      const c = t || { x: P.x - Math.sin(P.yaw) * 900, y: P.y, z: P.z - Math.cos(P.yaw) * 900 };
+      // Seit 2026-12-01 nur, wenn der Frachter näher als 3 km ist: Im großen Heimstatt lag er 17 km entfernt, das waren 104 s leerer Flug (neuling-lauf.md Nr. 4)
+      const t0 = world.traffic.reduce((b: any, s: any) => (!b || d3(s.x, s.y, s.z, P.x, P.y, P.z) < d3(b.x, b.y, b.z, P.x, P.y, P.z) ? s : b), null);
+      const t = t0 && d3(t0.x, t0.y, t0.z, P.x, P.y, P.z) < 3000 ? t0 : null;
+      const c = t || { x: P.x - Math.sin(P.yaw) * 1400, y: P.y, z: P.z - Math.cos(P.yaw) * 1400 };
       S.foes = [0, 1].map(i => { const e = spawnEnemy('drone', c.x + 260 + i * 60, c.y + 30, c.z - 200 + i * 80); e.hp = e.maxhp = Math.ceil(e.maxhp * 0.6); return e; });
       talk([t ? 'KOMPASS' : 'BRUMMER', t ? `Frachter „${t.name}“ an alle: Ferrox-Späher! Sie fressen uns die Hülle weg!` : 'Bastion an alle: Ferrox-Späher im Sektor!'],
         ['ACHTERBERG', 'Das ist keine Übung mehr, Kadett. Taste 1 für die Kanonen. Hol sie dir!']);
@@ -222,9 +229,9 @@ const STEPS: Step[] = [
   { // 6: zurück, andocken, verkaufen
     title: 'Prolog · Heimkehr',
     enter: () => { S.docked = false; talk(['ACHTERBERG', 'Sauber. Ich hab schon Schlechtere vereidigt. Bring das Erz nach Hause: an der Bastion andocken und im Markt verkaufen.']); },
-    lines: () => [['An der Bastion andocken · <b>E</b>', S.docked, false], ['Eisenerz verkaufen · Markt-Tresen im Handelskontor auf Deck 3', P.cargo.erz === 0, false]],
-    done: () => S.docked && P.cargo.erz === 0,
-    walk: () => (P.cargo.erz > 0 ? { tab: 'markt', label: 'MARKT · ERZ VERKAUFEN' } : null),      // Wegweiser zu Fuß zum Tresen (interior.ts)
+    lines: () => [['An der Bastion andocken · <b>E</b>', S.docked, false], ['Erz verkaufen · Markt-Tresen im Handelskontor auf Deck 3', roherz() === 0, false]],
+    done: () => S.docked && roherz() === 0,
+    walk: () => (roherz() > 0 ? { tab: 'markt', label: 'MARKT · ERZ VERKAUFEN' } : null),      // Wegweiser zu Fuß zum Tresen (interior.ts)
     markers: () => { const b = bastion(); return b && !S.docked ? [{ x: b.dock.x, y: b.dock.y, z: b.dock.z, label: 'BASTION · ANDOCKEN', col: '#ffb347', big: true }] : []; },
   },
   { // 7: Vereidigung
@@ -348,7 +355,14 @@ export function storyObjective(): { title: string; lines: Obj[] } | null {
   return s ? { title: s.title, lines: s.lines() } : null;
 }
 // Wegweiser zu Fuß: Ziel des aktuellen Schritts (Figuren der Geschichte findet interior.ts selbst)
-walkGoal.src = () => { const k = cur(), s = k && k.c.steps[k.n]; return s && s.walk ? s.walk() : null; };
+// Wegweiser zu Fuß: das Ziel des Schritts. Hat der Schritt keins, liegt sein Ziel aber draußen im All (Marke fern der Station), führt er zum
+// eigenen Schiff (seit 2026-12-01: nach dem Gespräch zeigte die Marke weiter auf die Figur, das Schiff stand 65 m weiter; neuling-lauf.md Nr. 5).
+const zumSchiff = (): WalkGoal => ({ schiff: true, label: `${P.shipName.toUpperCase()} · EINSTEIGEN` });
+walkGoal.src = () => {
+  const k = cur(), s = k && k.c.steps[k.n]; if (!s) return null;
+  const w = s.walk ? s.walk() : null; if (w || !s.markers || !IN.station) return w;
+  try { const st = IN.station as any, ms = s.markers(); return ms.some(m => d3(m.x, m.y, m.z, st.x, st.y, st.z) > (st.R || 0) + 1500) ? zumSchiff() : null; } catch { return null; }
+};
 export function storyMarkers(ground = false): Marker[] { const k = cur(), s = k && k.c.steps[k.n]; return s && s.markers && (ground ? G.mode === 'rover' : G.mode === 'play') ? s.markers() : []; }
 // Kapitel nach dem vorigen beginnen (kurz nach dessen Abschluss)
 export function startChain(key: 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5', ms: number) { setTimeout(() => { if (P.story && st()[key] === undefined) { st()[key] = 0; entered = ''; saveGame(); } }, ms); }

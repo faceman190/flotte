@@ -14,7 +14,7 @@ import { shipsAt, board } from './fleet';
 import { SHIPS, hasInterior } from '../data/ships';
 import { SECTORS, FACTION } from '../data/galaxy';
 import { RAMP, rampenVon, doorProgress, setGear, setDoors, type Paint } from '../models/gltfShips';
-import { HB, buchtFremd } from './hangarbucht';
+import { HB, buchtFremd, buchtEinladungen, buchtHooks } from './hangarbucht';
 import { hasChar, charInstance, animInit, animStep, animTalk, animTurn, animTurning, animHasTurn, type CharAnim } from '../models/charModels';
 import { buildShipRoom, type ShipRoom, type ShipSpot } from './shipInterior';
 import { gearDef, SHIP_SLOT_N, type ShipSlot } from '../data/gear';
@@ -53,7 +53,7 @@ interface Person { g: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: T
 // Stehende Figur (Personal, Figuren der Geschichte, Gesprächsgruppen). home: Blickrichtung, in die sie zurückkehrt; span: wie weit sie sich
 // davon wegdrehen darf (Personal hinter der Theke); want: Richtung, in die sie sich gerade dreht; fix: dreht den Körper nicht zum Piloten
 // (Gesprächsgruppe); look: eigener Blickpunkt statt der Kamera; cust: Läufer, der gerade bei ihr steht
-interface Stand { p: Person; x: number; z: number; face: number; name?: string; home?: number; span?: number; want?: number | null; seen?: number; away?: number; fix?: boolean; look?: THREE.Vector3; cust?: Walker | null; story?: boolean }
+interface Stand { p: Person; x: number; z: number; face: number; name?: string; home?: number; span?: number; want?: number | null; seen?: number; away?: number; fix?: boolean; look?: THREE.Vector3; cust?: Walker | null; story?: boolean; gesprochen?: boolean }
 // Haltepunkt eines Läufers abseits seines Wegs: Standort, Blickrichtung, Dauer (s, von–bis), Wahrscheinlichkeit; who: Personal, mit dem er dort redet
 interface Stop { x: number; z: number; face: number; t: [number, number]; p: number; who?: Stand; busy?: boolean }
 interface Walker { eb?: string; p: Person; path: number[][]; stops: (Stop | null)[]; i: number; to: number; x: number; z: number; ph: number; wait: number; rest: boolean; at: Stop | null; leave: boolean; say: number; sayI: number; look: THREE.Vector3 }
@@ -655,7 +655,9 @@ function build(st: Station) {
     // eigener Aufzug zu den Hangarbuchten (seit 2026-11-26, vorher hing die Buchtenwahl am Aufzug „Quartiere“)
     // Zwei Ebenen (seit 2026-11-27): Auf der Hangarebene heißt derselbe Aufzug DECK 3 und fährt ohne Auswahl hinauf zum Forum
     if (dk.bucht) inters.push({ x: dk.bucht.aufzug[0], z: dk.bucht.aufzug[1], r: 2.4, label: () => (dk.ebenen && EBENE.e === 'h' ? 'Aufzug · Deck 3 (Forum, Läden, Treffpunkt)' : 'Aufzug · Hangarbuchten'),
-      act: () => { if (dk.ebenen && EBENE.e === 'h') ebeneFahrt('d'); else { QS.mode = 'bucht'; interiorHooks.openTab('quartier', ''); } } });
+      // Hinunter ohne Umweg (seit 2026-12-01): Ist kein anderer Pilot an der Station und keine Einladung offen, fährt der Aufzug gleich in die eigene
+      // Bucht; die Auswahlseite (Einladungen, Mitfliegen) erscheint nur, wenn es etwas zu wählen gibt (neuling-lauf.md Nr. 7)
+      act: () => { if (dk.ebenen && EBENE.e === 'h') ebeneFahrt('d'); else if (!buchtEinladungen().length && !buchtHooks.piloten().length) buchtHooks.fahren('', 0); else { QS.mode = 'bucht'; interiorHooks.openTab('quartier', ''); } } });
     puppenAufbau(dk.puppen, g);      // Schaupuppen des Ausrüsters (schaupuppe.ts)
   }
 
@@ -1969,10 +1971,11 @@ export function applyWalkCamera() {
 // erledigten Stationsaufgabe. Auf dem Deck führt sie um Ecken (deck.route), nicht durch Wände.
 function currentWalkGoal(): { x: number; z: number; label: string; col: string } | null {
   if (!IN.station || IN.ship || room) return null;
-  const q = persons.find(p => p.story);
+  const q = persons.find(p => p.story && !p.gesprochen);      // wen man schon angesprochen hat, der ist kein Ziel mehr (seit 2026-12-01)
   if (q) return { x: q.x, z: q.z, label: (q.name || '').toUpperCase(), col: labels.find(l => Math.abs(l.p.x - q.x) < 0.05 && Math.abs(l.p.z - q.z) < 0.05)?.col || '#ffb347' };
   const fromTab = (tab: string, label: string, col: string) => { const t = deckTabs[tab]; return t && persons.includes(t) ? { x: t.x, z: t.z, label, col } : null; };
   const g = walkGoal.src?.();
+  if (g?.schiff) return buchtFremd() ? null : { x: 0, z: shipPad.z, label: g.label, col: g.col || '#ffb347' };      // zum eigenen Schiff auf dem Stellplatz
   if (g) { const r = g.tab ? fromTab(g.tab, g.label, g.col || '#ffb347') : g.x !== undefined && g.z !== undefined ? { x: g.x, z: g.z, label: g.label, col: g.col || '#ffb347' } : null; if (r) return r; }
   const a = aufgabeAbgabe(IN.station.id);
   if (a) { const r = fromTab(a.npc, `ABGABE · ${a.wer.toUpperCase()}`, '#9fd8ff'); if (r) return r; }
@@ -2195,7 +2198,7 @@ export function storyNpc(name: string, title: string, label: string, act: () => 
     p.g.position.set(x, 0, z);
     persons.push({ p, x, z, face: p.g.rotation.y, name, home: face, want: face, story: true });
     labels.push({ p: new THREE.Vector3(x, 2.15, z), text: `${name} · ${title}`, col });
-    inters.push({ x, z, r: 3.4, label: () => label, act });
+    inters.push({ x, z, r: 3.4, label: () => label, act: () => { const q = persons.find(s => s.p === p); if (q) q.gesprochen = true; act(); } });
   };
   // Steht der Pilot schon länger im Raum (ein Kapitel beginnt, während er im Hangar ist), kommt die Figur durch den Gang herein und geht an
   // ihren Platz, statt vor ihm aufzutauchen. Nach dem Andocken (die Figuren warten schon) steht sie sofort da.

@@ -6,6 +6,21 @@ Kapitel 1 spielen, wie es jemand täte, der das Spiel nicht kennt, und jede Stol
 Der Lauf kam ohne Fehlermeldung bis „KAPITEL 1 ABGESCHLOSSEN“. Er fand **einen Hänger** (Frachtraum im Prolog) und **sechs störende Stellen**,
 fast alle beim Reisen im großen Heimstatt-Sektor.
 
+## Behoben am 1.12.2026 (Roadmap-Punkt 3, auf test)
+
+Nr. 1 bis 7 sind behoben. Geprüft im Testfenster mit gezielten Skripten und mit dem Bot (`scripts/probelauf.js`, Prolog bis Kapitel 5 ohne Hänger),
+nicht von einem Menschen nachgespielt. Die Kleinigkeiten ab Nr. 8 sind offen.
+
+| Nr. | Was jetzt gilt | Wo | Geprüft |
+|---|---|---|---|
+| 1 | Im Prolog zählt jedes Roherz, verlangt sind 8 („Erz abbauen · 8/8“). Verkauft werden muss alles Roherz. | `story.ts` (`roherz`, `PROLOG_ERZ`) | 5 Eisen + 3 Kupfer schließen den Schritt ab |
+| 2 | Verspricht die Leiste „N · Kurs auf <Ziel>“, setzt N dieses Ziel. Ein anderer Ort gilt nur, wenn die Nase auf 5° genau auf ihn zeigt. | `schnellflug.ts` `pickNav` | 12° neben der Alten Werft → Eisenerzfeld; 2° daneben → Alte Werft |
+| 3 | Das Navigationsziel verfällt bei der Ankunft und wenn es vom Auftrag kam und der Auftrag weiterzieht. | `navTarget` (`navZiel`, `navFern`) | im Feld angekommen: kein Ziel mehr |
+| 4 | Die Späher erscheinen beim Frachter nur, wenn er näher als 3 km ist, sonst 1,4 km vor dem Spieler (dann meldet die Bastion statt des Frachters). | `story.ts` Prolog 5 | 1,4 und 1,5 km |
+| 5 | Wen man angesprochen hat, der ist kein Ziel des Wegweisers mehr. Liegt das Ziel des Schritts draußen im All, zeigt der Wegweiser aufs eigene Schiff („MILAN · EINSTEIGEN“). | `interior.ts` `currentWalkGoal`, `story.ts` `zumSchiff` | Prolog 2 im Hangar |
+| 6 | Der Autopilot des Kurzsprungs weicht Verkehr auf seiner Bahn aus. Der freie Schnellflug ohne Ziel tut das nicht. | `schnellflug.ts` `updateSchnellflug` | Frachter genau auf der Bahn: 310 m Abstand, Schild unberührt |
+| 7 | Der Aufzug „Hangarbuchten“ fährt gleich in die eigene Bucht, wenn kein anderer Pilot an der Station und keine Einladung offen ist. | `interior.ts` | nur gelesen, nicht im Spiel gefahren |
+
 ## Methode und was sie nicht abdeckt
 
 - Eigenes Fenster im eingebauten Browser, neues Spiel über „Neues Spiel“ → Rufzeichen → „Dienst antreten“, Vorspann nicht übersprungen.

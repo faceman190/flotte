@@ -29,6 +29,9 @@ export const SF = {
   auto: false,          // Kurzsprung mit Autopilot
   nav: null as NavRef | null,
   navDef: null as unknown,   // Sektor, in dem das Ziel gesetzt wurde
+  navZiel: false,       // das Ziel kam vom Auftrag (N ohne Ort im Fadenkreuz): Es verfällt, wenn der Auftrag ein anderes Ziel bekommt
+  navFern: false,       // man war seit dem Setzen weit vom Ziel entfernt: Es verfällt bei der Ankunft
+  navT: 0,              // nächste Prüfung (Spielzeit)
 };
 let charge: null | (() => void) = null;
 const stopCharge = () => { charge?.(); charge = null; };
@@ -59,10 +62,19 @@ export function fieldName(i: number) {
 }
 export function navTarget(): NavPoint | null {
   if (!SF.nav || SF.navDef !== world.def) return null;
-  return navPoints().find(p => p.kind === SF.nav!.kind && p.id === SF.nav!.id) || null;
+  const p = navPoints().find(q => q.kind === SF.nav!.kind && q.id === SF.nav!.id) || null;
+  // Altes Ziel verfällt von selbst (seit 2026-12-01; vorher bot die Leiste nach dem Erzfeld weiter „H · Kurzsprung → Eisengürtel“ an, neuling-lauf.md Nr. 3):
+  // bei der Ankunft, und wenn es vom Auftrag kam und der Auftrag inzwischen woandershin zeigt
+  if (p && SF.phase === 'off' && G.time >= SF.navT) {
+    SF.navT = G.time + 0.5;
+    if (sfFar(p)) SF.navFern = true;
+    const da = SF.navFern && d3(P.x, P.y, P.z, p.x, p.y, p.z) < p.R + ARRIVE + 300, g = !da && SF.navZiel ? goalNav() : null;
+    if (da || (SF.navZiel && (!g || g.kind !== p.kind || g.id !== p.id))) { SF.nav = null; SF.navDef = null; return null; }
+  }
+  return p;
 }
-export function setNav(p: NavRef | null) {
-  SF.nav = p ? { kind: p.kind, id: p.id } : null; SF.navDef = p ? world.def : null;
+export function setNav(p: NavRef | null, vomZiel = false) {
+  SF.nav = p ? { kind: p.kind, id: p.id } : null; SF.navDef = p ? world.def : null; SF.navZiel = !!p && vomZiel; SF.navFern = false; SF.navT = 0;
   snd(p ? 760 : 420, 0.07, 'sine', 0.035, p ? 260 : -120);
 }
 // Ziel des aktuellen Auftrags als Navigationsziel (seit 2026-11-26): Geschichte zuerst, dann Stationsaufgabe, dann Auftrag. Liegt die Marke an
@@ -76,9 +88,11 @@ export function goalNav(): NavPoint | null {
   if (st) return pts.find(p => p.kind === 'st' && p.id === st.id) || null;
   return pts.find(p => p.kind === 'mark' && p.id === m.label) || null;
 }
-// N: der Ort, der dem Fadenkreuz am nächsten liegt (innerhalb 20°); derselbe noch einmal löscht das Ziel
+// N: der Ort, der dem Fadenkreuz am nächsten liegt (innerhalb 20°); derselbe noch einmal löscht das Ziel.
+// Seit 2026-12-01: Verspricht die Leiste „N · Kurs auf <Ziel des Auftrags>“ (kein Kurs gesetzt, Ziel weit weg), setzt N genau dieses Ziel; ein
+// anderer Ort gilt dann nur, wenn die Nase fast genau auf ihn zeigt (5°). Vorher gewann jeder Ort im 20°-Kegel, im Prolog die Alte Werft.
 export function pickNav(dir: THREE.Vector3) {
-  let best: NavPoint | null = null, bc = Math.cos(20 * Math.PI / 180);
+  let best: NavPoint | null = null, bc = Math.cos(20 * Math.PI / 180), vomZiel = false;
   const v = new THREE.Vector3();
   for (const p of navPoints()) {
     v.set(p.x - P.x, p.y - P.y, p.z - P.z);
@@ -88,8 +102,11 @@ export function pickNav(dir: THREE.Vector3) {
   }
   const cur = navTarget();
   if (best && cur && best.kind === cur.kind && best.id === cur.id) { setNav(null); return null; }
-  if (!best && !cur) best = goalNav();      // nichts im Fadenkreuz: Kurs aufs Ziel des Auftrags (beim Spieltest suchte man die Marke vergeblich)
-  if (best) { setNav(best); navTip(best); }
+  if (!cur) {
+    const goal = goalNav();
+    if (goal && (!best || (sfFar(goal) && bc < Math.cos(5 * Math.PI / 180)))) { best = goal; vomZiel = true; }      // nichts (genau) im Fadenkreuz: Kurs aufs Ziel des Auftrags
+  }
+  if (best) { setNav(best, vomZiel); navTip(best); }
   else if (cur) setNav(null);
   else radio('SYSTEM', 'Kein Ort im Fadenkreuz. Richte die Nase auf eine Markierung oder wähle auf der Sektorkarte (M) ein Ziel.');
   return best;
@@ -196,8 +213,21 @@ export function updateSchnellflug(dt: number): boolean {
   if (keys.KeyS) { endSchnellflug(); return false; }
   const clear = clearance(P.x, P.y, P.z);
   let cap = clamp((clear - 600) * 0.55, 140, SF_MAX);   // vor Hindernissen bis auf 140 m/s herunter (danach rollt das Schiff höchstens ~600 m weiter)
+  // Verkehr voraus (seit 2026-12-01): Der Autopilot fliegt seitlich vorbei, statt zu rammen. Frachter und Kurzsprung nutzen dieselbe Gerade zwischen
+  // Tor und Bastion; im Neuling-Lauf endete der Sprung im Frachter (Schild 45 → 8, neuling-lauf.md Nr. 6).
+  let ausw: { x: number; y: number; z: number } | null = null;
   if (tgt) {
-    steerTo(tgt, dt);
+    const f = fwdOf(), weit = Math.max(1500, SF.v * 3);
+    for (const t of world.traffic as any[]) {
+      if (t.alive === false) continue;
+      const dx = t.x - P.x, dy = t.y - P.y, dz = t.z - P.z, vor = dx * f.x + dy * f.y + dz * f.z; if (vor < 0 || vor > weit) continue;
+      const lx = dx - f.x * vor, ly = dy - f.y * vor, lz = dz - f.z * vor, quer = Math.hypot(lx, ly, lz), frei = (t.R || 60) + 220; if (quer > frei) continue;
+      const k = quer > 1 ? -1 / quer : 0, a = frei + 200;      // vom Schiff weg; liegt es genau voraus, nach oben
+      ausw = { x: t.x + (k ? lx * k : 0) * a, y: t.y + (k ? ly * k : 1) * a, z: t.z + (k ? lz * k : 0) * a }; cap = Math.min(cap, Math.max(300, vor * 0.8)); break;
+    }
+  }
+  if (tgt) {
+    steerTo((ausw || tgt) as NavPoint, dt);
     const dT = d3(P.x, P.y, P.z, tgt.x, tgt.y, tgt.z), arrive = tgt.R + ARRIVE;
     cap = Math.min(cap, Math.max(220, (dT - arrive) * 0.85));
     if (dT - arrive < 60) { endSchnellflug(); return false; }
