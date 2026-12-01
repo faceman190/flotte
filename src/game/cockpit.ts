@@ -525,6 +525,14 @@ function pilotSitz(C: CockpitDef, g: THREE.Group): Sitz | null {
     fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], ebene: BODY_LAYER, ohneKopf: true, lehne: T.lehne, faust: T.faust, handDreh: T.dreh, handDrehJe: C.handDreh,
     handQ: [new THREE.Quaternion(), new THREE.Quaternion()], material: C.stil === 2 ? m => pilotMaterial(m, U.inv) : undefined });
 }
+/** Sitzhaltung des Piloten für eine fremde Figur im Innenraum desselben Schiffs (net.ts: der Besitzer am Steuer, gesehen vom Gast an Bord).
+ *  body: Rahmen in Schiffskoordinaten (der Innenraum). Ohne Griffpunkte im Cockpit gibt es keine Sitzfigur. */
+export function sitzFuer(cls: string, body: THREE.Object3D): Sitz | null {
+  const C = COCKPITS[cls]; if (!C || !C.griff) return null;
+  const [ax, ay, az] = C.auge, T = PILOT_TUNE, h = (i: number) => { const o = C.hand?.[i] || T.hand; return new THREE.Vector3(C.griff![i][0] + (i ? 1 : -1) * o[0], C.griff![i][1] + o[1], C.griff![i][2] + o[2]); };
+  return { body, neu: true, seat: new THREE.Vector3(ax + T.sitz[0], ay + T.sitz[1], az + T.sitz[2]), wheel: new THREE.Vector3(), haende: [h(0), h(1)],
+    fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], lehne: T.lehne, faust: T.faust, handDreh: T.dreh, handDrehJe: C.handDreh };
+}
 // Steuerknüppel bewegen sich mit dem Flug: rechts Nicken und Gieren (aus der Drehung des Schiffs), links Schub und Seitwärtsschub.
 // Der Shader dreht die Flächen der Griffe um ihren Fußpunkt (cockpitStil2.ts), die Hände des Piloten folgen (fahrer.ts arme).
 const KN = { yaw: 0, pitch: 0, w: [[0, 0], [0, 0]] as [number, number][], neu: true };      // w: je Knüppel [Kippen vor/zurück, Kippen links/rechts] in Bogenmaß

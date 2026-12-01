@@ -1199,6 +1199,8 @@ export const stationEbene = () => (IN.active && deck?.ebenen && !room ? EBENE.e 
 export const ebeneSetzen = (e: Ebene) => { deck?.ebenen?.set(e); return !!deck?.ebenen; };
 /** der Besitzer der besuchten Bucht hat abgelegt oder ein anderes Schiff genommen (net.ts) */
 export function buchtSchiff(cls: string, paint: string) { if (!buchtFremd() || room) return; HB.cls = cls; HB.paint = paint; refreshHangarShips(); }
+/** zu Gast in einer Bucht: Rampe und Fahrwerk am Schiff des Besitzers so stellen, wie er sie gerade hat (net.ts, jedes Bild) */
+export function buchtRampe(offen: boolean, dt: number) { const pm = buchtFremd() ? parked.find(q => q.uid === -HB.id) : null; if (pm) { setGear(pm.m.g, true, dt); setDoors(pm.m.g, offen, dt); } }
 // Aufzug fahren: ins Quartier (owner = Besitzer) oder zurück auf Deck 3 (owner leer)
 export function quartierFahrt(owner: string, deko: QDeko | null) {
   const Q = deck?.quartier; if (!Q || !IN.active || room) return;
@@ -1281,9 +1283,9 @@ export function enterShip(info: ShipInfo, m: ShipModel, at?: { x: number; z: num
   inters = room.spots.filter(sp => !info.gast || sp.kind === 'hatch' || sp.kind === 'scanner' || sp.kind === 'gunner').map(sp => Object.assign(shipInter(sp, info), { y: (sp as any).y }));      // Gast: nur ansehen und wieder hinaus
   const lf = mesh && active ? laderaumFlaeche() : null; if (lf) mesh!.fuellen(lf.x0, lf.x1, lf.z0, lf.z1, lf.y, lf.head);
   // Heckrampe begehbar, wo die Laufkarte sie nicht hat (Kormoran, Dohle; der Wisent hat sie in der Karte): über sie geht es zu Fuß hinein und hinaus
-  const begehbar = rampenVon(SHIPS[info.cls as ShipId]?.model || ''), rls = mesh && active ? rampenLokal().filter(r => begehbar.some(e => e.s === r.s)) : [];      // Heck und (Möwe) Bug
+  const begehbar = rampenVon(SHIPS[info.cls as ShipId]?.model || ''), rls = mesh && (active || info.gast) ? rampenLokal(active ? undefined : SHIPS[info.cls as ShipId]?.model || '').filter(r => begehbar.some(e => e.s === r.s)) : [];      // auch für Gäste (seit 2026-12-01): sie laufen in der Hangarbucht über die Rampe      // Heck und (Möwe) Bug
   for (const rl of rls) if (mesh!.floorAt(0, (rl.z0 + rl.z1) / 2, (rl.y0 + rl.y1) / 2) === null) mesh!.rampe(rl, () => doorProgress(m.g, 'rampe') >= 0.999);
-  vorf = planet ? rls.map(vorfeldLokal).filter(v => !!v) as Vorfeld[] : [];
+  vorf = planet && active ? rls.map(vorfeldLokal).filter(v => !!v) as Vorfeld[] : [];
   for (const v of vorf) mesh!.rampe(v, () => doorProgress(m.g, 'rampe') >= 0.999);
   if (mesh && active) obstacles = [...obstacles, ...laderaumBloecke()];      // Kisten und abgestelltes Fahrzeug im Laderaum (laderaum.ts)
   // Kormoran und Wisent am Planeten: im Laderaum ins Fahrzeug steigen (Schiffskoordinaten = Raumkoordinaten)
@@ -1521,22 +1523,40 @@ function free(x: number, z: number) {
 const roomRamps = () => IN.ship && roomModel ? rampenVon(SHIPS[IN.ship.cls as ShipId]?.model || '') : [];
 const activeRamps = () => rampenVon(SHIPS[P.cls]?.model || '');
 const _rv = new THREE.Vector3();
-function hangarToShip(x: number, z: number) { group!.localToWorld(_rv.set(x, 0, z)); return SHIP.g.worldToLocal(_rv); }
+// Zu Gast in einer fremden Hangarbucht (seit 2026-12-01): Dort steht das Schiff des Besitzers. Der Gast geht über dessen Rampe an Bord und von Bord
+// wie der Besitzer über seine, ohne Taste. hangarSchiff() liefert das Schiff, das in der Bucht steht (eigenes oder das des Gastgebers).
+function hangarSchiff() {
+  if (buchtFremd()) { const cls = HB.cls as ShipId, pm = parked.find(q => q.uid === -HB.id); return HB.cls && SHIPS[cls] && pm ? { cls, m: pm.m, gast: HB.id, owner: HB.owner } : null; }
+  return { cls: P.cls as ShipId, m: SHIP, gast: 0, owner: '' };
+}
+function hangarToShip(x: number, z: number, g: THREE.Object3D = SHIP.g) { group!.localToWorld(_rv.set(x, 0, z)); return g.worldToLocal(_rv); }
 function rampSideBlock(x: number, z: number) {      // offene Rampe im Hangar: nur vom Fuß her betreten, nicht seitlich hindurchlaufen
-  const es = activeRamps(); if (!es.length || !group || !SHIP.g.visible || !hangarBuild || doorProgress(SHIP.g, 'rampe') < 0.05) return false;
-  const p = hangarToShip(x, z); return es.some(e => Math.abs(p.x) < e.hw + 0.5 && e.s * p.z > e.s * e.door - 0.5 && e.s * p.z < e.s * e.foot - 1.1);
+  const hs = hangarSchiff(); if (!hs || !group || !hangarBuild) return false;
+  const es = rampenVon(SHIPS[hs.cls]?.model || ''); if (!es.length || !hs.m.g.visible || doorProgress(hs.m.g, 'rampe') < 0.05) return false;
+  const p = hangarToShip(x, z, hs.m.g); return es.some(e => Math.abs(p.x) < e.hw + 0.5 && e.s * p.z > e.s * e.door - 0.5 && e.s * p.z < e.s * e.foot - 1.1);
 }
 let rampPrev = 0;
 function rampTransit() {
   if (G.mode !== 'walk' || IN.panel) return;
   if (!room) {
-    const es = activeRamps(); if (!es.length || !hangarBuild || !SHIP.g.visible || doorProgress(SHIP.g, 'rampe') < 0.999 || !hasMeshRoom(P.cls) || !meshRoomReady(P.cls)) { rampPrev = NaN; return; }
-    const p = hangarToShip(IN.x, IN.z), dz = p.z - rampPrev; rampPrev = p.z;
+    const hs = hangarSchiff(); if (!hs) { rampPrev = NaN; return; }
+    const es = rampenVon(SHIPS[hs.cls]?.model || '');
+    if (hs.gast && es.length && hasMeshRoom(hs.cls) && !meshRoomReady(hs.cls)) void loadMeshRoom(hs.cls);      // Innenraum des fremden Schiffs im Hintergrund laden (mehrfach rufen schadet nicht)
+    if (!es.length || !hangarBuild || !hs.m.g.visible || doorProgress(hs.m.g, 'rampe') < 0.999 || !hasMeshRoom(hs.cls) || !meshRoomReady(hs.cls)) { rampPrev = NaN; return; }
+    const p = hangarToShip(IN.x, IN.z, hs.m.g), dz = p.z - rampPrev; rampPrev = p.z;
     for (const e of es) {
       const u = e.s * p.z, F = e.s * e.foot;
-      if (e.s * dz < -1e-4 && Math.abs(p.x) < e.hw - 0.3 && u > F - 1.0 && u < F + 0.6) { enterShip({ cls: P.cls, uid: P.uid, name: P.shipName, ctx: 'hangar' }, SHIP, { x: p.x, z: e.s * Math.min(u, F - 0.35) }); return; }
+      if (e.s * dz < -1e-4 && Math.abs(p.x) < e.hw - 0.3 && u > F - 1.0 && u < F + 0.6) {
+        const at = { x: p.x, z: e.s * Math.min(u, F - 0.35) };
+        if (hs.gast) {      // wie [E] am Schiff (refreshHangarShips), nur an der Stelle, an der man hineinläuft
+          interiorHooks.mitStart();
+          enterShip({ cls: hs.cls, uid: -hs.gast, name: `${SHIPS[hs.cls].n} von ${hs.owner}`, ctx: 'hangar', gast: hs.gast }, hs.m, at);
+          if (IN.ship?.gast) interiorHooks.gastAnBord(hs.gast, hs.owner, hs.cls);
+        } else enterShip({ cls: P.cls, uid: P.uid, name: P.shipName, ctx: 'hangar' }, SHIP, at);
+        return;
+      }
     }
-  } else if (mesh && IN.ship && IN.ship.uid === P.uid && (saved?.group || IN.ship.ctx === 'planet')) {
+  } else if (mesh && IN.ship && (IN.ship.uid === P.uid ? !!saved?.group || IN.ship.ctx === 'planet' : !!IN.ship.gast && IN.ship.ctx === 'hangar' && !!saved?.group && !IN.mitflug)) {
     const es = roomRamps(); if (!es.length) return;
     const dz = IN.z - rampPrev; rampPrev = IN.z;
     for (const e of es) {
@@ -1547,7 +1567,7 @@ function rampTransit() {
       const ende = vf ? e.s * vf.z1 - 0.3 : e.s * e.foot - 0.3;      // Trittfläche vor der Rampe: an ihrem Ende auf dem Gelände
       if (outward && Math.abs(IN.x) < e.hw && (u > ende || unter)) {
         const w = room.g.localToWorld(new THREE.Vector3(IN.x, IN.fy, unter || vf ? IN.z + e.s * 0.3 : e.foot + e.s * 0.9)); rampPrev = NaN;      // auf Fußhöhe: im gekippten Raum verschiebt y = 0 die Stelle seitlich
-        if (saved?.group) leaveShip(w);
+        if (saved?.group) { if (IN.ship.gast) interiorHooks.gastVonBord(); leaveShip(w); }      // Gast: dem Besitzer melden, dass man von Bord ist (wie an der Luke)
         else interiorHooks.zuFuss(w.x, w.z, room.g.rotation.y + IN.yaw, IN.pitch);      // Planet: draußen zu Fuß weiter, gleiche Stelle und Blickrichtung
         return;
       }
@@ -1578,6 +1598,11 @@ export function rampeHinein(nx: number, nz: number, ox: number, oz: number, wy: 
   }
   return null;
 }
+/** an Bord eines Schiffs (eigenes oder als Gast; Hangar, Flug, gelandet): Lage der Figur im Schiff, für die Mitspieler an Bord desselben Schiffs.
+ *  gast: Kennung des Besitzers, 0 im eigenen Schiff. Der Innenraum liegt bei allen deckungsgleich im Schiff, also reichen Schiffskoordinaten. */
+export function bordLokal() { return IN.active && room && IN.ship ? { x: IN.x, y: IN.fy + IN.jy, z: IN.z, yaw: IN.yaw, gast: IN.ship.gast || 0 } : null; }
+/** der Innenraum, in dem man gerade steht (für Figuren der Mitspieler an Bord, net.ts) */
+export const bordRaum = (): THREE.Object3D | null => (IN.active && room && IN.ship ? room.g : null);
 /** an Bord eines gelandeten Schiffs (eigenes oder als Gast): Lage der Figur in der Welt, für die Mitspieler (net.ts) */
 export function bordWelt() {
   if (!IN.active || !room || !IN.ship || IN.ship.ctx !== 'planet') return null;

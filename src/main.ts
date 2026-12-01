@@ -53,8 +53,9 @@ import { PLANETS, PTYPE, planetBaseId } from './data/planets';
 import { d3 } from './core/util';
 import { openBand, closeBand, drawBand, bandHooks, openModulPlatz } from './ui/band';
 import { updateControls } from './ui/controls';
-import { netUpdate, NET, isOnline, gastAusstieg, meldeFehler, gastSchiff, gastFahrt, gaestePflege, mitMelden } from './game/net';
-import { cockpitUpdate, cockpitKamera, cockpitUmschalten, cockpitLaden } from './game/cockpit';
+import { netUpdate, NET, isOnline, gastAusstieg, meldeFehler, gastSchiff, gastFahrt, gaestePflege, mitMelden, netSitz } from './game/net';
+import { cockpitUpdate, cockpitKamera, cockpitUmschalten, cockpitLaden, sitzFuer } from './game/cockpit';
+netSitz.fuer = sitzFuer;      // der Besitzer am Steuer, gesehen vom Gast an Bord (net.ts bordFiguren)
 import { TRADE, requestTrade } from './game/trade';
 import { openChat } from './ui/mp';
 // Die Galaxiekarte ist eine App im Flottenband
