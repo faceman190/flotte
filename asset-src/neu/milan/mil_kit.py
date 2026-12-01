@@ -272,6 +272,13 @@ def canopy():
         u = i / 120; x = CX0 + 0.04 + (CX1 - CX0 - 0.08) * (0.5 - 0.5 * math.cos(2 * PI * u)); s = 1 if u < 0.5 else -1
         y = s * max(0.02, canopy_yb(x) - 0.012); t = t_of_y(x, y, True); P.append(hull_point(x, t)); Nn.append(hull_normal(x, t))
     strip_mesh('Kanzeldichtung', P, Nn, 0.035, 0.018, M['rubber'], True, 0.003)
+    # Maße für das Cockpit der Ich-Sicht (asset-src/neu/cockpit/cp_milan.py baut Glas, Rahmen und Wanne daraus fein nach)
+    NK = 72; xs = [CX0 + 0.02] + [round(CX0 + 0.05 * i, 3) for i in range(1, int(round((CX1 - CX0) / 0.05)))] + [CX1 - 0.02]
+    json.dump({'achsen': 'x vorn, y Backbord, z oben; glas: je Station x und NK+1 Punkte [y, z] von Backbord (a = 0) nach Steuerbord (a = π); wanne: je Station halbe Breite, z Brüstung, z Boden',
+               'glas': [[round(x, 4), [[round(canopy_pt(x, PI * j / NK, 0.006).y, 4), round(canopy_pt(x, PI * j / NK, 0.006).z, 4)] for j in range(NK + 1)]] for x in xs],
+               'wanne': [[round(x, 4), round(max(0.3, min(params(x)[0] - 0.08, canopy_yb(x) + 0.05)), 4), round(top_z(x, max(0.3, min(params(x)[0] - 0.08, canopy_yb(x) + 0.05))) - 0.03, 4), round(FL + 0.14 * ease((x - 2.8) / 0.35), 4)] for x in xs],
+               'bogen': [{'name': 'Windschutzbogen', 'x': 4.18, 'b': 0.06, 'd': 0.035}, {'name': 'Kanzelrahmen', 'x': round(CX0 + 0.14, 3), 'b': 0.085, 'd': 0.035}], 'scheitel': [CPX, CPZ], 'kanzel': [CX0, CX1]},
+              open(os.path.join(os.path.dirname(bpy.data.filepath), 'mil-kanzel.json'), 'w', encoding='utf-8'))
 
 # =====================================================================================
 # 3. Cockpit: Wanne mit Fußrampe, Schleudersitz, Tafel mit drei Anzeigen und HUD, Knüppel, Schubhebel, Seitenkonsolen, Avionikkasten

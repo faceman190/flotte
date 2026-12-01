@@ -4,7 +4,7 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 
 | Schiff | Stil | Datei | Bauskript |
 |---|---|---|---|
-| Milan | 1 | `MilanCockpit.glb` | `asset-src/neu/milan/mil_cockpit.py` (siehe `docs/milan.md`) |
+| Milan | 2, eigene Form, Bernstein | `MilanCockpit.glb` | `asset-src/neu/cockpit/cp_milan.py` (bis 01.12.2026 Stil 1 aus `asset-src/neu/milan/mil_cockpit.py`) |
 | Dohle | 2 | `DohleCockpit.glb` | `asset-src/neu/cockpit/cp_dohle.py` |
 | Kormoran | 2 | `KormoranCockpit.glb` | `asset-src/neu/cockpit/cp_kormoran.py` |
 | Kranich | 2 | `KranichCockpit.glb` (Teile stecken auch im Schiffsmodell) | `asset-src/neu/kranich/kra_cockpit.py`, siehe `docs/kranich.md` |
@@ -13,6 +13,35 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 | Würger | 2, eigene Form, Bernstein | `WuergerCockpit.glb` | `asset-src/neu/cockpit/cp_wuerger.py` |
 | Elster | 2, eigene Form, Petrol | `ElsterCockpit.glb` | `asset-src/neu/cockpit/cp_elster.py` |
 | Wisent | 2, Brücke, Weiß | `WisentCockpit.glb` (Brücke hinten aus dem Modell) | `asset-src/neu/cockpit/cp_wisent.py` |
+
+## Milan auf dem Stand des Würgers (seit 01.12.2026)
+
+Roadmap-Punkt 5: Der Milan ist das Startschiff, sein Cockpit war das älteste (Stil 1). Neu gebaut mit dem Feinbaukasten, aber mit eigenem Charakter
+(leichter Jäger und Schulmaschine der Bastion: Taubengrau, Graphit, Signalorange, Anzeigen in Bernstein).
+
+| Was | Wie |
+|---|---|
+| Bauskript | `asset-src/neu/cockpit/cp_milan.py`. Es liest `cp_wuerger.py` ein und benutzt dessen Bausteine mit (Sitz RS-3, `deck`/`schraege`/`bedienfeld`, `schweif`, `am_glas`); Maße und Aufteilung sind eigene. Änderungen an diesen Bausteinen im Würger wirken also auch hier. |
+| Maße aus dem Rumpf | `mil_kit.py` schreibt `asset-src/neu/milan/mil-kanzel.json`: das Glas als Punktgitter (71 Stationen, 73 Punkte je Bogen) und die alte Wanne. `kpt`/`knorm` lesen das Gitter; Umrechnung Y = x − 0,283, Z = z − 2,14, X = −y. `pruefe_rumpf()` druckt beim Bau, wie breit der Rumpf an der Wand ist (die Wand muss innen bleiben, sonst sieht man sie durch das Glas). |
+| Kabine | breiter als die Kanzelöffnung (halbe Breite 0,68 m gegen 0,60 m am Auge): Die Konsolen liegen unter der Brüstung. Graue Spanten mit Kopfblechen und Stringer statt Fachwerk, gesteppte Wandmatten, Lichtleisten unter der Brüstung. Boden mit Rampe zum 14 cm höheren Fußraum (wie im Rumpf). |
+| Wände | links Notentriegelung der Kanzel (gelber Zuggriff) und Kanzelhebel in der Kulisse; rechts Sicherungsfeld, Sauerstoffanschluss, Leselampe. Am Schott hinter dem Sitz Feuerlöscher und Notpaket. |
+| Tafel | geschlossene Tafel (beim Würger schweben die Geräte vor Tragschienen): drei Anzeigen mit Tastenrand ringsum (`mfd()`: Systeme, Lage, Ziel), darüber das Kursband (`Schirm Band`), links Melderfeld und Fahrwerk, rechts Kabinenhöhe und Notinstrumente. Darunter die Mittelkonsole zwischen den Schienbeinen: Waffenanzeige, Funkzeile, Ziffernblock. Gepolsterter Blendschutz mit Wulst und Steppnaht, Sichtgerät an zwei Armen. |
+| Steuerung | rechts Seitenknüppel auf der Konsole (`seitenknueppel()`: Handteller-Auflage, Fingermulden, Kegelschalter, Abzug in Signalorange) mit Armauflage; links zwei Schubhebel für die zwei Düsen mit geteiltem Griff (`schub_zwilling()`). Drehpunkte beider Hebel stehen in `cp-milan.json` (`fuss_l`, `fuss_r`). |
+| Kanzel | Glas, Bügel, hinterer Rahmen und Schienen aus dem Gitter; drei Rückspiegel am Bügel, oranger Haltebügel hinten, Sprengschnur als Zickzack über dem Kopf (nur dort, nach vorn bleibt die Sicht frei). |
+| Aufkleber | vier neue Felder im Atlas (`typ_ml`, `kennung_ml`, `checkliste_ml`, `schub_ml`) auf freien Plätzen. Die alten Felder liegen unverändert, der Würger musste nicht neu gebaut werden. |
+| Bauen | `blender -b --python cp_milan.py [-- bild:vorn …]`, dann `blender -b CockpitMilan.blend --python cp_export.py -- Milan 0.09 3`. `mil_spiel.sh` ruft beides nach dem Rumpf auf; `mil_export_cockpit.py` (alte Fassung) wird nicht mehr aufgerufen. |
+
+![Milan, Blick nach vorn unten](bilder/milan-cockpit-vorn.jpg)
+![Milan, rechte Konsole mit Seitenknüppel](bilder/milan-cockpit-rechts.jpg)
+![Milan, linke Konsole mit Schubhebeln](bilder/milan-cockpit-links.jpg)
+
+Im Spiel (`COCKPITS.milan`): Stil 2, `farbe: 'bernstein'`, `ui: 'fein'`. Die feinen Anzeigen hatten nur Blau-Weiß; `cockpitUiFein.ts` hat seitdem zwei Farbsätze
+(`feinFarbe()`, von `cockpit.ts` mit der Farbe des Cockpits aufgerufen). Die rechte Hand greift den Seitenknüppel mit `hand: [0.05, 0, 0.09]` und `handDreh: 0.8`
+(sechs Lagen im Spiel verglichen; der Griffpunkt in `cp-milan.json` ist die echte Griffmitte, beim Würger liegt er 4,5 cm dahinter, deshalb dort ein anderer Versatz).
+Geprüft am 01.12.2026 im Testfenster in Heimstatt aus 19 Blickrichtungen, ohne Konsolenfehler; nicht geprüft: Flug mit Sonne von der Seite, Mehrspieler.
+
+Der Rumpf des Milan ist unverändert: Von außen sieht man durch die Kanzel weiter das grobe alte Cockpit (Materialien ` ~cp`).
+Der Code für Stil 1 in `cockpit.ts` hat seitdem kein Schiff mehr.
 
 ## Würger-Studie „Form statt Textur“ (seit 01.12.2026, ersetzt die Fassung unten)
 
@@ -211,7 +240,6 @@ cd ../../.. && npm run assets
 
 ## Offen
 
-- Milan auf Stil 2 heben.
 - Pfeil: kein Cockpit ins gekaufte Modell (Entscheidung des Nutzers 01.12.2026). Er soll später durch ein eigenes Schiff ersetzt werden.
 - Schubhebel der Kormoran-Mittelkonsole und die Knüppel des Kopiloten bewegen sich nicht.
 - Der Schatten der Steuerknüppel wandert nicht mit (Schattenkarte zeichnet sie in Ruhelage).
