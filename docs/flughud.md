@@ -1,0 +1,83 @@
+# Flug-HUD: Tempo, Modus und Bestand am Fadenkreuz
+
+Stand 1.12.2026. Anlass (Face): „Das komplette UI im Fliegen ist noch nicht perfekt. Man erkennt immer schlecht, in welchem Modus man ist,
+wie man umschaltet, wie schnell man fliegt, Bestand der Raketen, Munition usw.“ Zwei Entwürfe als Zeichnung, dazu ein Vergleich mit anderen
+Weltraumspielen; gebaut ist der zweite Entwurf („Blick bleibt in der Mitte“). Aus dem Vergleich stammen nur die Mittel (Modus als Wort an der
+Tempoanzeige, Werte als Bögen am Fadenkreuz, eine feste Zeile für Hinweis und Warnung, Flugmodi als Reihe mit Tasten, Werkzeuge als Plätze
+mit Ring) – Formen und Anordnung sind eigene, kein Nachbau eines bestimmten Spiels.
+
+![Manöverflug](bilder/flughud-manoever.jpg)
+
+## Was wo steht (`src/ui/hud.ts`)
+
+| Ort | Inhalt | Funktion |
+|---|---|---|
+| links am Fadenkreuz | Tempo als Bogen (voll = Höchsttempo des Modus), Zahl, Einheit mit Höchsttempo, Modus als Wort; über Planeten die Höhe | `drawFlugKranz` |
+| rechts am Fadenkreuz | Schild (äußerer Bogen) und Hülle (innerer Bogen) mit Zahl, darunter das gewählte Werkzeug mit Bestand (Kanonen: Schuss, Laser: Hitze, Ladung: Stück); beim Laser darunter die Angaben zum Asteroiden | `drawFlugKranz`, `drawLaserReticle` |
+| unter dem Fadenkreuz | genau eine Hinweiszeile, bei Ladevorgängen mit Balken | `flugHinweis` |
+| unten Mitte, unter dem Radar | Modusreihe: Manöver · Umschalt Navigation · H Schnellflug · J Sprung | `drawModusReihe` |
+| unten rechts | Werkzeugplätze 1 Kanonen, 2 Laser, 3 Ladung, 4 Drohnen mit Ring (Bestand oder Hitze), darunter Raketen als Striche und Fracht mit Farbstreifen | `drawShipPanel` |
+
+Der frühere Schiffsring unten rechts (Schild, Hülle, Schattenriss) und die Tempozeile unten in der Mitte (`#speed`) sind entfallen;
+ihre Angaben stehen jetzt am Fadenkreuz.
+
+## Farben der Flugmodi (`MODUS`)
+
+| Modus | Farbe | Wann |
+|---|---|---|
+| Manöver | Bernstein `#ffd27a` | normaler Flug |
+| Navigation | Blau `#7cc4ff` | `G.cruise` (Umschalt) |
+| Schnellflug / Kurzsprung | Türkis `#8fe6c8` | `SF.phase` lädt oder fliegt (H) |
+| Sprung | Violett `#c7b3ff` | `G.jd` lädt (J) |
+
+Die Farbe trägt Fadenkreuz, Tempobogen, Tempozahl, Moduswort und den aktiven Platz der Modusreihe. Bei einem Treffer wird das Fadenkreuz
+wie bisher kurz rot.
+
+## Hinweiszeile: Rangfolge
+
+Es steht immer nur eine Sache da. Von oben nach unten, das erste Zutreffende gewinnt:
+
+1. „Klick ins Bild, um zu steuern“ (Maus nicht gefangen, direkte Lenkung)
+2. Sprung lädt: Ziel, Restzeit, „J bricht ab“, Balken
+3. Kurzsprung oder Schnellflug lädt (Balken) bzw. läuft (Ziel und Restzeit)
+4. Warnungen: Hülle kritisch (unter 25 %), Laser überhitzt, Schild aus, danach Ziel erfasst · Rechtsklick: Rakete, Munition leer, Frachtraum voll
+5. die nächste sinnvolle Taste: die erste hervorgehobene Zeile der Steuerungsleiste (`hauptZeile` aus `controls.ts`), z. B.
+   „H · Kurzsprung → Bastion“, „N · Kurs auf … setzen“, „E · Andocken“, „Klick halten · Abbauen“
+
+## Modusreihe
+
+Der laufende Modus ist in seiner Farbe gefüllt. Was gerade nicht geht, ist gestrichelt und grau, der Grund steht in einer Zeile darunter:
+beim Schnellflug der Text aus `sfBlock()` („erst weg von der Station“ …), über Planeten „nur im All“, beim Sprung „keine Route gesetzt
+(Karte: M)“.
+
+## Steuerungsleiste links (`controls.ts`)
+
+In den ersten zehn Spielminuten (`fresh()`) bleibt die Liste vollständig. Danach entfallen die Zeilen, die das HUD selbst zeigt
+(H, J, N, Umschalt, Rechtsklick) und die Zeile, die gerade in der Hinweiszeile steht.
+
+## Cockpit-Sicht
+
+Das Fadenkreuz mit seinen Bögen, die Hinweiszeile und die Modusreihe bleiben auch in der Cockpit-Sicht (K); die Schrift bekommt dort eine
+dunkle Unterlage. Radar und Werkzeugplätze entfallen wie bisher, sie stehen auf den Schirmen der Tafel.
+
+## Größe
+
+Alles folgt der Einstellung „HUD-Größe“ (`settings.hud`): der Flugkranz mit 0,8 bis 1,4, die Modusreihe mit 0,8 bis 1,3, die
+Werkzeugplätze wie früher das Schiffsfeld (Fenstergröße × Einstellung).
+
+## Bilder
+
+| Kurzsprung lädt | Gefecht | Bergbau |
+|---|---|---|
+| ![Kurzsprung](bilder/flughud-kurzsprung.jpg) | ![Gefecht](bilder/flughud-gefecht.jpg) | ![Bergbau](bilder/flughud-bergbau.jpg) |
+
+## Nebenbei behoben
+
+Neue Piloten starteten mit Hülle 100 von 115 und Schild 40 von 45 (`newPlayer` in `state.ts` hatte noch die Werte des früheren Startschiffs).
+Jetzt gelten die vollen Werte des Milan.
+
+## Geprüft, nicht geprüft
+
+- Geprüft im Testfenster: Manöver, Navigation, Kurzsprung (lädt und fliegt), Sprung lädt, Gefecht (Schild fast leer, Ziel erfasst),
+  Bergbau (Laser mit Hitze und Asteroid), Cockpit-Sicht (Milan), Planetenflug (Höhe); Story-Probelauf ohne Eingriff.
+- Nicht geprüft: sehr breite und sehr schmale Fenster, HUD-Größe außerhalb 1,0, die Cockpits von Würger und Kranich.

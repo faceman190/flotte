@@ -29,7 +29,12 @@ let last = '', t = 0;
 const tradeAsk = () => (TRADE.ask && performance.now() - TRADE.ask.at < 90000 ? TRADE.ask.name : '');
 const fresh = () => (P.playtime || 0) < 600;
 const near = (x: number, y: number, z: number, d: number) => Math.hypot(x - P.x, y - P.y, z - P.z) < d;
+// Die wichtigste Taste des Augenblicks im Flug (erste hervorgehobene Zeile): Das Flug-HUD zeigt sie in der Hinweiszeile unter dem Fadenkreuz (hud.ts).
+export let hauptZeile: Row | null = null;
+// Was das Flug-HUD seit 2026-12-01 selbst zeigt (Modusreihe, Hinweiszeile), steht nach den ersten zehn Spielminuten nicht mehr zusätzlich in der Liste
+const HUD_TASTEN = ['H', 'J', 'N', 'Umschalt', 'Rechtsklick'];
 function rowsFor(): { title: string; rows: Row[] } | null {
+  hauptZeile = null;
   const m = G.mode;
   if (G.dead) return null;
   if (m === 'walk') {
@@ -107,7 +112,9 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     if (fresh()) r.push(['B', 'Flottenband'], ['M', 'Karte']);
     if (fresh()) r.push(['K', 'Cockpit-Sicht']);
     if (!world.surface) r.push(['Alt', 'halten: alle Namen']);      // Beschriftungen im All (hud.ts, seit 2026-11-26)
-    return { title: 'Flug', rows: r.slice(0, 8) };
+    hauptZeile = r.find(q => q[2]) || null;
+    const rest = fresh() ? r : r.filter(q => q !== hauptZeile && !HUD_TASTEN.includes(q[0]));
+    return { title: 'Flug', rows: rest.slice(0, 8) };
   }
   return null;
 }
