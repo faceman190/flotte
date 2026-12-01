@@ -70,3 +70,12 @@ Die Zuordnung der Tresen steht wie bisher in den Deckdaten (`personal` in `deck_
 
 Der Ausrüster ist seit dem 24.11.2026 ein Laden mit Kacheln, Filtern und drehbarem Modell des gewählten Gegenstands
 (Reiter Kaufen / Verkaufen / Spind). Beschreibung: [spielcharakter.md](spielcharakter.md).
+
+## Werkstatt: Schiffswahl (01.12.2026)
+
+Wunsch des Nutzers: „Dort soll man nicht nur das aktuelle Schiff upgraden können. Füge eine Auswahl hinzu, um alle Schiffe aus dem Hangar aufzurüsten.“
+
+- Über der Liste der Systeme steht eine Zeile „Schiff“: das aktive und jedes, das an dieser Station im Hangar steht (`shipsAt`). Ohne abgestelltes Schiff erscheint die Zeile nicht.
+- Gewählt wird mit `wkShip` (uid, 0 = aktiv) in `dock.ts`; `vWerkstatt()` rechnet Stufen, Preise und Vorschau am gewählten Schiff, `upgrade()` bucht bei einem abgestellten Schiff in dessen Datensatz (`ShipRec.up`, bei Panzerung auch `hull`).
+- Schiffe an anderen Stationen erscheinen nicht. Module (Ausrüster) und Service (Reparatur, Munition) gelten weiter nur für das aktive Schiff.
+- Geprüft im Testfenster: Dohle im Hangar gewählt und ausgebaut (Stufe 1, 130 Cr abgebucht, aktives Schiff unverändert), danach das aktive Schiff ausgebaut.
