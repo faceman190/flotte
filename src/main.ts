@@ -135,6 +135,7 @@ function enterSector(id: string, arrive: { gateFrom?: string; station?: string; 
   } else if (arrive.gateFrom) {
     const g = gateTo(arrive.gateFrom)!;
     placePlayer(g.x + g.nx * 150, g.y, g.z + g.nz * 150, yawFromDir(g.nx, g.nz), 180);
+    G.torAn = arrive.gateFrom; G.torAnT = G.time;      // für den Gruß der Torwache (sektor3.ts)
   } else if (arrive.station) {
     const st = stationById(arrive.station) || world.stations[0];
     if (st) placePlayer(st.launch.x, st.launch.y, st.launch.z, st.launch.yaw, 140);

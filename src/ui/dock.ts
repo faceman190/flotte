@@ -109,6 +109,7 @@ export function undock() {
   document.body.classList.add('playing');
   G.mode = 'play';
   G.dockedAt = null;
+  G.abgelegt = G.time;
   const r = stats().radius;
   placePlayer(s.launch.x - Math.sin(s.launch.yaw) * r * 2, s.launch.y, s.launch.z - Math.cos(s.launch.yaw) * r * 2, s.launch.yaw, 140);
   centerMouse();

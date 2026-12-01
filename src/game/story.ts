@@ -5,7 +5,8 @@ import { releaseAll, centerMouse } from '../core/input';
 import { P, G, saveGame, type Mode } from './state';
 import { world } from './world';
 import { spawnEnemy } from './combat';
-import { IN, storyNpc, npcSpeak, npcHush, hangarSpot, nearNpc, storyNpcsLeave } from './interior';
+import { IN, storyNpc, npcSpeak, npcHush, hangarSpot, nearNpc, storyNpcsLeave, hangarSequence } from './interior';
+import { fieldName } from './schnellflug';
 import { walkGoal, type WalkGoal } from './wegweiser';
 import { addRep } from './reputation';
 import { closeMenu } from '../ui/dock';
@@ -113,6 +114,7 @@ export interface Marker { x: number; y: number; z: number; label: string; col: s
 // Roherz im Frachtraum (alle Sorten): Der Prolog zählt, was der Laser bringt, nicht nur Eisenerz
 const ROH = ['erz', 'kupfer', 'titan', 'iridium', 'eis'], PROLOG_ERZ = 8;
 const roherz = () => ROH.reduce((n, k) => n + ((P.cargo as any)[k] || 0), 0);
+const prologFeld = () => world.fields.find(x => x.def.kind === 'metal');
 export interface Step { title: string; enter: () => void; lines: () => Obj[]; done: () => boolean; markers?: () => Marker[]; tick?: (dt: number) => void; walk?: () => WalkGoal | null }
 interface Chain { key: 'prolog' | 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5'; steps: Step[]; resume?: (n: number) => number }
 const CHAINS: Chain[] = [];
@@ -141,7 +143,8 @@ const JUMP: Record<string, string> = { 'Die Narbe': 'in die <b>Narbe</b>', 'Spli
 export const jumpTo = (name: string) => JUMP[name] || `nach <b>${name}</b>`;
 
 // ---------- Prolog ----------
-const S = { talked: false, band: false, foes: [] as any[], docked: false, met: false, scene: false };
+const S = { talked: false, band: false, foes: [] as any[], docked: false, met: false, scene: false, frei: false };
+const FREIGABE = (): Line => ['BRUMMER', `${P.shipName} ${P.name} von Bastion: Startfreigabe erteilt. Drei Übungsbojen sind markiert.`];
 // Regel für Gespräche und Szenen in Stationen (seit Alpha 0.99g): Sie beginnen nie beim Andocken. Die Figuren warten am Treffpunkt im Hangar
 // (hangarSpot), der Pilot steigt aus, läuft hin und spricht sie an. settled(): Der Landeablauf ist vorbei, der Pilot steht neben seinem Schiff.
 export const settled = () => G.mode === 'walk' || G.mode === 'dock';
@@ -152,7 +155,7 @@ const STEPS: Step[] = [
     title: 'Prolog · Letzter Ausbildungstag',
     enter: () => {
       S.talked = false;
-      storyNpc('Achterberg', 'Ausbilderin', 'Bei Hauptfrau Achterberg melden', () => { S.talked = true; }, '#ffb347', undefined, { model: 'achterberg' });
+      storyNpc('Achterberg', 'Ausbilderin', 'Bei Hauptfrau Achterberg melden', () => { S.talked = true; }, '#ffb347', undefined, { model: 'achterberg', einmal: true });
       talk(['BRUMMER', 'Guten Morgen, Bastion. Jahr 38 nach dem Riss, Tag 112. Schichtwechsel auf allen Decks.'],
         ['ACHTERBERG', `Kadett ${P.name}! Hier drüben, bei deiner ${P.shipName}. Beweg dich.`]);
     },
@@ -167,14 +170,17 @@ const STEPS: Step[] = [
         ['ACHTERBERG', 'Hier, dein Flottenband. Noch mit Kadettenstatus. Heute Abend, nach der Vereidigung, gehört es ganz dir.'],
         ['ACHTERBERG', 'Schau rein. Taste B.']);
     },
-    lines: () => [['Öffne das Flottenband · <b>B</b>', S.band, false]],
-    done: () => S.band,
+    lines: () => [['Öffne das Flottenband · <b>B</b>', S.band || G.mode === 'map', false]],
+    done: () => S.band && G.mode !== 'map',      // erst weiter, wenn das Band wieder zu ist (vorher sprach Achterberg schon, während man noch las; neuling-lauf.md Nr. 12)
   },
   { // 2: an Bord und starten
     title: 'Prolog · Erster Flug',
-    enter: () => talk(['ACHTERBERG', `Gut. Und jetzt rein in die ${P.shipName}. Pilotensitz, dann holst du dir beim Lotsen die Startfreigabe.`]),
+    enter: () => { S.frei = false; talk(['ACHTERBERG', `Gut. Und jetzt rein in die ${P.shipName}. Pilotensitz, dann holst du dir beim Lotsen die Startfreigabe.`]); },
+    // Die Startfreigabe kommt schon beim Abheben im Hangar (seit 2026-12-01). Vorher sprach Brummer erst draußen, und Achterbergs „W gibt Schub, mit der
+    // Maus lenkst du“ kam 6,7 s nach dem Start, als die erste Boje schon durchflogen war (neuling-lauf.md Nr. 9).
+    tick: () => { if (!S.frei && hangarSequence()) { S.frei = true; talk(FREIGABE()); } },
     lines: () => [[`Geh an Bord deiner ${P.shipName} · <b>E</b> am Schiff`, IN.ship != null, false], ['Vom Pilotensitz aus starten', false, false]],
-    done: () => G.mode === 'play' && !G.dockedAt,
+    done: () => G.mode === 'play' && !G.dockedAt && !(S.frei && dialogBusy()),      // Brummer ausreden lassen (ein neuer Schritt verwirft offene Zeilen)
     walk: () => zumSchiff(),
   },
   { // 3: Übungsbojen
@@ -183,13 +189,15 @@ const STEPS: Step[] = [
       const b = bastion();
       if (!st().wp && b) {
         const Y = b.launch.yaw, fx = -Math.sin(Y), fz = -Math.cos(Y), rx = Math.cos(Y), rz = -Math.sin(Y), L = b.launch;
-        st().wp = [[L.x + fx * 650, L.y, L.z + fz * 650], [L.x + fx * 1250 + rx * 450, L.y + 80, L.z + fz * 1250 + rz * 450], [L.x + fx * 1050 + rx * 1150, L.y + 160, L.z + fz * 1050 + rz * 1150]].map(p => p.map(Math.round));
+        st().wp = [[L.x + fx * 900, L.y, L.z + fz * 900], [L.x + fx * 1500 + rx * 450, L.y + 80, L.z + fz * 1500 + rz * 450], [L.x + fx * 1300 + rx * 1150, L.y + 160, L.z + fz * 1300 + rz * 1150]].map(p => p.map(Math.round));
         st().wi = 0;
       }
-      talk(['BRUMMER', `${P.shipName} ${P.name} von Bastion: Startfreigabe erteilt. Drei Übungsbojen sind markiert.`],
-        ['ACHTERBERG', 'Flieg sie der Reihe nach ab. W gibt Schub, mit der Maus lenkst du. Und ramm die Bojen nicht, die sind teurer als du.']);
+      const a: Line = ['ACHTERBERG', 'Flieg sie der Reihe nach ab. W gibt Schub, mit der Maus lenkst du. Und ramm die Bojen nicht, die sind teurer als du.'];
+      if (S.frei) talk(a); else talk(FREIGABE(), a);      // ohne Startablauf im Hangar (Spielstand geladen): Freigabe hier
+      S.frei = false;
     },
-    lines: () => (st().wp || []).map((p, i) => [`Übungsboje ${i + 1}${i === (st().wi || 0) ? ` · <b>${fmtDist(d3(p[0], p[1], p[2], P.x, P.y, P.z))}</b>` : ''}`, i < (st().wi || 0), false] as Obj),
+    lines: () => [...(st().wp || []).map((p, i) => [`Übungsboje ${i + 1}${i === (st().wi || 0) ? ` · <b>${fmtDist(d3(p[0], p[1], p[2], P.x, P.y, P.z))}</b>` : ''}`, i < (st().wi || 0), false] as Obj),
+      ['<b>W</b> gibt Schub, mit der Maus lenkst du', false, true] as Obj],
     done: () => (st().wi || 0) >= 3,
     markers: () => { const wp = st().wp, i = st().wi || 0; return wp && wp[i] ? [{ x: wp[i][0], y: wp[i][1], z: wp[i][2], label: `BOJE ${i + 1}`, col: '#ffb347', big: true }] : []; },
   },
@@ -203,10 +211,14 @@ const STEPS: Step[] = [
     },
     lines: () => {
       const got = Math.max(0, roherz() - (st().erz0 || 0));
-      return [['Asteroiden scannen · <b>R</b>', world.asteroids.some(a => a.scanT > 0) || got > 0, false], [`Erz abbauen · <b>${Math.min(PROLOG_ERZ, got)}/${PROLOG_ERZ}</b>`, got >= PROLOG_ERZ, false], ['Werkzeug: 1 Kanonen, 2 Laser', false, true]];
+      // Solange das Feld weit weg ist, steht der Weg dorthin da (21 km: mit W allein gut 2,5 Minuten; Achterberg erklärt nur Scanner und Laser, neuling-lauf.md Nr. 8)
+      const f = prologFeld(), weit = !!f && got === 0 && d3(f.x, f.y, f.z, P.x, P.y, P.z) > f.r + 2500;
+      return [['Asteroiden scannen · <b>R</b>', world.asteroids.some(a => a.scanT > 0) || got > 0, false], [`Erz abbauen · <b>${Math.min(PROLOG_ERZ, got)}/${PROLOG_ERZ}</b>`, got >= PROLOG_ERZ, false],
+        [weit ? `Das Feld liegt ${fmtDist(d3(f!.x, f!.y, f!.z, P.x, P.y, P.z))} entfernt: <b>N</b> setzt den Kurs, <b>H</b> springt hin` : 'Werkzeug: 1 Kanonen, 2 Laser', false, true]];
     },
     done: () => roherz() - (st().erz0 || 0) >= PROLOG_ERZ,
-    markers: () => { const f = world.fields.find(x => x.def.kind === 'metal'); return f && d3(f.x, f.y, f.z, P.x, P.y, P.z) > f.r ? [{ x: f.x, y: f.y, z: f.z, label: 'EISENERZFELD', col: '#ffb347', big: true }] : []; },
+    // Die Marke trägt den Namen des Felds („Eisengürtel“), denselben wie Funk und Navigationsziel (vorher „Eisenerzfeld“, neuling-lauf.md Nr. 10)
+    markers: () => { const f = prologFeld(); return f && d3(f.x, f.y, f.z, P.x, P.y, P.z) > f.r ? [{ x: f.x, y: f.y, z: f.z, label: fieldName(world.fields.indexOf(f)).toUpperCase(), col: '#ffb347', big: true }] : []; },
   },
   { // 5: erster Ferrox-Kontakt
     title: 'Prolog · Keine Übung',
@@ -216,8 +228,9 @@ const STEPS: Step[] = [
       const t0 = world.traffic.reduce((b: any, s: any) => (!b || d3(s.x, s.y, s.z, P.x, P.y, P.z) < d3(b.x, b.y, b.z, P.x, P.y, P.z) ? s : b), null);
       const t = t0 && d3(t0.x, t0.y, t0.z, P.x, P.y, P.z) < 3000 ? t0 : null;
       const c = t || { x: P.x - Math.sin(P.yaw) * 1400, y: P.y, z: P.z - Math.cos(P.yaw) * 1400 };
+      if (t) t.name = 'Kompass';      // Der Notruf ist als „Frachter Kompass“ aufgenommen und beschriftet: Das Schiff im All heißt jetzt auch so (neuling-lauf.md Nr. 11)
       S.foes = [0, 1].map(i => { const e = spawnEnemy('drone', c.x + 260 + i * 60, c.y + 30, c.z - 200 + i * 80); e.hp = e.maxhp = Math.ceil(e.maxhp * 0.6); return e; });
-      talk([t ? 'KOMPASS' : 'BRUMMER', t ? `Frachter „${t.name}“ an alle: Ferrox-Späher! Sie fressen uns die Hülle weg!` : 'Bastion an alle: Ferrox-Späher im Sektor!'],
+      talk([t ? 'KOMPASS' : 'BRUMMER', t ? 'Frachter „Kompass“ an alle: Ferrox-Späher! Sie fressen uns die Hülle weg!' : 'Bastion an alle: Ferrox-Späher im Sektor!'],
         ['ACHTERBERG', 'Das ist keine Übung mehr, Kadett. Taste 1 für die Kanonen. Hol sie dir!']);
       snd(440, 0.25, 'square', 0.04); setTimeout(() => snd(440, 0.25, 'square', 0.04), 350);
     },
@@ -272,7 +285,7 @@ const fmtDist = (d: number) => (d >= 1000 ? (d / 1000).toFixed(1).replace('.', '
 // Beim Laden mitten im Prolog: Schritte zu Fuß gehen nur in der Bastion; die Szene wird wiederholt
 registerChain({ key: 'prolog', steps: STEPS, resume: n => (n <= 2 && !IN.active ? 3 : n === 7 ? 6 : n) });
 export function startPrologue() {
-  P.story = { prolog: IN.active && !IN.ship ? 0 : 3 };
+  P.story = { prolog: IN.active && !IN.ship ? 0 : 3 }; S.frei = false;
   entered = '';
 }
 // Spielstand geladen: Kette dort fortsetzen, wo es sinnvoll ist. Wer den Prolog hinter sich hat, beginnt Kapitel 1.

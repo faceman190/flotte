@@ -1238,7 +1238,9 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
     const pts: number[][] = [[bx, by]];
     for (let q = zb; q !== za;) { const [p, at] = from.get(q)!; pts.unshift(at); q = p; }
     let d = 0, cx = ax, cy = ay, next: number[] | null = null;
-    for (const p of pts) { const l = Math.hypot(p[0] - cx, p[1] - cy); if (!next && l > 1.5) next = p; d += l; cx = p[0]; cy = p[1]; }
+    // Ein Tor gilt als durchschritten, wenn man dem Punkt dahinter schon näher ist als das Tor selbst (seit 2026-12-01: Kurz hinter der Tür des
+    // Handelskontors zeigte der Wegweiser zurück auf die Tür, bis man in der Zone des Raums stand)
+    pts.forEach((p, i) => { const l = Math.hypot(p[0] - cx, p[1] - cy), q = pts[i + 1], durch = i === 0 && !!q && Math.hypot(q[0] - ax, q[1] - ay) < Math.hypot(q[0] - p[0], q[1] - p[1]); if (!next && l > 1.5 && !durch) next = p; d += l; cx = p[0]; cy = p[1]; });
     const n = next || [bx, by];
     return { x: gx(n[1]), z: gz(n[0]), d };
   };

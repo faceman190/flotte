@@ -9,7 +9,7 @@ fast alle beim Reisen im großen Heimstatt-Sektor.
 ## Behoben am 1.12.2026 (Roadmap-Punkt 3, auf test)
 
 Nr. 1 bis 7 sind behoben. Geprüft im Testfenster mit gezielten Skripten und mit dem Bot (`scripts/probelauf.js`, Prolog bis Kapitel 5 ohne Hänger),
-nicht von einem Menschen nachgespielt. Die Kleinigkeiten ab Nr. 8 sind offen.
+nicht von einem Menschen nachgespielt. Die Kleinigkeiten ab Nr. 8 stehen im nächsten Abschnitt.
 
 | Nr. | Was jetzt gilt | Wo | Geprüft |
 |---|---|---|---|
@@ -20,6 +20,32 @@ nicht von einem Menschen nachgespielt. Die Kleinigkeiten ab Nr. 8 sind offen.
 | 5 | Wen man angesprochen hat, der ist kein Ziel des Wegweisers mehr. Liegt das Ziel des Schritts draußen im All, zeigt der Wegweiser aufs eigene Schiff („MILAN · EINSTEIGEN“). | `interior.ts` `currentWalkGoal`, `story.ts` `zumSchiff` | Prolog 2 im Hangar |
 | 6 | Der Autopilot des Kurzsprungs weicht Verkehr auf seiner Bahn aus. Der freie Schnellflug ohne Ziel tut das nicht. | `schnellflug.ts` `updateSchnellflug` | Frachter genau auf der Bahn: 310 m Abstand, Schild unberührt |
 | 7 | Der Aufzug „Hangarbuchten“ fährt gleich in die eigene Bucht, wenn kein anderer Pilot an der Station und keine Einladung offen ist. | `interior.ts` | nur gelesen, nicht im Spiel gefahren |
+
+## Kleinigkeiten behoben am 1.12.2026 (zweite Runde, auf test)
+
+Von den 17 Kleinigkeiten (Nr. 8 bis 24) sind 16 erledigt, Nr. 24 ist eingegrenzt und offen. Geprüft im Testfenster mit gezielten Skripten und mit dem Bot
+(Prolog bis Kapitel 5 ohne Eingriff, ohne Fehlermeldung), nicht von einem Menschen nachgespielt. Im verborgenen Testfenster läuft kein Ton:
+Wie die geänderte Reihenfolge der Sätze mit den Aufnahmen klingt (Nr. 9, Nr. 20), ist nicht gehört.
+
+| Nr. | Was jetzt gilt | Wo | Geprüft |
+|---|---|---|---|
+| 8 | Solange das Erzfeld weit weg ist, steht im Auftrag „Das Feld liegt 22,7 km entfernt: N setzt den Kurs, H springt hin“. Ein gesprochener Satz von Achterberg ist es nicht: Dafür bräuchte es eine neue Aufnahme. | `story.ts` Prolog 4 | Text am Start und im Feld |
+| 9 | Brummers Startfreigabe kommt beim Abheben im Hangar, Achterbergs „W gibt Schub, mit der Maus lenkst du“ gleich nach dem Tor. Derselbe Satz steht sofort im Auftrag. Die erste Boje liegt 900 m statt 650 m vor dem Tor. | `story.ts` Prolog 2 und 3 | Achterberg spricht 0,9 s nach dem Tor (ohne Ton gemessen) |
+| 10 | Das Feld heißt überall „Eisengürtel“: Marke, Funk, Navigationsziel. Marke und Ziel sind ein Punkt, kein zweites Schild. Das Scan-Schild des gesuchten Erzes hebe ich nicht hervor: Seit Nr. 1 zählt jedes Erz. | `story.ts`, `schnellflug.ts` `goalNav` | Marke „EISENGÜRTEL“, Ziel „Eisengürtel“ |
+| 11 | Der Frachter in Not heißt im All „Kompass“, wie im Funkspruch und in der Aufnahme. Navigationsziele schreiben jedes Wort groß („Ferrox-Späher“). | `story.ts` Prolog 5, `schnellflug.ts` `schoen` | Frachter „Lotte“ wird „Kompass“ |
+| 12 | Das Flottenband zeigt bis zur Vereidigung „Kadett · letzter Ausbildungstag“ und unter „Aktueller Auftrag“ den Schritt der Geschichte. Achterberg spricht erst weiter, wenn das Band wieder zu ist. Alle neun Bereiche bleiben sichtbar. | `band.ts`, `story.ts` Prolog 1 | Band offen: Schritt bleibt stehen |
+| 13 | Startwerte aus den Schiffsdaten (schon in Alpha 1.73). | `state.ts` `newPlayer` | Hülle 115, Schild 45 |
+| 14 | Nach dem Melden lässt sich Achterberg nicht noch einmal ansprechen, die Zeile „E · Bei Hauptfrau Achterberg melden“ verschwindet. | `interior.ts` `storyNpc` (`einmal`) | kein Ansprechziel mehr |
+| 15 | In den ersten 6 s nach dem Ablegen gibt es kein Andocken und keinen Andock-Hinweis. Die Absage auf J („Zu nah an einer Station“) bleibt, sie erklärt sich selbst. | `player.ts` `nearDock` | bei 0 s und 3 s nein, bei 6,5 s ja |
+| 16 | Führt der Weg zum Ziel durch ein Feld oder dicht an Hindernissen vorbei, schlägt die Leiste „Umschalt · Navigationsflug → Ziel“ vor statt des Kurzsprungs. Geschätzt wird die Flugzeit beider Wege. | `schnellflug.ts` `sfLahm`, `controls.ts` | Tor → Sonnenwacht (5,7 km): Umschalt; Bastion → Eisengürtel: weiter N und H |
+| 17 | Die Peilpunkte liegen in der Reihenfolge des Wegs: 0,6 km von der Sonnenwacht, dann je 2,8 km weiter. Gilt für neue Spielstände; wer Kapitel 1 schon begonnen hat, behält seine Punkte. | `chapter1.ts` `places` | Abstände gemessen |
+| 18 | Das Beutestück der Ferrox heißt „Ferrox-Speicher“ statt „Datenkern“. | `data/gear.ts` | nur gelesen |
+| 19 | Ein Treffer auf ein friedliches Schiff bleibt ohne Warnung, wenn Ferrox näher als 1,2 km an diesem Schiff sind. Der Schaden bleibt, ein Abschuss zählt voll. Das gilt überall, nicht nur in der Geschichte. | `recht.ts` `rechtTat` | mit Ferrox keine Warnung, ohne: Warnung, dann Stufe 1 |
+| 20 | Kapitel 1 wartet nach „Kern gelöst!“, bis Tamm ausgeredet hat (4,8 s ohne Ton), dann spricht Hollweg. Das Licht im Kernstück geht dabei aus. Die Zeile heißt überall „Route steht, J springt“. | `chapter1.ts` Schritt 6 bis 8 | Ablauf mitgeschrieben |
+| 21 | Wer durch ein Tor nach Heimstatt kommt, hört „Torwache Sonnenfeld an ankommendes Schiff. Willkommen in Heimstatt. Gute Heimkehr, Pilot.“ Der alte Gruß bleibt für den Abflug. Je Tor ein fester Satz, nicht vertont. | `sektor3.ts` `TW_ANKUNFT` | Ankunft und Abflug |
+| 22 | Der Wegweiser zeigt auf den Platz vor dem Tresen und führt um Möbel herum, die im Weg stehen. Kurz hinter einer Tür zeigt er nicht mehr zurück auf die Tür. | `interior.ts` `umHindernis`, `deck.ts` `routeZ` | sieben Startpunkte im Handelskontor: am Tresen angekommen, kein Tisch berührt. Mit einem Skript in gerader Linie gegangen, nicht mit der Spielfigur. |
+| 23 | Ursache war gefunden und am selben Tag behoben: Die Übungsdrohnen der Akademie standen rechnerisch in der Bastion, die Raketenerfassung sprang auf sie an. | `akademie.ts` | nicht neu geprüft |
+| 24 | **Offen.** Das Flimmern gibt es wirklich: Vom Stellplatz aus liegt vor dem Hangartor (ab rund 50 m) ein Band aus einzelnen hellen Bildpunkten am Boden, das sich bei jedem Schritt ändert. Es sind zwei Dinge: die türkisen Bodenfeuer (gewollt, dort nur noch wenige Bildpunkte groß) und weiße Einzelpunkte auf den beleuchteten Flächen. Ausgeschlossen: Tiefenfehler (Nahgrenze mal 20 ändert nichts), fehlende Texturstufen, Leuchten ohne Fernabblendung, Spiegelung und Rauheit. Kantenglättung ist an. Die Quelle der weißen Punkte habe ich nicht gefunden. | Hangar der Bastion (Lichtraum 2) | Einzelbilder mit Schritten von 6 cm |
 
 ## Methode und was sie nicht abdeckt
 
