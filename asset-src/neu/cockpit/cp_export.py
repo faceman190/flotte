@@ -17,7 +17,7 @@ KANTE = float(_a[1]) if len(_a) > 1 else 0.09      # längste Kante nach dem Tei
 GLATT = int(_a[2]) if len(_a) > 2 else 0            # drittes Argument: so oft die gebackenen Werte über die Kanten glätten (Wisent: 3)
 cp = bpy.data.collections['Cockpit']
 for o in bpy.data.objects: o.select_set(False)
-GLASIG = ('CP Glas', 'CP Schirm Holo')
+GLASIG = ('CP Glas', 'CP Kanzel Glas', 'CP Schirm Holo')
 fest = [o for o in cp.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0].name not in GLASIG]
 glas = [o for o in cp.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0].name in GLASIG]
 def join(objs, name):

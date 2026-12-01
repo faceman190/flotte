@@ -73,6 +73,7 @@ M.update(
     fuge=mk('Fuge', (0.005, 0.005, 0.006), 0.6, 0.6, var=0.0, rvar=0.0, grime=False),
     rot=hull_mat('Signalrot', (0.3, 0.012, 0.008), 0.25, 0.42, 0.75),
     dunkel=mk('Schwarzmetall', (0.01, 0.01, 0.011), 0.8, 0.42, var=0.1, wear=0.4),
+    rahmen=mk('Kanzelrahmen', (0.012, 0.012, 0.014), 0.8, 0.4, var=0.1, wear=0.4),      # eigenes Material: die Ich-Sicht blendet es aus und zeigt den feinen Rahmen des Cockpitmodells
     mittel=mk('Gussgrau', (0.06, 0.062, 0.066), 0.85, 0.4, var=0.14, bump=0.2, wear=0.6),
     schraube=mk('Schraube', (0.07, 0.07, 0.075), 0.9, 0.36, var=0.1, grime=False),
     chrom=mk('Kolbenstange', (0.62, 0.62, 0.64), 1.0, 0.14, var=0.04, rvar=0.03, grime=False),
@@ -380,24 +381,115 @@ def canopy_half(x):
         a, b = st_[i], st_[i + 1]
         if a[0] >= x >= b[0]: t = (a[0] - x) / (a[0] - b[0]); return a[1] + (b[1] - a[1]) * t
     return 0.0
+def canopy_e(r):
+    """Wölbung des Querschnitts (Exponent der Superellipse) aus dem Verhältnis obere/untere halbe Breite: klein = Grat, groß = bauchige Haube"""
+    T = [(0.05, 1.15), (0.11, 1.3), (0.24, 1.85), (0.38, 2.4), (0.47, 2.8), (0.6, 3.0), (1.0, 3.0)]
+    if r <= T[0][0]: return T[0][1]
+    for a, b in zip(T, T[1:]):
+        if r <= b[0]: return a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0])
+    return T[-1][1]
+def spl(P, x):
+    """glatte, nicht überschwingende Kurve durch Punkte (x aufsteigend)"""
+    n = len(P)
+    if x <= P[0][0]: return P[0][1]
+    if x >= P[-1][0]: return P[-1][1]
+    h = [P[i + 1][0] - P[i][0] for i in range(n - 1)]; d = [(P[i + 1][1] - P[i][1]) / h[i] for i in range(n - 1)]
+    m = [d[0]] + [0.0 if d[i - 1] * d[i] <= 0 else 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]) for i in range(1, n - 1)] + [d[-1]]
+    i = max(k for k in range(n - 1) if P[k][0] <= x); t = (x - P[i][0]) / h[i]
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * P[i][1] + (t ** 3 - 2 * t ** 2 + t) * h[i] * m[i] + (-2 * t ** 3 + 3 * t ** 2) * P[i + 1][1] + (t ** 3 - t ** 2) * h[i] * m[i + 1]
+RN = 28                                   # Teilung des Bogens (Glas)
+KZ0, KZ1 = CANOPY[-1][0], 10.27           # Glas von … bis … (davor die Spitze)
+KW = [(s[0], s[1]) for s in reversed(CANOPY)] + [(9.9, 0.33), (10.15, 0.19), (10.27, 0.07), (CTIP, 0.0)]      # halbe Breite unten: vorn rund auslaufend
+KE = [(s[0], min(3.0, canopy_e(s[2] / s[1]))) for s in reversed(CANOPY)]
+BOGEN = [dict(name='Windschutzbogen', x=7.1, b=0.14, d=0.032), dict(name='Kanzelspant', x=4.58, b=0.16, d=0.04)]      # Spanten der Kanzel
+def kz(x):
+    """Querschnitt der Kanzel bei x: halbe Breite unten, Höhe unten (4 cm im Rumpf), Scheitel, Wölbung"""
+    yb = spl(KW, x); zb = surf(x, max(yb, 0.02), 1)[0].z - 0.04
+    KH = [(s[0], s[3] + 0.04) for s in reversed(CANOPY)] + [(CTIP, surf(CTIP, 0, 1)[0].z + 0.02)]
+    return yb, zb, max(spl(KH, x), zb + 0.05), spl(KE, x)
+def ring_pts(yb, zb, zt, e, n=RN):
+    out = []
+    for k in range(n + 1):
+        c, s = math.cos(PI * k / n), math.sin(PI * k / n)
+        out.append((yb * math.copysign(abs(c) ** (2 / e), c) if abs(c) > 1e-9 else 0.0, zb + (zt - zb) * abs(s) ** (2 / e)))
+    return out
+def kpt(x, th):
+    yb, zb, zt, e = kz(x); c, s = math.cos(th), math.sin(th)
+    return Vector((x, yb * math.copysign(abs(c) ** (2 / e), c), zb + (zt - zb) * abs(s) ** (2 / e)))
+def knorm(x, th):
+    th = min(max(th, 0.03), PI - 0.03); a = kpt(x, th + 0.02) - kpt(x, th - 0.02); b = kpt(min(x + 0.02, KZ1), th) - kpt(max(x - 0.02, KZ0 - 0.2), th)
+    n = a.cross(b).normalized(); yb, zb, zt, e = kz(x)
+    return -n if n.dot(kpt(x, th) - Vector((x, 0, zb))) < 0 else n
+def glatt(ob, winkel=40.0):
+    for p in ob.data.polygons: p.use_smooth = True
+    try: ob.data.set_sharp_from_angle(angle=math.radians(winkel))
+    except Exception: pass
+    return ob
 def canopy_rings(stations):
     out = []
     for x, fb, ft, zt in stations:
-        yb = fb; zb = surf(x, yb, 1)[0].z - 0.04; ym = yb * 0.78 + ft * 0.22; zm = zb + (zt - zb) * 0.45
-        out.append((x, [(yb, zb), (ym, zm), (ft, zt), (0, zt + 0.04), (-ft, zt), (-ym, zm), (-yb, zb)], 0))
+        zb = surf(x, fb, 1)[0].z - 0.04
+        out.append((x, ring_pts(fb, zb, zt + 0.04, min(3.0, canopy_e(ft / fb))), 0))
     return out
+def schlauch(name, m, prof, bahn):
+    """Profil (Liste (u, v)) entlang einer Bahn ziehen: bahn(j) liefert (Punkt, Achse u, Achse v); geschlossen im Profil, Kappen an den Enden"""
+    bm = bmesh.new(); R = []
+    for P, U, W in bahn: R.append([bm.verts.new(P + U * u + W * v) for u, v in prof])
+    k = len(prof)
+    for A, C in zip(R, R[1:]):
+        for i in range(k): bm.faces.new((A[i], A[(i + 1) % k], C[(i + 1) % k], C[i]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(m)
+    return glatt(link(bpy.data.objects.new(name, me)))
+def bogen(name, x, b, d, m, innen=0.012, n=44, th0=0.0, th1=PI):
+    """Spant über das Glas: Band der Breite b (entlang x), d über der Glasfläche, Kanten gebrochen"""
+    prof = [(-b / 2, -innen), (-b / 2, d * 0.5), (-b / 2 + d * 0.55, d), (b / 2 - d * 0.55, d), (b / 2, d * 0.5), (b / 2, -innen)]
+    # das Profil folgt der Verjüngung: jede Profilecke sitzt auf dem Glas an ihrer eigenen Stelle x + u
+    bm = bmesh.new(); R = []
+    for j in range(n + 1):
+        th = th0 + (th1 - th0) * j / n; R.append([bm.verts.new(kpt(x + u, th) + knorm(x + u, th) * v) for u, v in prof])
+    k = len(prof)
+    for A, C in zip(R, R[1:]):
+        for i in range(k): bm.faces.new((A[i], A[(i + 1) % k], C[(i + 1) % k], C[i]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(m)
+    return glatt(link(bpy.data.objects.new(name, me)))
 def canopy():
     CUR[0] = C_PART
     tip = surf(CTIP, 0, 1)[0]; tipv = (CTIP, 0, tip.z + 0.02)
-    g = canopy_rings(CANOPY)
-    loft('Kanzelglas', g, ['kanzel'], cap_front=tipv)
-    fr = loft('Kanzelstreben', g, ['dunkel'], cap_front=tipv)
-    wf = fr.modifiers.new('Streben', 'WIREFRAME'); wf.thickness = 0.045; wf.use_even_offset = False; wf.use_boundary = True
+    # Glas: glatt gewölbte Haube aus vielen Querschnitten, vorn rund auslaufend
+    xs = []; x = KZ1
+    while x > KZ0 + 1e-6: xs.append(x); x -= 0.04 if x > 9.9 else 0.1 if x > 9.3 else 0.2
+    xs.append(KZ0)
+    g = [(x, ring_pts(*kz(x)), 0) for x in xs]
+    glatt(loft('Kanzelglas', g, ['kanzel'], cap_front=tipv), 60.0)
+    # Spanten: Windschutzbogen (davor die feste Frontscheibe, dahinter die Haube) mit Trennfuge, kräftiger Spant hinter dem Kopf
+    for bg in BOGEN:
+        bogen(bg['name'], bg['x'], bg['b'], bg['d'], M['rahmen'])
+    bogen('Bogenfuge', BOGEN[0]['x'], 0.008, BOGEN[0]['d'] + 0.0015, M['fuge'], 0.0)
+    # Schienen: Profil entlang der Unterkante des Glases, an der Nase zusammenlaufend
+    prof = [(-0.014, -0.035), (0.024, -0.035), (0.034, -0.01), (0.034, 0.04), (0.02, 0.068), (-0.014, 0.075)]
+    for s in (1, -1):
+        bahn = []
+        for x in xs[::-1]:
+            yb, zb, zt, e = kz(x); xa, xb = x - 0.02, min(x + 0.02, CTIP); dy = (spl(KW, xb) - spl(KW, xa)) / (xb - xa)
+            bahn.append((Vector((x, s * yb, zb)), Vector((-dy, s, 0)).normalized(), Vector((0, 0, 1))))
+        schlauch('Kanzelschiene', M['rahmen'], prof, bahn)
+    sphere('Kanzelnase', 0.05, CTIP - 0.01, 0, tip.z + 0.0, M['rahmen'], 16).scale = (1.6, 1.0, 0.7)
+    # Verriegelungen außen an der Schiene, Scharnierhutzen am hinteren Spant
+    for s in (1, -1):
+        for x in (5.2, 6.4):
+            yb, zb, zt, e = kz(x); box('Kanzelriegel', 0.16, 0.03, 0.05, x, s * (yb + 0.04), zb + 0.02, M['rahmen'], 0.008)
+        yb, zb, zt, e = kz(KZ0 + 0.07); p = kpt(KZ0 + 0.07, 0.5 if s > 0 else PI - 0.5)
+        box('Kanzelscharnier', 0.22, 0.07, 0.06, p.x - 0.02, p.y, p.z + 0.02, M['rahmen'], 0.015)
     fa = loft('Kanzelverkleidung', canopy_rings(FAIRING), ['w2'], cap_back=True)
     bv = fa.modifiers.new('Fase', 'BEVEL'); bv.width = 0.012; bv.segments = 1; bv.limit_method = 'ANGLE'
-    for s in (1, -1): pipe('Kanzelsims', [Vector((CTIP, 0, tip.z))] + [Vector((x, s * r[0][0], r[0][1] + 0.03)) for x, r, _ in g], 0.03, M['dunkel'])
-    # Kanzelbügel hinter dem Kopf, Rettungsgriff
-    x, r, _ = g[-1]; pipe('Kanzelbuegel', [Vector((x, r[0][0], r[0][1])), Vector((x, r[2][0], r[2][1])), Vector((x, -r[2][0], r[2][1])), Vector((x, -r[0][0], r[0][1]))], 0.05, M['dunkel'], rad=0.15)
+    # Maße für das Cockpit der Ich-Sicht (asset-src/neu/cockpit/cp_wuerger.py baut Glas und Rahmen daraus fein nach)
+    fein = []; x = KZ0
+    while x < KZ1 + 1e-6: fein.append([round(v, 4) for v in (x, *kz(x))]); x += 0.05
+    fein.append([round(v, 4) for v in (KZ1, *kz(KZ1))])
+    json.dump({'stationen': fein, 'spitze': [round(v, 4) for v in tipv], 'bogen': BOGEN, 'achsen': 'x vorn, y Backbord, z oben; je Station x, halbe Breite unten, z unten, z Scheitel, Exponent'},
+              open(os.path.join(HERE, 'wue-kanzel.json'), 'w', encoding='utf-8'), indent=0)
 def cockpit():
     CUR[0] = C_ROOM; FL = 2.35
     tub = []

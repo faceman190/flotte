@@ -16,7 +16,7 @@ for f in ('cp_lib.py', 'cp_teile.py', 'cp_fein.py'): exec(open(os.path.join(B, f
 NAME, LAENGE = 'Wuerger', 24.8
 AUGE = Vector((0.0, 6.33, 1.17))      # Bau-Koordinaten; Spiel: (0, 1.17, −6.33)
 BODEN = -1.31                         # Boden der Wanne unter dem Auge
-RING = [(0.75, -1.45, -0.27), (0.77, -0.45, -0.31), (0.77, 0.95, -0.40), (0.68, 2.35, -0.55), (0.45, 3.55, -0.70), (0.0, 4.35, -0.78)]      # Unterkante des Glases (cp_glas.py)
+RING = []                             # Unterkante des Glases bezogen auf das Auge: (halbe Breite, y, z), aus wue-kanzel.json (siehe Abschnitt Kanzel)
 WB = 0.64                             # halbe lichte Breite der Wanne
 ROT, DKL, HELL, ALU = 'Akzent', 'Formteil', 'Formteil hell', 'Formteil alu'
 def sill(y):
@@ -24,20 +24,116 @@ def sill(y):
         if a[1] <= y <= b[1]: t = (y - a[1]) / (b[1] - a[1]); return a[2] + (b[2] - a[2]) * t
     return RING[0][2] if y < RING[0][1] else RING[-1][2]
 
+# =====================================================================================
+# Kanzel (Runde 4): Glas und Rahmen aus den Maßen des Rumpfs (asset-src/neu/wuerger/wue-kanzel.json), fein nachgebaut
+# =====================================================================================
+KANZEL = json.load(open(os.path.join(B, '..', 'wuerger', 'wue-kanzel.json'), encoding='utf-8'))
+KDY, KDZ = 0.375, -2.4885            # Rumpf-Bausatz (x vorn, z oben, Boden z = 0) → Bau-Koordinaten des Cockpits: Y = x + KDY, Z = z + KDZ
+KST = KANZEL['stationen']            # je Station: x, halbe Breite unten, z unten, z Scheitel, Exponent
+def kz(x):
+    """Querschnitt der Kanzel bei x (Rumpfmaß): zwischen den Stationen linear"""
+    if x <= KST[0][0]: return KST[0][1:]
+    if x >= KST[-1][0]: return KST[-1][1:]
+    for a, b in zip(KST, KST[1:]):
+        if a[0] <= x <= b[0]: t = (x - a[0]) / (b[0] - a[0]); return [a[i] + (b[i] - a[i]) * t for i in range(1, 5)]
+def kpt(x, th):
+    """Punkt auf dem Glas in Bau-Koordinaten: th = 0 rechts unten … π links unten"""
+    yb, zb, zt, e = kz(x); c, s = math.cos(th), math.sin(th)
+    return Vector((yb * math.copysign(abs(c) ** (2 / e), c), x + KDY, zb + (zt - zb) * abs(s) ** (2 / e) + KDZ))
+def knorm(x, th):
+    th = min(max(th, 0.03), PI - 0.03); a = kpt(x, th + 0.02) - kpt(x, th - 0.02); b = kpt(min(x + 0.02, KST[-1][0]), th) - kpt(max(x - 0.02, KST[0][0]), th)
+    n = a.cross(b).normalized(); yb, zb, zt, e = kz(x)
+    return -n if n.dot(kpt(x, th) - Vector((0, x + KDY, zb + KDZ))) < 0 else n
+RING = [(s[1], s[0] + KDY - AUGE.y, s[2] + KDZ - AUGE.z) for s in KST] + [(0.0, KANZEL['spitze'][0] + KDY - AUGE.y, KANZEL['spitze'][2] + KDZ - AUGE.z - 0.06)]      # Unterkante des Glases, bezogen auf das Auge
+
+def schweif(m, x, prof, th0=0.0, th1=PI, n=56):
+    """Profil (u entlang der Flugrichtung, v nach außen, negativ = in die Kabine) über den Bogen des Glases ziehen"""
+    bm = bmesh.new(); R = []
+    for j in range(n + 1):
+        th = th0 + (th1 - th0) * j / n; R.append([bm.verts.new(kpt(x + u, th) + knorm(x + u, th) * v) for u, v in prof])
+    k = len(prof)
+    for A, C in zip(R, R[1:]):
+        for i in range(k): bm.faces.new((A[i], A[(i + 1) % k], C[(i + 1) % k], C[i]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _ab(bm, m)
+
+def am_glas(x, th, tief=0.0):
+    """Rahmen an einer Stelle des Glases: −Y zeigt in die Kabine (Flächen und Bolzen liegen innen auf), Z entlang der Flugrichtung, X entlang des Bogens"""
+    n = knorm(x, th); p = kpt(x, th) - n * tief; z = Vector((0, 1, 0)); z = (z - n * z.dot(n)).normalized(); xx = n.cross(z)
+    M = Matrix((xx, n, z)).transposed().to_4x4(); M.translation = p
+    return Platz(m=M)
+
+def kanzel():
+    with Platz((0, 0, 0)):
+        # Glas: glatte Haube, innen sichtbar; vorn läuft sie rund zur Spitze aus
+        bm = bmesh.new(); N = 36; R = []
+        for s in KST: R.append([bm.verts.new(kpt(s[0], PI * k / N)) for k in range(N + 1)])
+        for A, C in zip(R, R[1:]):
+            for k in range(N): bm.faces.new((A[k], A[k + 1], C[k + 1], C[k]))
+        sp = KANZEL['spitze']; tip = bm.verts.new((0, sp[0] + KDY, sp[2] + KDZ))
+        for k in range(N): bm.faces.new((tip, R[-1][k + 1], R[-1][k]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces: f.smooth = True
+        _ab(bm, 'Kanzel Glas')
+        # Spanten: außen das Band wie am Rumpf, innen ein schmalerer Steg mit Flanschen; darauf Schrauben, daneben die Dichtung auf dem Glas
+        for bg in KANZEL['bogen']:
+            x, b, d = bg['x'], bg['b'], bg['d']; st = 0.05 if x > 6 else 0.06
+            schweif('Rahmen', x, [(-b / 2, d * 0.5), (-b / 2 + d * 0.55, d), (b / 2 - d * 0.55, d), (b / 2, d * 0.5), (b / 2, -0.012), (b / 2 - 0.014, -0.014), (b / 2 - 0.026, -st + 0.008), (b / 2 - 0.034, -st),
+                                 (-b / 2 + 0.034, -st), (-b / 2 + 0.026, -st + 0.008), (-b / 2 + 0.014, -0.014), (-b / 2, -0.012)])
+            for su in (-1, 1):
+                schweif('Gummi', x + su * (b / 2 + 0.009), [(-0.009, 0.0), (0.009, 0.0), (0.009, -0.007), (-0.009, -0.007)], 0.02, PI - 0.02, 48)
+                for j in range(1, 34):
+                    with am_glas(x + su * (b / 2 - 0.007), PI * j / 34, 0.0135): bolzen((0, 0, 0), 0.0036, 'Y', 'Metall', False, 0.0025)
+            for th in (0.1, PI - 0.1):      # Fußstücke am Übergang zur Schiene: breitere Platte mit vier Bolzen
+                with am_glas(x, th, st - 0.004):
+                    block('Rahmen', (0.15, 0.016, b + 0.07), (0, 0.004, 0), 0.006, 2)
+                    for sx in (-1, 1):
+                        for sz in (-1, 1): bolzen((sx * 0.055, -0.004, sz * (b / 2 + 0.018)), 0.005, 'Y', 'Metall')
+            schweif('Fuge', x, [(-0.004, -st - 0.0008), (0.004, -st - 0.0008), (0.004, -st + 0.002), (-0.004, -st + 0.002)], 0.06, PI - 0.06, 48)      # Trennfuge im Steg
+        # Windschutzbogen: drei Rückspiegel, zwei Haltegriffe, Notgriff mit Schild
+        xb = KANZEL['bogen'][0]['x']; auge = Vector(AUGE)
+        for th, br in ((PI / 2, 0.15), (PI * 0.3, 0.11), (PI * 0.7, 0.11)):
+            p = kpt(xb - 0.02, th) - knorm(xb - 0.02, th) * 0.1; r = (auge + Vector((0, -0.6, 0.05)) - p).normalized(); r = ((auge - p).normalized() + r).normalized()      # Spiegel zeigt zwischen Auge und Heck
+            zz = Vector((0, 0, 1)); zz = (zz - r * zz.dot(r)).normalized(); xx = zz.cross(r)
+            M = Matrix((xx, -r, zz)).transposed().to_4x4(); M.translation = p
+            q = kpt(xb, th) - knorm(xb, th) * 0.045; rohr('Metall', [q, p + (q - p).normalized() * 0.012], 0.006, 8)
+            with Platz(m=M):
+                block(DKL, (br, 0.022, 0.05), (0, 0.004, 0), 0.01, 3); quader('Spiegel', (br - 0.014, 0.002, 0.037), (0, -0.0078, 0), 0.006, 2); kugel('Metall', 0.011, (0, 0.016, 0), 10)
+        for th in (PI * 0.14, PI * 0.86):
+            with am_glas(xb, th, 0.042):
+                rohr('Metall blank', [(-0.07, 0, 0), (-0.06, -0.035, 0), (0.06, -0.035, 0), (0.07, 0, 0)], 0.007, 10, rund=0.02)
+                for sx in (-1, 1): zyl(ALU, 0.012, 0.006, (sx * 0.07, -0.003, 0), 'Y', 12, 0.0015)
+        with am_glas(xb, PI * 0.2, 0.042): block('Warngelb', (0.05, 0.016, 0.02), (0.12, -0.008, 0), 0.004, 2); bolzen((0.12, -0.016, 0), 0.004)
+        # hinterer Spant: Stellzylinder der Haube in der Mitte, zwei Verriegelungshaken
+        xh = KANZEL['bogen'][1]['x']; top = kpt(xh, PI / 2) - knorm(xh, PI / 2) * 0.055
+        rohr('Metall', [top, top + Vector((0, 0.1, -0.2))], 0.022, 12); rohr('Metall blank', [top + Vector((0, 0.1, -0.2)), top + Vector((0, 0.19, -0.38))], 0.013, 10)
+        with am_glas(xh, PI / 2, 0.055): block(ALU, (0.09, 0.03, 0.07), (0, -0.01, 0), 0.008, 2); zyl('Metall', 0.01, 0.1, (0, -0.012, 0), 'X', 10)
+        for th in (PI * 0.12, PI * 0.88):
+            with am_glas(xh, th, 0.055): block('Metall', (0.05, 0.03, 0.09), (0, -0.012, 0.02), 0.008, 2); block('Warngelb', (0.026, 0.012, 0.03), (0, -0.03, 0.03), 0.004, 2)
+        # Schienen an der Unterkante: außen wie am Rumpf, innen eine Stufe mit Dichtwulst; Schrauben, Lüftungsschlitze der Scheibenbelüftung vorn
+        prof = [(-0.05, -0.03), (0.024, -0.035), (0.034, -0.01), (0.034, 0.04), (0.02, 0.068), (-0.02, 0.078), (-0.036, 0.07), (-0.05, 0.046)]
+        for s in (1, -1):
+            bm = bmesh.new(); Rr = []; wulst = []; schr = []
+            for a, st in enumerate(KST):
+                x = st[0]; xa, xe = max(x - 0.02, KST[0][0]), min(x + 0.02, KST[-1][0]); dy = (kz(xe)[0] - kz(xa)[0]) / (xe - xa)
+                U = Vector((s, -dy, 0)).normalized(); P = Vector((s * st[1], x + KDY, st[2] + KDZ))
+                Rr.append([bm.verts.new(P + U * u + Vector((0, 0, v))) for u, v in prof]); wulst.append(P + U * -0.03 + Vector((0, 0, 0.08)))
+                if a % 2 == 0 and st[1] > 0.3: schr.append((P + U * -0.05 + Vector((0, 0, 0.012)), U))
+            k = len(prof)
+            for A, C in zip(Rr, Rr[1:]):
+                for i in range(k): bm.faces.new((A[i], A[(i + 1) % k], C[(i + 1) % k], C[i]))
+            bm.faces.new(Rr[0]); bm.faces.new(Rr[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _ab(bm, 'Rahmen')
+            rohr('Gummi', wulst, 0.008, 6)
+            for P, U in schr:
+                zz = Vector((0, 0, 1)); M = Matrix((U.cross(zz), U, zz)).transposed().to_4x4(); M.translation = P
+                with Platz(m=M): bolzen((0, 0, 0), 0.0038, 'Y', 'Metall', False, 0.0025)
+
 def huelle(netze):
     with Platz((0, 0, 0)):
-        def frei(c):
-            y = c.y - AUGE.y
-            if abs(c.x) < 0.1 and y > 0.3 and c.z < AUGE.z + 0.25: return False
-            if y > 2.0 and c.z > AUGE.z + sill(y) + 0.06: return False
-            return True
-        rumpf_teile(netze, 'Schwarzmetall', ((-0.95, AUGE.y - 1.6, AUGE.z - 0.85), (0.95, AUGE.y + 4.5, AUGE.z + 0.6)), 'Rahmen', innen=frei)
-        def glas(c): return not (abs(c.x) < 0.2 and 8.25 < c.y < 8.55)
-        rumpf_teile(netze, 'Schauglas', ((-0.95, AUGE.y - 1.6, AUGE.z - 0.85), (0.95, AUGE.y + 4.5, AUGE.z + 0.6)), 'Glas', innen=glas)
+        # Glas und Rahmen der Kanzel baut kanzel() selbst (früher Kopien aus dem Rumpfmodell: grobes Gitter)
         def aussen(c):
             if abs(c.x) < 0.8 and AUGE.y - 1.55 < c.y < AUGE.y + 4.4 and c.z > AUGE.z + BODEN - 0.05: return False
             return True
-        rumpf_teile(netze, r'^(?!.*(Schauglas|Cockpit|Sitz|Gurt|Taste|Warnstreifen|Anzeige|LED|Licht|Gummi|Sensorglas)).*', ((-2.6, AUGE.y - 2.2, AUGE.z - 1.9), (2.6, AUGE.y + 5.0, AUGE.z + 0.7)), 'Rumpf innen', innen=aussen)
+        rumpf_teile(netze, r'^(?!.*(Schauglas|Kanzelrahmen|Cockpit|Sitz|Gurt|Taste|Warnstreifen|Anzeige|LED|Licht|Gummi|Sensorglas)).*', ((-2.6, AUGE.y - 2.2, AUGE.z - 1.9), (2.6, AUGE.y + 5.0, AUGE.z + 0.7)), 'Rumpf innen', innen=aussen)
 
 # =====================================================================================
 # Tragwerk und Haut
@@ -71,8 +167,7 @@ def tragwerk():
                 a, b = ((ya, zu), (yb, sill(yb) - 0.105)) if i % 2 == 0 else ((ya, sill(ya) - 0.105), (yb, zu))
                 traeger(ROT, (xa, a[0], a[1]), (xa, b[0], b[1]), 0.032, 0.042, 0)
             # Kanzelschiene auf dem oberen Holm: dunkles Profil mit Dichtung, Warnstreifen, Verriegelungen
-            R = [Vector((s * (x - 0.035), y, z - 0.03)) for x, y, z in RING if y < 3.0]
-            rohr('Rahmen', R, 0.03, 8); rohr('Gummi', [p + Vector((s * 0.016, 0, 0.028)) for p in R], 0.007, 6)
+            # (die Schiene selbst baut kanzel())
             for y in (-0.6, 0.1, 0.75):
                 with Platz((s * (WB + 0.012), y, sill(y) - 0.065), 0, 0, -90 * s):
                     block('Metall', (0.09, 0.03, 0.035), (0, -0.012, 0), 0.006, 2); bolzen((-0.03, -0.027, 0), 0.005); bolzen((0.03, -0.027, 0), 0.005)
@@ -158,7 +253,7 @@ def schleudersitz():
                 polster('Stoff fein', 0.24, 0.06, 0.2, (0, 0.042, 0.77), 0.026)
                 rohr('Warngelb', [(-0.13, 0.02, 1.0), (-0.13, 0.08, 1.05), (0.13, 0.08, 1.05), (0.13, 0.02, 1.0)], 0.011, 10, rund=0.03)
                 for k in range(7): zyl('Schrift dunkel', 0.0115, 0.016, (-0.096 + k * 0.032, 0.08, 1.05), 'X', 10)
-                aufkleber('rettung', 0.17, (0, 0.0262, 0.94)); aufkleber('gefahr', 0.07, (-0.17, 0.0262, 0.92)); aufkleber('schild_sich', 0.09, (0.17, 0.0262, 0.93))
+                aufkleber('rettung', 0.17, (0, 0.0262, 0.94), rz=180); aufkleber('gefahr', 0.07, (-0.17, 0.0262, 0.92), rz=180); aufkleber('schild_sich', 0.09, (0.17, 0.0262, 0.93), rz=180)      # Stirnseite des Kopfkastens zeigt nach vorn: Aufkleber wenden, sonst steht die Schrift spiegelverkehrt
                 for sx in (-1, 1): bolzenreihe((sx * 0.21, 0.0262, 0.68), (sx * 0.21, 0.0262, 0.86), 2, 0.006)
             # Sockel: Treibsatzrohr, Querträger, Schienen am Boden
             zyl('Metall', 0.05, 0.42, (0, -0.3, -0.34), 'Z', 20, 0.008); zyl('Metall blank', 0.035, 0.1, (0, -0.3, -0.08), 'Z', 16, 0.004)
@@ -489,7 +584,8 @@ def baue():
     umfaerben('Akzent', metal=0.0, rough=0.66); umfaerben('Formteil', rough=0.58); umfaerben('Formteil hell', (0.02, 0.021, 0.023), rough=0.52); umfaerben('Verkleidung', rough=0.75)
     umfaerben('Warnrot', (0.2, 0.014, 0.01), rough=0.5); umfaerben('Warngelb', (0.42, 0.28, 0.015))      # Schutzklappen und Zuggriffe: im Spiel verstärkt der Shader das gebackene Licht, das Rot der Bibliothek leuchtete flach
     mat('Stoff fein', (0.022, 0.023, 0.026), 0.0, 0.95); mat('Stoff fein rot', (0.045, 0.006, 0.006), 0.0, 0.95); mat('Formteil matt', (0.03, 0.031, 0.034), 0.05, 0.62)
-    mat('Fuge', (0.01, 0.01, 0.012), 0.2, 0.8); mat('Formteil alu', (0.05, 0.052, 0.056), 0.45, 0.36)      # grau lackiertes Aluminium. Dunkel gewählt: der Shader verstärkt das gebackene Licht (für fast schwarze Flächen ausgelegt), mittleres Grau brennt aus; blankes Metall spiegelte die Umgebung weiß
+    mat('Fuge', (0.01, 0.01, 0.012), 0.2, 0.8); mat('Spiegel', (0.09, 0.095, 0.1), 1.0, 0.05);      # dunkel: der Shader verstärkt das gebackene Licht, ein heller Spiegel leuchtete wie eine Lampe
+    mat('Kanzel Glas', (0.5, 0.6, 0.65), 0.0, 0.04, alpha=0.08); mat('Formteil alu', (0.05, 0.052, 0.056), 0.45, 0.36)      # grau lackiertes Aluminium. Dunkel gewählt: der Shader verstärkt das gebackene Licht (für fast schwarze Flächen ausgelegt), mittleres Grau brennt aus; blankes Metall spiegelte die Umgebung weiß
     a = mat('Aufkleber', (0.8, 0.8, 0.78), 0.0, 0.6)
     try:      # für die Blender-Bilder: Atlas als Farbe und Alpha (das Spiel lädt ihn selbst)
         img = bpy.data.images.load(os.path.join(B, '..', '..', 'tex-world', 'cp_aufkleber@2048.png')); t = a.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img
@@ -502,7 +598,7 @@ def baue():
     mat('Schirm Holo', (0, 0, 0), 0.0, 0.1, alpha=0.0)
     coll, netze = rumpf_laden(os.path.join(B, '..', '..', 'glb', 'ship', NAME + '.glb'), LAENGE)
     cp = bpy.data.collections.new('Cockpit'); sc.collection.children.link(cp)
-    huelle(netze); tragwerk(); schleudersitz(); instrumente(); gl, gr, pl = steuerung()
+    huelle(netze); kanzel(); tragwerk(); schleudersitz(); instrumente(); gl, gr, pl = steuerung()
     SAM.fertig(cp, 'cp')
     g = lambda v: [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
     json.dump({'schiff': NAME, 'laenge': LAENGE, 'auge': g(AUGE), 'griff_l': g(gl), 'griff_r': g(gr), 'fuss_l': g(pl)}, open(os.path.join(B, 'cp-wuerger.json'), 'w'), indent=1)
@@ -514,7 +610,7 @@ if __name__ == '__main__':
     for o in list(coll.objects):
         me = o.data; n = me.materials[0].name if me.materials else ''
         if n.startswith(('Cockpit', 'Sitzbezug', 'Gurt', 'Taste', 'Warnstreifen', 'Anzeige', 'LED', 'Licht', 'Gummi', 'Schauglas')): o.hide_render = True
-    AN = {'ecke': (-22, -22, 24), 'vorn': (0, -12), 'spiel': (0, 0), 'spiel_l': (-35, -8), 'spiel_r': (35, -8), 'links': (-55, -30), 'rechts': (55, -30), 'unten': (0, -48), 'hinten': (160, -12), 'oben': (0, 30), 'weit': (0, -25, 100), 'kl': (-52, -50), 'kr': (52, -50), 'kl2': (-80, -55), 'kr2': (80, -55), 'knueppel': (0, -58), 'st1': (-43, -24), 'st2': (0, -32), 'st3': (150, -20)}; ORT = {'st1': Vector((0.3, 0.18, -0.5)), 'st2': Vector((0.0, 0.12, -0.45)), 'st3': Vector((-0.16, 0.8, -0.55))}; FOV = {'st1': 42, 'st2': 40, 'st3': 42, 'kl': 62, 'kr': 62, 'kl2': 62, 'kr2': 62, 'knueppel': 50}
+    AN = {'ecke': (-22, -22, 24), 'vorn': (0, -12), 'spiel': (0, 0), 'spiel_l': (-35, -8), 'spiel_r': (35, -8), 'links': (-55, -30), 'rechts': (55, -30), 'unten': (0, -48), 'hinten': (160, -12), 'oben': (0, 30), 'weit': (0, -25, 100), 'oben_v': (0, 28), 'oben_l': (-60, 30), 'oben_h': (150, 25), 'kl': (-52, -50), 'kr': (52, -50), 'kl2': (-80, -55), 'kr2': (80, -55), 'knueppel': (0, -58), 'st1': (-43, -24), 'st2': (0, -32), 'st3': (150, -20)}; ORT = {'st1': Vector((0.3, 0.18, -0.5)), 'st2': Vector((0.0, 0.12, -0.45)), 'st3': Vector((-0.16, 0.8, -0.55))}; FOV = {'st1': 42, 'st2': 40, 'st3': 42, 'kl': 62, 'kr': 62, 'kl2': 62, 'kr2': 62, 'knueppel': 50}
     for a in arg:
         if a.startswith('bild:'):
             k = a[5:]; cam = kamera(k, AUGE + ORT.get(k, Vector((0, 0, 0))), *AN[k][:2], FOV.get(k, 76.0)); bild(os.path.join(B, 'cp-wuerger-%s.jpg' % k), cam, 1280, 720, 64, welt=6.0 if k in ORT else 1.2, sonne=((0.3, 0.2, 0.9), 3.0))
