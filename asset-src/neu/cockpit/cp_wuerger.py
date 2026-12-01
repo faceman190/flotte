@@ -3,8 +3,10 @@
 # Anfassen, Aufkleber). Eigener Entwurf in dieser Art, kein Nachbau eines fremden Cockpits:
 #   - rotes Fachwerk (Rumpfrot des Würgers) aus Holmen, Pfosten und Streben mit verschraubten Knotenblechen; dunkle Haut dahinter
 #   - Instrumententräger im roten Bogen: drei Anzeigen in achteckigen Gehäusen mit geriffelten Rändern, darunter Ziel und Antrieb, Drehgeber
-#   - links die Schubeinheit: Gehäuse aus blankem Metall mit Kulisse, Hebel mit geformtem Griff (beweglich); rechts Bediengeräte
-#   - Mittelknüppel mit geformtem Griff auf einem Kugelgelenk mit Balg (beweglich)
+#   - Seitenkonsolen (Runde 3): durchgehende Wannen am Fachwerk, vorn zum Piloten ansteigend, Rahmen aus hellem Aluminium, je fünf Bedienfelder mit
+#     eigener Frontplatte, Schnellverschlüssen und Beschriftung (links Fahrwerk, Triebwerk, Schubeinheit, Trimmung/Licht, Ablage mit Prüfliste;
+#     rechts Eingabegerät, Funk, Klima mit Rundinstrumenten, Sicherungen, Kanzel-Notabwurf)
+#   - Mittelknüppel (Runde 3): Kardangehäuse mit Faltenbalg, Griff mit Fingermulden, Handauflage, Abzug und Hebel, Kopf mit schräger Bedienfläche
 #   - Schleudersitz: Schale, zweifarbige Polster, Kopfkasten mit Zuggriff, Gurte, Bastion-Zeichen
 #   - Aufkleber aus dem eigenen Atlas (Warndreieck, Streifen, Rettung, Schilder, Kennung)
 # Rahmen und Glas der Kanzel kommen aus dem Rumpfmodell.
@@ -253,23 +255,66 @@ def instrumente():
             balken(ROT, (s * 0.15, yf + 0.2, zt - 0.012), (s * 0.15, yf + 1.3, zt - 0.168), 0.01, 0.005, 0.0015, 1)
 
 # =====================================================================================
-# Schubeinheit, Knüppel, Bediengeräte
+# Schubeinheit, Knüppel, Seitenkonsolen (Runde 3: durchgehende Konsolen aus einzelnen Bedienfeldern, Knüppel neu geformt)
 # =====================================================================================
+KB, KX, ZO = 0.198, 0.499, -0.5        # Breite der Seitenkonsole, Mitte (|x|), Höhe des Decks unter dem Auge
+KY0, KY1, KYR, KW = -0.56, 0.665, 0.40, 18.0      # Konsole von … bis …; ab KYR steigt das Deck nach vorn an (Winkel KW)
+PD = 0.006                             # Dicke der Frontplatten
+
+def deck(s, y):
+    """Rahmen eines Bedienfelds auf dem flachen Deck: X quer, Z nach vorn, −Y nach oben"""
+    return Platz((s * KX, y, ZO - PD), -90, 0, 0)
+
+def schraege(s, l):
+    """Rahmen eines Bedienfelds auf der Schräge vorn; l = Abstand von der Knickkante entlang der Schräge"""
+    return Platz(m=Matrix.Translation((s * KX, KYR, ZO - PD)) @ Matrix.Rotation(math.radians(KW), 4, 'X') @ Matrix.Translation((0, l, 0)) @ Matrix.Rotation(math.radians(-90), 4, 'X'))
+
+def bedienfeld(b, h, legende=None, nr=None, lb=None):
+    frontplatte(b, h, legende, nr, dick=PD, lb=lb); return Platz((0, -PD, 0))
+
+def konsole(s):
+    """Seitenkonsole (s = −1 links, +1 rechts): Wanne am Fachwerk, vorn zum Piloten hin ansteigend; Rahmen aus hellem Aluminium, dazwischen die Bedienfelder"""
+    cx = s * KX; xi = cx - s * KB / 2; xa = cx + s * KB / 2; h = KB / 2
+    L = (KY1 - KYR) / math.cos(math.radians(KW)); dz = (KY1 - KYR) * math.tan(math.radians(KW))
+    # Wanne: innen (zum Sitz) senkrechte Wange, darunter Schräge nach außen
+    profil(DKL, [(-s * h, 0.0), (-s * h, -0.05), (-s * (h - 0.07), -0.13), (s * h, -0.13), (s * h, 0.0)], KY1 - KY0, (cx, (KY0 + KY1) / 2, ZO - PD), 0.008, 2, achse='Y')
+    profil(DKL, [(KYR - 0.004, -0.04), (KY1, -0.04), (KY1, dz), (KYR - 0.004, 0.0)], KB, (cx, 0, ZO - PD), 0.006, 2, achse='X')
+    # Rahmen: Schienen innen und außen, Abschluss hinten und vorn, Querstege zwischen den Feldern setzen die Felder selbst (Schattenfuge)
+    for sx in (-1, 1):
+        x = cx + sx * (h - 0.007)
+        balken(ALU, (x, KY0, ZO - 0.002), (x, KYR + 0.002, ZO - 0.002), 0.014, 0.018, 0.005, 2)
+        with Platz((0, KYR, ZO - PD), KW, 0, 0): balken(ALU, (x, -0.002, 0.004), (x, L, 0.004), 0.014, 0.018, 0.005, 2)
+    block(ALU, (KB, 0.016, 0.02), (cx, KY0 + 0.004, ZO - 0.003), 0.006, 2)
+    with Platz((0, KYR, ZO - PD), KW, 0, 0): block(ALU, (KB, 0.016, 0.02), (cx, L - 0.004, 0.003), 0.006, 2)
+    for y in (KY0 + 0.012, KYR - 0.02, 0.1, -0.24): bolzen((cx - s * (h - 0.007), y, ZO + 0.007), 0.0035, 'Z', 'Metall', False, 0.002); bolzen((cx + s * (h - 0.007), y, ZO + 0.007), 0.0035, 'Z', 'Metall', False, 0.002)
+    # Halter zum Fachwerk: rote Laschen an den Pfosten, je zwei Bolzen
+    for y in (-0.22, 0.1, 0.42):
+        block(ROT, (0.052, 0.08, 0.036), (xa + s * 0.02, y, ZO - 0.036), 0.007, 2)
+        for dy in (-0.022, 0.022): bolzen((xa + s * 0.022, y + dy, ZO - 0.018), 0.0055, 'Z')
+    # Wange zum Sitz: Schraubenreihe, Kennung, Lüftungsschlitze; darunter der Kabelbaum mit Steckern
+    ach = '-X' if s > 0 else 'X'
+    bolzenreihe((xi, KY0 + 0.04, ZO - 0.048), (xi, KYR + 0.2, ZO - 0.048), 9, 0.0035, ach)
+    with Platz((xi - s * 0.0006, 0.06, ZO - 0.026), 0, 0, -90 * s): aufkleber('kennung' if s > 0 else 'typ', 0.12, (0, 0, 0))
+    for k in range(5): langloch((xi - s * 0.0004, -0.34 + k * 0.03, ZO - 0.026), 0.022, 0.006, 'Z', 'Fuge', 0.0012, 'X')
+    xk = cx - s * (h - 0.03) - s * 0.012
+    kabelbaum([(xk, KY0 + 0.03, ZO - 0.105), (xk, -0.2, ZO - 0.105), (xk, 0.2, ZO - 0.105), (xk, KY1 - 0.03, ZO - 0.105)], 3, 0.0045)
+    for y in (-0.05, 0.33):
+        with Platz((xk, y, ZO - 0.1)): zyl('Metall', 0.011, 0.03, (0, 0, 0), 'Y', 12, 0.002); zyl(ALU, 0.013, 0.01, (0, 0, 0), 'Y', 12, 0.002)
+
 def schubeinheit(ort):
-    """links: Gehäuse aus blankem Metall auf zwei Rohren am Fachwerk, Kulisse oben, Hebel mit geformtem Griff. Liefert Griffpunkt und Drehpunkt."""
+    """links: gerundetes Gehäuse in der Konsole, Kulisse oben, Hebel mit geformtem Griff, Reibrad an der Innenseite. Liefert Griffpunkt und Drehpunkt."""
     with Platz(ort):
-        # Tragrohre zum Fachwerk, Grundplatte
-        for y in (-0.1, 0.12): rohr('Metall', [(-0.02, y, 0.0), (-0.13, y, 0.0)], 0.012, 10); bolzen((-0.02, y, 0.014), 0.006, 'Z')
-        block(DKL, (0.15, 0.42, 0.02), (0.01, 0.02, 0.0), 0.006, 2)
-        # Gehäuse: gerundeter Block aus blankem Metall, oben die Kulisse (dunkler Schlitz), Rastmarken, Schrift
         koerper(ALU, [(0.008, 0.01, 0.02, 0.07, 0.15, 4.0), (0.02, 0.01, 0.02, 0.074, 0.156, 4.0), (0.075, 0.01, 0.02, 0.074, 0.156, 4.0), (0.092, 0.01, 0.02, 0.066, 0.148, 4.0), (0.098, 0.01, 0.02, 0.05, 0.13, 4.0)], 24)
         block('Fuge', (0.02, 0.22, 0.004), (0.01, 0.02, 0.099), 0.002, 1)
         aufkleber('schub', 0.2, (-0.036, 0.02, 0.0992), rx=-90, rz=90)
-        for sx in (-1, 1): bolzenreihe((0.01 + sx * 0.076, -0.09, 0.05), (0.01 + sx * 0.076, 0.13, 0.05), 3, 0.005, 'X' if sx > 0 else '-X', 'Metall')
-        # Tastenleiste vor dem Gehäuse: blanke Blende mit drei Tasten und Kontrolllicht
-        block(ALU, (0.11, 0.1, 0.014), (0.01, 0.24, 0.016), 0.005, 2)
-        for k in range(3): block('Taste', (0.024, 0.03, 0.008), (-0.02 + k * 0.03, 0.245, 0.025), 0.003, 1)
-        quader('Licht Warm', (0.07, 0.006, 0.002), (0.01, 0.203, 0.0235), 0)
+        for sx in (-1, 1): bolzenreihe((0.01 + sx * 0.076, -0.09, 0.07), (0.01 + sx * 0.076, 0.13, 0.07), 3, 0.005, 'X' if sx > 0 else '-X', 'Metall')
+        # Reibrad (Gängigkeit des Hebels) und Rastknopf an der Seite zum Piloten
+        zyl('Formteil matt', 0.02, 0.012, (0.092, -0.07, 0.068), 'X', 18, 0.003)
+        for k in range(12): quader(DKL, (0.012, 0.004, 0.003), (0.092, -0.07 + math.sin(k * PI / 6) * 0.02, 0.068 + math.cos(k * PI / 6) * 0.02), 0.0008, rx=-k * 30)
+        zyl('Warnrot', 0.006, 0.01, (0.089, 0.1, 0.072), 'X', 10, 0.0015)
+        # zwei Daumentasten vorn auf dem Gehäuse, Kontrolllicht
+        for k in range(2): block('Taste', (0.022, 0.02, 0.006), (-0.006 + k * 0.03, 0.148, 0.097), 0.002, 1)
+        quader('Licht Warm', (0.05, 0.004, 0.0015), (0.01, 0.128, 0.0985), 0)
         # Hebel: zwei Wangen, oben der Griff quer; beweglich um die Achse im Gehäuse
         p = welt((0.01, 0.02, 0.05))
         with Platz((0.01, 0.02, 0.05), -8, 0, 0), Marke(1):
@@ -284,81 +329,165 @@ def schubeinheit(ort):
             g = welt((0.012, 0.0, 0.165))
     return g, p
 
+def konsole_links():
+    s = -1; konsole(s)
+    # L1 auf der Schräge: Fahrwerk – Hebel mit Radgriff in der Kulisse, drei grüne Melder, Bremsgriff, Notausfahren unter der Klappe
+    with schraege(s, 0.142), bedienfeld(0.168, 0.255, 'l_fahrwerk', 'p_l1'):
+        block(ALU, (0.034, 0.004, 0.124), (-0.045, -0.002, 0.02), 0.003, 1); langloch((-0.045, -0.0042, 0.02), 0.1, 0.012, 'Z')
+        for z in (0.066, -0.026): quader('Schrift', (0.01, 0.0006, 0.0014), (-0.024, -0.0003, z), 0)
+        rohr('Metall', [(-0.045, -0.002, 0.05), (-0.045, -0.058, 0.058)], 0.0042, 8)
+        zyl('Gummi', 0.02, 0.016, (-0.045, -0.064, 0.059), 'X', 18, 0.005); zyl(ALU, 0.011, 0.018, (-0.045, -0.064, 0.059), 'X', 12, 0.002)
+        for x, z in ((0.04, 0.072), (0.016, 0.042), (0.064, 0.042)): leuchttaste(x, z, 0.022, 0.016, 'Licht Gruen')
+        aufkleber('l_bremse', 0.07, (0.035, 0, 0.008), hub=0.0007)
+        zyl('Fuge', 0.024, 0.0016, (0.035, -0.0008, -0.04), 'Y', 20); griff_t(0.035, -0.04, 0.052, 'Warnrot')
+        aufkleber('l_hydraulik', 0.06, (-0.04, 0, -0.06), hub=0.0007); kipp(-0.045, -0.092, True)
+        aufkleber('pfeil', 0.02, (0.0, 0, -0.095), hub=0.0007)
+    # L2: Triebwerk – Wahlschalter mit Stufen, Zündung unter Klappen, Starttasten
+    with deck(s, 0.307), bedienfeld(0.168, 0.174, 'l_triebwerk', 'p_l2'):
+        aufkleber('stufen', 0.07, (-0.04, 0, 0.034), hub=0.0007); knopf(-0.04, -0.006, 0.014, None, zeiger=55.0)
+        aufkleber('l_zuendung', 0.058, (0.047, 0, 0.044), hub=0.0007); kipp(0.03, 0.004, True); kipp(0.064, 0.004, True, oben=False)
+        aufkleber('l_start', 0.05, (-0.044, 0, -0.037), hub=0.0007)
+        leuchttaste(-0.054, -0.06, 0.024, 0.016, 'Licht Warm'); leuchttaste(-0.022, -0.06, 0.024, 0.016, 'Licht Gruen'); leuchttaste(0.012, -0.06, 0.024, 0.016, None)
+    # Feld um die Schubeinheit
+    with deck(s, 0.047): frontplatte(0.168, 0.334, None, None, dick=PD)
+    # L3: Trimmung und Licht – Trimmrad halb versenkt, Schieber, zwei Drehknöpfe
+    with deck(s, -0.228), bedienfeld(0.168, 0.204, 'l_trimmung', 'p_l3'):
+        langloch((-0.05, -0.0004, 0.02), 0.074, 0.02, 'Z')
+        zyl('Formteil matt', 0.034, 0.014, (-0.05, 0.006, 0.02), 'X', 26, 0.002)
+        for k in range(-5, 6):
+            a = math.radians(k * 15); quader(DKL, (0.014, 0.003, 0.0045), (-0.05, 0.006 - math.cos(a) * 0.034, 0.02 + math.sin(a) * 0.034), 0.0008, rx=-k * 15)
+        quader('Schrift', (0.004, 0.0034, 0.002), (-0.05, -0.0282, 0.02), 0)
+        aufkleber('trimm', 0.028, (-0.012, 0, 0.02), hub=0.0007)
+        aufkleber('schieber', 0.013, (-0.06, 0, -0.062), hub=0.0007); langloch((-0.044, -0.0004, -0.062), 0.05, 0.005, 'Z'); block('Taste', (0.02, 0.009, 0.009), (-0.044, -0.0045, -0.052), 0.002, 1)
+        aufkleber('aus_ein', 0.011, (-0.021, 0, -0.07), hub=0.0007); kipp(-0.006, -0.07)
+        aufkleber('l_licht', 0.055, (0.045, 0, 0.062), hub=0.0007); knopf(0.045, 0.016, 0.0115, 'ring', zeiger=70.0); knopf(0.045, -0.046, 0.0115, 'ring_punkte', zeiger=-60.0)
+    # L4: Ablage mit Prüfliste unter dem Gummiband
+    with deck(s, -0.4375):
+        for sz in (-1, 1): block('Formteil matt', (0.168, 0.012, 0.014), (0, -0.006, sz * 0.0945), 0.004, 2)
+        for sx in (-1, 1): block('Formteil matt', (0.014, 0.012, 0.175), (sx * 0.077, -0.006, 0), 0.004, 2)
+        quader('Fuge', (0.14, 0.002, 0.175), (0, -0.001, 0), 0)
+        with Platz((0.004, -0.003, -0.004), 0, 5, 0):
+            quader('Verkleidung', (0.112, 0.002, 0.166), (0, 0, 0), 0.0006); aufkleber('checkliste', 0.108, (0, -0.001, 0), hub=0.0006)
+            block('Metall', (0.05, 0.007, 0.014), (0, -0.004, 0.076), 0.002, 1)
+        block('Gummi', (0.15, 0.003, 0.012), (0, -0.0065, -0.04), 0.001, 1)
+
+def konsole_rechts():
+    s = 1; konsole(s)
+    # R1 auf der Schräge: Eingabegerät – Anzeigezeile, Ziffernblock auf eigenem Sockel, Knopf und Tasten
+    with schraege(s, 0.142), bedienfeld(0.168, 0.255, 'l_daten', 'p_r1'):
+        block(DKL, (0.14, 0.008, 0.038), (0, -0.004, 0.078), 0.003, 2); quader('Schirmglas', (0.126, 0.002, 0.026), (0, -0.0086, 0.078), 0); quader('Licht Kalt', (0.09, 0.0008, 0.007), (-0.012, -0.0098, 0.08), 0)
+        block(HELL, (0.13, 0.01, 0.122), (0, -0.005, -0.005), 0.004, 2)
+        for i in range(4):
+            for j in range(4): block('Taste' if i < 3 else 'Formteil alu', (0.024, 0.008, 0.022), (-0.045 + i * 0.03, -0.013, 0.039 - j * 0.0293), 0.003, 1)
+        quader('Licht Gruen', (0.014, 0.0008, 0.003), (0.045, -0.0172, -0.043), 0)
+        knopf(-0.044, -0.096, 0.011, 'ring', zeiger=-30.0); leuchttaste(0.0, -0.094, 0.022, 0.015); leuchttaste(0.03, -0.094, 0.022, 0.015, 'Licht Warm')
+    # R2: Funk – Frequenzfenster, drei Drehknöpfe mit Skalen, vier Kanaltasten
+    with deck(s, 0.3015), bedienfeld(0.168, 0.185, 'l_funk_1', 'p_r2'):
+        block(DKL, (0.134, 0.006, 0.028), (0, -0.003, 0.046), 0.003, 2); quader('Schirmglas', (0.124, 0.002, 0.02), (0, -0.0066, 0.046), 0)
+        for x in (-0.032, 0.032): quader('Licht Kalt', (0.044, 0.0008, 0.008), (x, -0.0078, 0.046), 0)
+        for k, x in enumerate((-0.055, 0.0, 0.055)): knopf(x, -0.002, 0.0115, 'ring', zeiger=(40.0, -75.0, 110.0)[k])
+        for k in range(4): leuchttaste(-0.054 + k * 0.036, -0.054, 0.024, 0.014, ('Licht Kalt', 'Licht Warm', None, None)[k])
+        aufkleber('l_kennung', 0.05, (-0.046, 0, -0.079), hub=0.0007)
+    # R3: Klima – zwei Rundinstrumente, Regler, zwei Kippschalter
+    with deck(s, 0.108), bedienfeld(0.168, 0.19, 'l_klima', 'p_r3'):
+        uhr(-0.042, 0.018, 0.026, 'uhr_o2', 62.0); uhr(0.042, 0.018, 0.026, 'uhr_druck', -48.0)
+        knopf(-0.048, -0.054, 0.011, 'ring_punkte', zeiger=45.0)
+        aufkleber('aus_ein', 0.011, (-0.004, 0, -0.052), hub=0.0007); kipp(0.012, -0.052); aufkleber('aus_ein', 0.011, (0.036, 0, -0.052), hub=0.0007); kipp(0.052, -0.052, oben=False)
+    # R4: Sicherungen – vier Hauptschalter unter roten Klappen, achtzehn Sicherungen (zwei gezogen), Notstrom
+    with deck(s, -0.113), bedienfeld(0.168, 0.24, 'l_sicherungen', 'p_r4'):
+        for k in range(4): kipp(-0.054 + k * 0.036, 0.06, True, oben=k != 2)
+        for j in range(3):
+            quader('Schrift', (0.15, 0.0006, 0.001), (0, -0.0003, 0.003 - j * 0.027), 0)
+            for i in range(6): sicherung(-0.0625 + i * 0.025, 0.016 - j * 0.027, (i, j) in ((4, 1), (1, 2)))
+        aufkleber('hand', 0.066, (-0.036, 0, -0.088), hub=0.0007); kipp(0.026, -0.092, True)
+    # R5: Kanzel-Notabwurf – gelber Zuggriff in der Mulde, Abgasuhr, Notstrom
+    with deck(s, -0.389), bedienfeld(0.168, 0.3, None, None):
+        aufkleber('warn_kanzel', 0.14, (0, 0, 0.116), hub=0.0007)
+        zyl('Fuge', 0.04, 0.0016, (0, -0.0008, 0.05), 'Y', 24); griff_t(0.0, 0.05, 0.074)
+        uhr(-0.04, -0.05, 0.026, 'uhr_temp', 25.0)
+        aufkleber('l_notstrom', 0.066, (0.036, 0, -0.022), hub=0.0007); kipp(0.04, -0.062, True)
+        aufkleber('pfeil_gelb', 0.024, (-0.05, 0, -0.118), hub=0.0007); aufkleber('n2', 0.024, (0.05, 0, -0.118), hub=0.0007)
+
+def griffschnitte():
+    """Querschnitte des Knüppelgriffs: Handauflage, Griffstück mit drei Fingermulden vorn und Handballenwölbung hinten, Hals, kantiger Kopf"""
+    S = [(0.046, 0.003, -0.003, 0.026, 0.03), (0.052, 0.005, -0.006, 0.04, 0.046), (0.06, 0.005, -0.006, 0.041, 0.047), (0.066, 0.003, -0.004, 0.03, 0.036)]
+    for i in range(21):
+        t = i / 20; z = 0.07 + t * 0.096
+        a = 0.0205 + 0.0018 * math.sin(PI * t); yh = -0.026 - 0.0035 * math.sin(PI * t) - 0.004 * t; yv = 0.0235 + 0.0045 * math.cos(2 * PI * t * 3) - 0.003 * t
+        S.append((z, 0.0, (yv + yh) / 2, a, (yv - yh) / 2, 2.4))
+    # Kopf: Rückseite um gut 20° nach vorn geneigt (dort sitzt die Bedienfläche), Stirn nach vorn überhängend
+    S += [(0.174, 0.0, -0.006, 0.0235, 0.027, 2.8), (0.186, 0.0, -0.008, 0.031, 0.034, 3.4), (0.2, 0.0, -0.004, 0.034, 0.035, 3.8), (0.225, 0.0, 0.004, 0.034, 0.032, 3.8), (0.245, 0.0, 0.01, 0.031, 0.028, 3.6), (0.254, 0.0, 0.012, 0.023, 0.02, 3.0)]
+    return S
+
 def knueppel_fein(ort):
-    """Mittelknüppel: Sockel, Kugelgelenk mit Balg, geformter Griff mit Daumenauflage, Abzug und Schaltern (beweglich). Liefert den Griffpunkt."""
+    """Mittelknüppel: Kardangehäuse mit Faltenbalg, Schaft mit Klemmring, geformter Griff (beweglich) mit Fingermulden, Handauflage, Abzug, Hebel
+    vor dem Griff, Kopf mit schräger Bedienfläche (Kreuzschalter, Daumenstick, rote Auslösung). Liefert den Griffpunkt."""
     with Platz(ort):
-        zyl(HELL, 0.07, 0.014, (0, 0, 0.007), 'Z', 28, 0.004)
-        for a in range(6): bolzen((0.058 * math.cos(a * PI / 3), 0.058 * math.sin(a * PI / 3), 0.014), 0.005, 'Z')
-        kugel('Metall', 0.046, (0, 0, 0.03), 18, (1, 1, 0.8))
-        for k in range(5): zyl('Gummi', 0.05 - k * 0.006, 0.012, (0, 0, 0.03 + k * 0.011), 'Z', 22, 0.004)
+        koerper(HELL, [(0.0, 0, 0, 0.07, 0.078, 5.0), (0.01, 0, 0, 0.074, 0.082, 5.0), (0.03, 0, 0, 0.074, 0.082, 5.0), (0.04, 0, 0, 0.064, 0.072, 5.0)], 28)
+        for sx in (-1, 1):
+            for sy in (-1, 1): bolzen((sx * 0.052, sy * 0.06, 0.039), 0.0055, 'Z')
+        zyl(ALU, 0.056, 0.01, (0, 0, 0.044), 'Z', 28, 0.003)
+        for k in range(8): bolzen((0.049 * math.cos(k * PI / 4 + 0.4), 0.049 * math.sin(k * PI / 4 + 0.4), 0.048), 0.003, 'Z', 'Metall', False, 0.002)
+        koerper('Gummi', [(0.048 + k * 0.0052, 0, 0, (0.046 - k * 0.0028) - (0.007 if k % 2 else 0), (0.046 - k * 0.0028) - (0.007 if k % 2 else 0), 2.0) for k in range(10)], 22)      # Faltenbalg
+        zyl('Metall', 0.012, 0.03, (0.07, -0.02, 0.02), 'X', 12, 0.002); rohr('Kabel', [(0.085, -0.02, 0.02), (0.11, -0.02, 0.01), (0.1, 0.03, -0.03)], 0.005, 8, rund=0.02)      # Stecker mit Leitung
+        aufkleber('n1', 0.026, (-0.03, -0.0822, 0.02))
         with Platz((0, 0, 0.06), -10, 0, 0), Marke(2):
-            zyl('Metall', 0.012, 0.05, (0, 0, 0.02), 'Z', 12)
-            # Griff: unten Handballenauflage, Mitte tailliert mit Fingermulden, oben Kopf nach vorn geneigt
-            koerper(DKL, [(0.04, 0.0, 0.004, 0.03, 0.036), (0.052, 0.0, 0.006, 0.034, 0.042), (0.062, 0.0, 0.004, 0.026, 0.032), (0.085, 0.0, 0.0, 0.021, 0.026), (0.12, 0.0, -0.002, 0.02, 0.025), (0.15, 0.0, -0.004, 0.022, 0.027),
-                          (0.17, 0.0, -0.008, 0.027, 0.03), (0.2, 0.0, -0.014, 0.031, 0.032), (0.222, 0.0, -0.018, 0.027, 0.028), (0.232, 0.0, -0.02, 0.016, 0.018)], 18, 2.6)
-            for k in range(4): zyl('Gummi', 0.0225, 0.007, (0, -0.001 - k * 0.0006, 0.092 + k * 0.016), 'Z', 16, 0.002)
-            block('Gummi', (0.05, 0.05, 0.012), (0.0, 0.012, 0.05), 0.005, 2)      # Handballenauflage
-            with Platz((0, -0.016, 0.2), 12, 0, 0):
-                zyl('Metall', 0.009, 0.012, (-0.012, -0.03, 0.008), 'Y', 12, 0.002); zyl('Gummi', 0.006, 0.008, (-0.012, -0.038, 0.008), 'Y', 8)      # Daumenstick
-                zyl('Warnrot', 0.0065, 0.006, (0.014, -0.03, 0.012), 'Y', 12, 0.0015)
-                block('Taste', (0.012, 0.006, 0.008), (0.012, -0.03, -0.008), 0.0015, 1); block('Taste', (0.012, 0.006, 0.008), (-0.012, -0.03, -0.014), 0.0015, 1)
-                quader('Licht Warm', (0.018, 0.001, 0.0025), (0, -0.0305, -0.026), 0)
-            profil('Warnrot', [(0, 0), (0.02, 0.004), (0.022, 0.03), (0.004, 0.034)], 0.012, (0, 0.022, 0.155), 0.002, 1, achse='X')      # Abzug
+            zyl('Metall', 0.011, 0.06, (0, 0, 0.03), 'Z', 12)
+            zyl(ALU, 0.017, 0.012, (0, 0, 0.04), 'Z', 16, 0.003); bolzen((0.017, 0, 0.04), 0.003, 'X', 'Metall', False, 0.003)
+            S = griffschnitte(); koerper(DKL, S, 22, 2.6)
+            koerper('Fuge', [(z, cx, cy, 0.0007, b + 0.0005, 2.0) for z, cx, cy, a, b, *_ in S[4:]], 22, 2.0)      # Trennfuge der beiden Halbschalen
+            for sx in (-1, 1): block('Gummi', (0.006, 0.03, 0.08), (sx * 0.0196, -0.004, 0.118), 0.0028, 2)      # Griffeinlagen aus Gummi
+            for z, x, y in ((0.082, 0.021, 0.008), (0.155, 0.021, 0.008), (0.232, 0.0335, 0.012)): zyl('Fuge', 0.0042, 0.002, (-x, y, z), 'X', 10); zyl('Metall', 0.0026, 0.003, (-x, y, z), 'X', 6)
+            # Abzug mit Drehstift, darunter der Hebel vor den Fingern; Daumenauflage links
+            profil('Warnrot', [(0.022, 0.19), (0.04, 0.184), (0.047, 0.166), (0.042, 0.148), (0.031, 0.144), (0.035, 0.16), (0.031, 0.173), (0.02, 0.178)], 0.014, (0, 0, 0), 0.002, 1, achse='X')
+            zyl('Metall', 0.003, 0.032, (0, 0.027, 0.186), 'X', 8)
+            balken('Metall', (0, 0.018, 0.071), (0, 0.047, 0.076), 0.012, 0.004, 0.0015, 1); balken('Metall', (0, 0.0465, 0.075), (0, 0.05, 0.118), 0.012, 0.004, 0.0015, 1)
+            zyl('Metall', 0.0045, 0.022, (0, 0.019, 0.071), 'X', 8)
+            koerper(DKL, [(0.162, -0.03, -0.012, 0.012, 0.018, 2.6), (0.166, -0.032, -0.012, 0.016, 0.022, 2.6), (0.172, -0.03, -0.012, 0.012, 0.018, 2.6)], 14)
+            zyl(ALU, 0.0255, 0.004, (0, -0.0065, 0.1735), 'Z', 20, 0.001)      # heller Ring zwischen Griffstück und Kopf
+            # Kopf: Bedienfläche auf der geneigten Rückseite – Kreuzschalter, Kegelschalter, Daumenstick, rote Auslösung, Taste
+            with Platz((0, -0.0335, 0.2145), -21.5, 0, 0):
+                block('Formteil matt', (0.058, 0.007, 0.06), (0, 0.0015, 0), 0.004, 2)
+                for sx in (-1, 1):
+                    for sz in (-1, 1): zyl('Metall', 0.002, 0.002, (sx * 0.024, -0.0025, sz * 0.025), 'Y', 6)
+                zyl('Metall', 0.0095, 0.005, (-0.012, -0.0045, 0.014), 'Y', 14, 0.0015)
+                quader(ALU, (0.018, 0.007, 0.005), (-0.012, -0.009, 0.014), 0.0012); quader(ALU, (0.005, 0.007, 0.018), (-0.012, -0.009, 0.014), 0.0012); zyl(ALU, 0.004, 0.009, (-0.012, -0.01, 0.014), 'Y', 8)
+                zyl('Metall', 0.0085, 0.004, (0.013, -0.004, 0.015), 'Y', 14, 0.001); zyl(ALU, 0.0075, 0.008, (0.013, -0.009, 0.015), 'Y', 12, 0.0, 0.0035)
+                zyl(ALU, 0.0085, 0.005, (-0.013, -0.0045, -0.011), 'Y', 14, 0.0015); zyl('Gummi', 0.0058, 0.009, (-0.013, -0.008, -0.011), 'Y', 10, 0.002)
+                zyl(DKL, 0.009, 0.004, (0.014, -0.004, -0.008), 'Y', 14, 0.001); zyl('Warnrot', 0.0066, 0.007, (0.014, -0.0065, -0.008), 'Y', 14, 0.0018)
+                block('Taste', (0.012, 0.006, 0.007), (0.002, -0.005, -0.023), 0.0015, 1)
+                quader('Licht Warm', (0.005, 0.0008, 0.002), (0.001, -0.0024, 0.001), 0)
+            block('Taste', (0.006, 0.014, 0.012), (-0.035, 0.004, 0.206), 0.002, 1)      # Seitentaste für den Daumen
+            zyl(ALU, 0.006, 0.006, (0.0345, 0.004, 0.212), 'X', 10, 0.0015)
         g = welt((0, -0.004 - math.sin(math.radians(10)) * 0.12, 0.06 + 0.115))
     return g
 
 def steuerung():
     with Platz(AUGE):
-        # Sockel des Knüppels: schlanke Säule mit Kabelschutz, Schild
+        # Säule des Knüppels: Fußflansch, kantige Säule mit Knotenrippen, Wartungsdeckel, Klemmband mit Hebel, Leitungen
         ys = 0.5
-        profil(DKL, [(-0.055, 0.0), (0.055, 0.0), (0.042, 0.46), (-0.042, 0.46)], 0.2, (0, ys, BODEN), 0.01, 2, achse='Y')
-        block(HELL, (0.11, 0.17, 0.014), (0, ys, BODEN + 0.467), 0.005, 2)
-        kabelbaum([(0.05, ys + 0.1, BODEN + 0.02), (0.05, ys + 0.1, BODEN + 0.25), (0.03, ys + 0.09, BODEN + 0.44)], 2, 0.005)
-        aufkleber('warn', 0.04, (0, ys - 0.101, BODEN + 0.36)); aufkleber('n1', 0.035, (0, ys - 0.101, BODEN + 0.3))
+        with Platz((0, ys, BODEN)):
+            block(HELL, (0.2, 0.27, 0.014), (0, 0, 0.007), 0.005, 2)
+            for sx in (-1, 1):
+                for y in (-0.11, 0, 0.11): bolzen((sx * 0.085, y, 0.014), 0.006, 'Z')
+                profil(DKL, [(sx * 0.05, 0.014), (sx * 0.092, 0.014), (sx * 0.05, 0.17)], 0.014, (0, 0, 0), 0.003, 1, achse='Y')
+            koerper(DKL, [(0.014, 0, 0, 0.062, 0.1, 4.0), (0.05, 0, 0, 0.058, 0.094, 4.0), (0.3, 0, 0, 0.046, 0.075, 4.0), (0.41, 0, 0, 0.046, 0.075, 4.0), (0.44, 0, 0, 0.06, 0.082, 4.0), (0.46, 0, 0, 0.07, 0.084, 4.0)], 24)
+            koerper(ALU, [(0.325, 0, 0, 0.0485, 0.0775, 4.0), (0.33, 0, 0, 0.0495, 0.0785, 4.0), (0.352, 0, 0, 0.0495, 0.0785, 4.0), (0.357, 0, 0, 0.0485, 0.0775, 4.0)], 24)
+            balken('Metall', (0.05, -0.03, 0.341), (0.085, -0.06, 0.341), 0.008, 0.008, 0.002, 1); kugel('Warnrot', 0.009, (0.088, -0.063, 0.341), 10)
+            with Platz((0, -0.086, 0.2), -4.6, 0, 0):
+                frontplatte(0.07, 0.15, None, None, dick=0.004); aufkleber('warn', 0.036, (0, -0.004, 0.03)); aufkleber('n1', 0.03, (0, -0.004, -0.03))
+            block(ALU, (0.15, 0.18, 0.014), (0, 0, 0.467), 0.005, 2)
+            kabelbaum([(0.064, 0.03, 0.03), (0.058, 0.03, 0.25), (0.062, 0.03, 0.44)], 2, 0.005)
         gr = knueppel_fein((0, ys, BODEN + 0.474))
-        zo = -0.5
-        # links: Schubeinheit auf Rohren am Fachwerk; dahinter ein schmales Trimmfeld
-        gl, pl = schubeinheit((-0.5, 0.03, zo - 0.07))
-        with Platz((-0.5, -0.36, zo)):
-            for y in (-0.08, 0.08): rohr('Metall', [(-0.02, y, 0.0), (-0.13, y, 0.0)], 0.011, 10)
-            block(DKL, (0.15, 0.24, 0.03), (0.01, 0, 0.004), 0.008, 2)
-            with Platz((0.01, 0, 0.0195), -90, 0, 0): drehgeber((-0.035, 0, 0.05), 0.02, 'Licht Warm'); drehgeber((0.035, 0, 0.05), 0.02, 'Licht Kalt')
-            for k in range(3): block('Taste', (0.03, 0.03, 0.008), (-0.03 + k * 0.035, -0.06, 0.022), 0.003, 1)
-            aufkleber('skala', 0.12, (0.01, 0.005, 0.0195), rx=-90)
-        # Fahrwerkshebel links vorn: Hebel mit Radgriff in einer blanken Blende
-        with Platz((-0.5, 0.44, zo)):
-            rohr('Metall', [(-0.02, 0, 0.0), (-0.13, 0, 0.0)], 0.011, 10)
-            block(ALU, (0.1, 0.12, 0.02), (0.01, 0, 0.004), 0.006, 2); block('Fuge', (0.014, 0.08, 0.003), (0.01, 0, 0.0145), 0.002, 1)
-            balken('Metall', (0.01, 0.02, 0.012), (0.01, 0.035, 0.1), 0.012, 0.012, 0.003, 1); zyl('Warngelb', 0.02, 0.022, (0.01, 0.036, 0.112), 'X', 16, 0.005)
-            for k in range(3): melder(-0.02 + k * 0.03, 0, 'Licht Gruen', 0.018, 0.01) if False else quader('Licht Gruen', (0.016, 0.01, 0.002), (-0.02 + k * 0.03, -0.045, 0.0145), 0)
-        # rechts: Geräteträger auf Rohren: Eingabeblock, Schalterreihe unter Klappen, Funkgerät
-        with Platz((0.5, 0.05, zo)):
-            for y in (-0.3, -0.05, 0.25): rohr('Metall', [(0.02, y, 0.0), (0.13, y, 0.0)], 0.011, 10); bolzen((0.02, y, 0.012), 0.006, 'Z')
-            block(DKL, (0.17, 0.78, 0.022), (-0.005, -0.02, 0.0), 0.007, 2)
-            # Eingabeblock: abgesetztes Gehäuse mit Ziffern und Anzeigezeile, zum Piloten geneigt
-            with Platz((-0.005, 0.2, 0.011), -90 + 22, 0, 0):
-                block(HELL, (0.15, 0.03, 0.2), (0, 0.006, 0.02), 0.01, 3)
-                quader('Schirmglas', (0.11, 0.004, 0.03), (0, -0.011, 0.09), 0); quader('Licht Kalt', (0.09, 0.001, 0.012), (0, -0.0135, 0.09), 0)
-                for i in range(4):
-                    for j in range(4): block('Taste', (0.024, 0.008, 0.022), (-0.042 + i * 0.028, -0.012, 0.05 - j * 0.028), 0.003, 1)
-                for sx in (-1, 1): bolzen((sx * 0.066, -0.009, 0.108), 0.0035); bolzen((sx * 0.066, -0.009, -0.068), 0.0035)
-            # Schalterreihe: vier Kippschalter unter roten Klappen, Schild
-            for k in range(4):
-                x, y = -0.05 + k * 0.032, -0.06
-                block(DKL, (0.026, 0.04, 0.008), (x - 0.005, y, 0.015), 0.002, 1); zyl('Metall blank', 0.0038, 0.022, (x - 0.005, y - 0.004, 0.03), 'Z', 8)
-                block('Warnrot', (0.026, 0.036, 0.004), (x - 0.005, y + 0.006, 0.04), 0.0015, 1, -32)
-            aufkleber('f_reihe', 0.1, (-0.005, -0.115, 0.0115), rx=-90)
-            # Funkgerät: drei Drehgeber, Leuchtzeile
-            with Platz((-0.005, -0.26, 0.011), -90, 0, 0):
-                for k in range(3): drehgeber((-0.05 + k * 0.05, 0, 0.0), 0.017, 'Licht Kalt' if k != 1 else 'Licht Warm')
-                quader('Licht Kalt', (0.12, 0.002, 0.018), (0, -0.001, 0.045), 0)
-            aufkleber('pfeil_gelb', 0.03, (-0.06, -0.37, 0.0115), rx=-90); aufkleber('n2', 0.03, (0.04, -0.37, 0.0115), rx=-90)
+        gl, pl = schubeinheit((-KX - 0.01, 0.027, ZO - 0.045))
+        konsole_links(); konsole_rechts()
     return gl, gr, pl
 
 def baue():
     sc = neu_szene(); stil_materialien(akzent=(0.07, 0.009, 0.008), kalt=(0.5, 0.78, 1.0), warm=(1.0, 0.55, 0.2))
     # matt statt glänzend: Pulverlack rau, Formteile seidenmatt bis matt; Polster aus feinem Gewebe (im Spiel Muster „Stoff fein“)
     umfaerben('Akzent', metal=0.0, rough=0.66); umfaerben('Formteil', rough=0.58); umfaerben('Formteil hell', (0.02, 0.021, 0.023), rough=0.52); umfaerben('Verkleidung', rough=0.75)
+    umfaerben('Warnrot', (0.2, 0.014, 0.01), rough=0.5); umfaerben('Warngelb', (0.42, 0.28, 0.015))      # Schutzklappen und Zuggriffe: im Spiel verstärkt der Shader das gebackene Licht, das Rot der Bibliothek leuchtete flach
     mat('Stoff fein', (0.022, 0.023, 0.026), 0.0, 0.95); mat('Stoff fein rot', (0.045, 0.006, 0.006), 0.0, 0.95); mat('Formteil matt', (0.03, 0.031, 0.034), 0.05, 0.62)
     mat('Fuge', (0.01, 0.01, 0.012), 0.2, 0.8); mat('Formteil alu', (0.05, 0.052, 0.056), 0.45, 0.36)      # grau lackiertes Aluminium. Dunkel gewählt: der Shader verstärkt das gebackene Licht (für fast schwarze Flächen ausgelegt), mittleres Grau brennt aus; blankes Metall spiegelte die Umgebung weiß
     a = mat('Aufkleber', (0.8, 0.8, 0.78), 0.0, 0.6)
@@ -385,9 +514,9 @@ if __name__ == '__main__':
     for o in list(coll.objects):
         me = o.data; n = me.materials[0].name if me.materials else ''
         if n.startswith(('Cockpit', 'Sitzbezug', 'Gurt', 'Taste', 'Warnstreifen', 'Anzeige', 'LED', 'Licht', 'Gummi', 'Schauglas')): o.hide_render = True
-    AN = {'ecke': (-22, -22, 24), 'vorn': (0, -12), 'spiel': (0, 0), 'spiel_l': (-35, -8), 'spiel_r': (35, -8), 'links': (-55, -30), 'rechts': (55, -30), 'unten': (0, -48), 'hinten': (160, -12), 'oben': (0, 30), 'weit': (0, -25, 100)}
+    AN = {'ecke': (-22, -22, 24), 'vorn': (0, -12), 'spiel': (0, 0), 'spiel_l': (-35, -8), 'spiel_r': (35, -8), 'links': (-55, -30), 'rechts': (55, -30), 'unten': (0, -48), 'hinten': (160, -12), 'oben': (0, 30), 'weit': (0, -25, 100), 'kl': (-52, -50), 'kr': (52, -50), 'kl2': (-80, -55), 'kr2': (80, -55), 'knueppel': (0, -58), 'st1': (-43, -24), 'st2': (0, -32), 'st3': (150, -20)}; ORT = {'st1': Vector((0.3, 0.18, -0.5)), 'st2': Vector((0.0, 0.12, -0.45)), 'st3': Vector((-0.16, 0.8, -0.55))}; FOV = {'st1': 42, 'st2': 40, 'st3': 42, 'kl': 62, 'kr': 62, 'kl2': 62, 'kr2': 62, 'knueppel': 50}
     for a in arg:
         if a.startswith('bild:'):
-            k = a[5:]; cam = kamera(k, AUGE, *AN[k][:2]); bild(os.path.join(B, 'cp-wuerger-%s.jpg' % k), cam, 1280, 720, 64, welt=1.2, sonne=((0.3, 0.2, 0.9), 3.0))
+            k = a[5:]; cam = kamera(k, AUGE + ORT.get(k, Vector((0, 0, 0))), *AN[k][:2], FOV.get(k, 76.0)); bild(os.path.join(B, 'cp-wuerger-%s.jpg' % k), cam, 1280, 720, 64, welt=6.0 if k in ORT else 1.2, sonne=((0.3, 0.2, 0.9), 3.0))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B, 'CockpitWuerger.blend'))
     print('FERTIG', sum(len(o.data.polygons) for o in cp.objects), 'Flächen')

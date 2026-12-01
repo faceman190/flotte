@@ -39,9 +39,10 @@ import { MINE, SCAN, COOL_WIN } from './mining';
 // joch: Steuerhorn in der linken Hand (Hebel 0 rollt und nickt, das Horn dreht sich um die Säule), Schubgriff rechts (Hebel 1, nur Schub)
 // ui: 'fein' = neue Bedienoberfläche der Anzeigen (cockpitUiFein.ts: dünne Linien, kleine Schrift, mehr Inhalt)
 // lampen: bis zu vier Kabinenlampen mit Glanzlicht [x, y, z (Modell), Farbe 0xRRGGBB, Stärke]
+// hand: Versatz des Handgelenks vom Griffpunkt je Hand [nach außen, oben, zum Piloten], ersetzt PILOT_TUNE.hand (Mittelknüppel: die Hand greift von hinten rechts)
 // fuss: Drehpunkte der beweglichen Hebel [links, rechts] (fehlt einer: 14 cm unter dem Griff wie bei knueppel() in cp_teile.py)
-interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; ui?: 'fein'; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null] }
-const COCKPITS: Record<string, CockpitDef> = {
+interface CockpitDef { datei: string; auge: [number, number, number]; laenge: number; stil: 1 | 2; aus: RegExp; fill?: [number, number]; griff?: [[number, number, number], [number, number, number]]; farbe?: 'bernstein' | 'petrol' | 'weiss'; joch?: boolean; ui?: 'fein'; lampen?: [number, number, number, number, number][]; fuss?: [[number, number, number] | null, [number, number, number] | null]; hand?: [[number, number, number] | null, [number, number, number] | null]; handDreh?: [number | null, number | null] }
+export const COCKPITS: Record<string, CockpitDef> = {
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 1, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/ },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
   // Kranich: Cockpit steckt im Schiffsmodell (Kennung „ ~cp“, sichtbar von außen und beim Laufen); in der Ich-Sicht dieselben Teile mit gebackenem
@@ -53,7 +54,7 @@ const COCKPITS: Record<string, CockpitDef> = {
   moewe: { datei: 'MoeweCockpit', auge: [-0.78, 3.285, -16.961], laenge: 36.88, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.22, 0.16], griff: [[-1.16, 2.963, -17.28], [-0.4, 2.963, -17.28]] },
   kormoran: { datei: 'KormoranCockpit', auge: [-0.85, 1.75, -13.1], laenge: 46, stil: 2, aus: / ~i|^Schauglas|^Anzeige|^Bildschirm|^HUD|^Licht |^LED |^Ambientlicht|^Deckenlicht|^Lack ocker|^Warnschraffur/, fill: [0.22, 0.16], griff: [[-1.23, 1.428, -13.4193], [-0.47, 1.428, -13.4193]] },
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
-  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.478, 0.8134, -6.403], [0, 0.509, -6.8052]], fuss: [[-0.49, 0.65, -6.38], null], ui: 'fein',
+  wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.487, 0.8384, -6.4], [0, 0.509, -6.8052]], fuss: [[-0.499, 0.675, -6.377], null], hand: [null, [0.05, 0.035, 0.045]], handDreh: [null, 0.8], ui: 'fein',
     lampen: [[0, 0.87, -6.8, 0x8fd0ff, 3.2], [0, 1.6, -6.6, 0xdfe8ff, 2.2], [-0.42, 0.95, -6.42, 0xe6efff, 1.8], [0.42, 0.95, -6.42, 0xe6efff, 1.8]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
@@ -504,9 +505,9 @@ export const PILOT_TUNE = { hand: [0.05, 0, 0.045], faust: -1.0, dreh: 1.57, leh
 function pilotSitz(C: CockpitDef, g: THREE.Group): Sitz | null {
   if (!C.griff) return null;
   if (sitz && sitz.body === g) return sitz;
-  const [ax, ay, az] = C.auge, T = PILOT_TUNE, h = (i: number) => new THREE.Vector3(C.griff![i][0] + (i ? 1 : -1) * T.hand[0], C.griff![i][1] + T.hand[1], C.griff![i][2] + T.hand[2]);
+  const [ax, ay, az] = C.auge, T = PILOT_TUNE, h = (i: number) => { const o = C.hand?.[i] || T.hand; return new THREE.Vector3(C.griff![i][0] + (i ? 1 : -1) * o[0], C.griff![i][1] + o[1], C.griff![i][2] + o[2]); };
   return (sitz = { body: g, neu: true, seat: new THREE.Vector3(ax + T.sitz[0], ay + T.sitz[1], az + T.sitz[2]), wheel: new THREE.Vector3(), haende: [h(0), h(1)],
-    fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], ebene: BODY_LAYER, ohneKopf: true, lehne: T.lehne, faust: T.faust, handDreh: T.dreh,
+    fuesse: [new THREE.Vector3(ax - 0.15, ay - 0.98, az - 0.8), new THREE.Vector3(ax + 0.15, ay - 0.98, az - 0.8)], ebene: BODY_LAYER, ohneKopf: true, lehne: T.lehne, faust: T.faust, handDreh: T.dreh, handDrehJe: C.handDreh,
     handQ: [new THREE.Quaternion(), new THREE.Quaternion()], material: C.stil === 2 ? m => pilotMaterial(m, U.inv) : undefined });
 }
 // Steuerknüppel bewegen sich mit dem Flug: rechts Nicken und Gieren (aus der Drehung des Schiffs), links Schub und Seitwärtsschub.
@@ -524,8 +525,8 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
     _kq.setFromEuler(_ke.set(w[0], 0, w[1])); U2.knQ.value[i].set(_kq.x, _kq.y, _kq.z, _kq.w);
     const g = C.griff[i], fu = C.fuss?.[i], pv = fu ? U2.knP.value[i].set(fu[0], fu[1], fu[2]) : U2.knP.value[i].set(g[0], g[1] - 0.14, g[2] - 0.021);      // Fußpunkt unter dem Griff (cp_teile.py knueppel) oder eigener Drehpunkt
     if (ps && ps.haende && ps.handQ) {
-      const T = PILOT_TUNE; ps.handQ[i].copy(_kq);
-      ps.haende[i].set(g[0] + (i ? 1 : -1) * T.hand[0], g[1] + T.hand[1], g[2] + T.hand[2]).sub(pv).applyQuaternion(_kq).add(pv);
+      const o = C.hand?.[i] || PILOT_TUNE.hand; ps.handQ[i].copy(_kq);
+      ps.haende[i].set(g[0] + (i ? 1 : -1) * o[0], g[1] + o[1], g[2] + o[2]).sub(pv).applyQuaternion(_kq).add(pv);
     }
   }
   if (ps) pilotArme(ps);
