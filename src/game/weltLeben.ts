@@ -47,9 +47,9 @@ const LEITSTELLE = ['Leitstelle an alle: Wartung an den Positionslichtern beim T
 function funkZeile(): boolean {
   const L = lotse(), traffic = world.traffic.filter(t => t.alive && !t.story), opts: (() => boolean)[] = [];
   const anflug = traffic.filter(t => t.goal?.dockStage === 2 && G.time - (t.dockT || 0) < 25);
-  if (anflug.length) opts.push(() => { const t = pick(anflug); q(L.who, `${nameOf(t)}, Hangar ist frei. Langsam rein, das Tor steht offen.`, 0, L.col); q(t.name.toUpperCase(), `Verstanden. Gehen runter auf dreißig.`, 3.2, '#d0b0ff'); return true; });
+  if (anflug.length) opts.push(() => { const t = pick(anflug); q(L.who, `${nameOf(t)}, Liegeplatz ist frei. Langsam ran, und Abstand zur Startschneise.`, 0, L.col); q(t.name.toUpperCase(), `Verstanden. Gehen runter auf dreißig.`, 3.2, '#d0b0ff'); return true; });
   const ab = traffic.filter(t => t.outT && G.time - t.outT < 40);
-  if (ab.length) opts.push(() => { const t = pick(ab); q(L.who, `${nameOf(t)}, Ausflug frei. Gute Reise.`, 0, L.col); q(t.name.toUpperCase(), 'Danke. Bis zum nächsten Mal.', 3, '#d0b0ff'); return true; });
+  if (ab.length) opts.push(() => { const t = pick(ab); q(L.who, `${nameOf(t)}, Abflug frei. Gute Reise.`, 0, L.col); q(t.name.toUpperCase(), 'Danke. Bis zum nächsten Mal.', 3, '#d0b0ff'); return true; });
   if (traffic.length >= 2) opts.push(() => { const [a, b] = [pick(traffic), pick(traffic)]; if (a === b) return false; const [x, y] = pick(BANTER); q(a.name.toUpperCase(), x.replace('{b}', `„${b.name}“`), 0, '#d0b0ff'); q(b.name.toUpperCase(), y, 3.4, '#d0b0ff'); return true; });
   const allies = world.allies.filter(a => a.alive);
   if (allies.length) opts.push(() => { const a = pick(allies); q(a.name, pick(PATROUILLE), 0, a.col); return true; });

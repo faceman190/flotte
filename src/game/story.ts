@@ -5,6 +5,7 @@ import { releaseAll, centerMouse } from '../core/input';
 import { P, G, saveGame, type Mode } from './state';
 import { world } from './world';
 import { spawnEnemy } from './combat';
+import { verkehrSperre } from './npc';
 import { IN, storyNpc, npcSpeak, npcHush, hangarSpot, nearNpc, storyNpcsLeave, hangarSequence } from './interior';
 import { fieldName } from './schnellflug';
 import { walkGoal, type WalkGoal } from './wegweiser';
@@ -144,6 +145,11 @@ export const jumpTo = (name: string) => JUMP[name] || `nach <b>${name}</b>`;
 
 // ---------- Prolog ----------
 const S = { talked: false, band: false, foes: [] as any[], docked: false, met: false, scene: false, frei: false };
+// Die drei Übungsbojen vor dem Hangartor der Bastion (Schritt 3). Der Verkehr hält die Strecke schon vorher frei (updateStory).
+const bojen = (b: { launch: { x: number; y: number; z: number; yaw: number } }) => {
+  const Y = b.launch.yaw, fx = -Math.sin(Y), fz = -Math.cos(Y), rx = Math.cos(Y), rz = -Math.sin(Y), L = b.launch;
+  return [[L.x + fx * 900, L.y, L.z + fz * 900], [L.x + fx * 1500 + rx * 450, L.y + 80, L.z + fz * 1500 + rz * 450], [L.x + fx * 1300 + rx * 1150, L.y + 160, L.z + fz * 1300 + rz * 1150]].map(p => p.map(Math.round));
+};
 const FREIGABE = (): Line => ['BRUMMER', `${P.shipName} ${P.name} von Bastion: Startfreigabe erteilt. Drei Übungsbojen sind markiert.`];
 // Regel für Gespräche und Szenen in Stationen (seit Alpha 0.99g): Sie beginnen nie beim Andocken. Die Figuren warten am Treffpunkt im Hangar
 // (hangarSpot), der Pilot steigt aus, läuft hin und spricht sie an. settled(): Der Landeablauf ist vorbei, der Pilot steht neben seinem Schiff.
@@ -189,7 +195,7 @@ const STEPS: Step[] = [
       const b = bastion();
       if (!st().wp && b) {
         const Y = b.launch.yaw, fx = -Math.sin(Y), fz = -Math.cos(Y), rx = Math.cos(Y), rz = -Math.sin(Y), L = b.launch;
-        st().wp = [[L.x + fx * 900, L.y, L.z + fz * 900], [L.x + fx * 1500 + rx * 450, L.y + 80, L.z + fz * 1500 + rz * 450], [L.x + fx * 1300 + rx * 1150, L.y + 160, L.z + fz * 1300 + rz * 1150]].map(p => p.map(Math.round));
+        st().wp = bojen(b);
         st().wi = 0;
       }
       const a: Line = ['ACHTERBERG', 'Flieg sie der Reihe nach ab. W gibt Schub, mit der Maus lenkst du. Und ramm die Bojen nicht, die sind teurer als du.'];
@@ -355,6 +361,8 @@ export function updateStory(dt: number) {
     entered = id; s.enter();
   }
   if (c.key === 'prolog') {
+    // Bis die Bojen abgeflogen sind, fliegt kein Frachter durch die Strecke: Kugeln um die Bojen und um die Mitte zwischen zweien (npc.ts)
+    if (n <= 3) { const b = bastion(), wp = st().wp || (b ? bojen(b) : null); if (wp) verkehrSperre([...wp.slice(0, 3), ...[0, 1].map(i => wp[i].map((v, k) => (v + wp[i + 1][k]) / 2))].map(p => ({ x: p[0], y: p[1], z: p[2], r: 420 }))); }
     if (n === 1 && G.mode === 'map') S.band = true;
     if (n === 3) { const wp = st().wp, i = st().wi || 0; if (wp && wp[i] && d3(wp[i][0], wp[i][1], wp[i][2], P.x, P.y, P.z) < 90) { st().wi = i + 1; snd(880, 0.1, 'sine', 0.05, 300); } }
     if (n === 6 && G.dockedAt && G.dockedAt.id === 'bastion') S.docked = true;
