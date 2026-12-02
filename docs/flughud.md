@@ -144,6 +144,10 @@ Nach Alpha 1.76 („mache weiter“): die übrigen Teile im alten Stil auf dense
 Geprüft im Testfenster bei 1024 × 768 und 1920 × 1080: Hangardeck im Prolog mit Name, Wegweiser, Aufforderung und Gespräch, Flug mit Funk.
 Nicht geprüft: Planet und Mine (gleicher Helfer), Sprechblasen der Crew im Bild, Mehrspieler-Zeile im echten Mehrspiel.
 
+Nachtrag (Alpha 1.77, Rückmeldung „unten links die Tastenvorschläge noch größer, normal spielen alle auf mindestens 1920 × 1080“):
+die Steuerung unten links `font-size:clamp(14px,1.02vw,22px)` statt `clamp(13px,.84vw,17px)`, bei 1920 also 19,6 px statt 16 px.
+Auslegung der Randanzeigen ab jetzt auf 1920 × 1080; kleinere Fenster müssen nur noch funktionieren.
+
 ## Cockpit-Sicht
 
 Das Fadenkreuz mit seinen Bögen, die Hinweiszeile und die Modusreihe bleiben auch in der Cockpit-Sicht (K); die Schrift bekommt dort eine
