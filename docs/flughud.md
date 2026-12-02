@@ -14,9 +14,10 @@ mit Ring) – Formen und Anordnung sind eigene, kein Nachbau eines bestimmten Sp
 |---|---|---|
 | links am Fadenkreuz | Tempo als Bogen (voll = Höchsttempo des Modus), Zahl, Einheit mit Höchsttempo, Modus als Wort; über Planeten die Höhe | `drawFlugKranz` |
 | rechts am Fadenkreuz | Schild (äußerer Bogen) und Hülle (innerer Bogen) mit Zahl, darunter das gewählte Werkzeug mit Bestand (Kanonen: Schuss, Laser: Hitze, Ladung: Stück); beim Laser darunter die Angaben zum Asteroiden | `drawFlugKranz`, `drawLaserReticle` |
-| unter dem Fadenkreuz | genau eine Hinweiszeile; bei Ladevorgängen füllt sich die Fläche | `flugHinweis` |
-| unten Mitte, unter dem Radar | Modusreihe: Manöver · Umschalt Navigation · H Schnellflug · J Sprung | `drawModusReihe` |
-| unten rechts | Werkzeugplätze 1 Kanonen, 2 Laser, 3 Ladung, 4 Drohnen mit Ring (Bestand oder Hitze), darunter Raketen als Striche und Fracht mit Farbstreifen | `drawShipPanel` |
+| unter dem Fadenkreuz | genau eine Hinweiszeile; bei Ladevorgängen füllt sich die Fläche. Seit 2.12.2026 steht hier auch „E · Andocken“ (siehe unten) | `flugHinweis`, `aufforderung` |
+| unten Mitte | Modusreihe: Manöver · Umschalt Navigation · H Schnellflug · J Sprung | `drawModusReihe` |
+| unten rechts | Werkzeugplätze 1 Kanonen, 2 Laser, 3 Ladung, 4 Drohnen mit Ring (Bestand oder Hitze), darunter Raketen als Striche und Fracht mit Farbstreifen; seit 2.12.2026 auf einer Glasfläche | `drawShipPanel` |
+| oben links, unter der Mehrspieler-Zeile | Radar auf einer Glasfläche (seit 2.12.2026, vorher unten in der Mitte) | `drawRadar` |
 
 Der frühere Schiffsring unten rechts (Schild, Hülle, Schattenriss) und die Tempozeile unten in der Mitte (`#speed`) sind entfallen;
 ihre Angaben stehen jetzt am Fadenkreuz.
@@ -92,6 +93,35 @@ der Mitte: abgerundete, halbtransparente Flächen ohne Rahmen und ohne Eckschnit
 
 Geprüft im Testfenster (1024 × 768): Flug mit drei Funkmeldungen, zu Fuß im Prolog, hervorgehobene Zeile und lange Tastenkappen
 („Rechtsklick halten“). Dazu der Flug bei 1920 × 1080: Flächen in den Ecken, nichts überlappt. Nicht geprüft: Cockpit-Sicht, Rover und Mine, helle Hintergründe (Planet am Tag).
+
+## Zweite Runde am Rand (2.12.2026, Rückmeldung bei 1920 × 1080)
+
+Face mit Bild: „Alles bisschen zu klein am Rand. Vergrößere die Nachrichten, die Tasten unten links auch größer. Entferne das alte
+E Andocken und lass das neue, ein wenig größer. Unten rechts die Anzeigen auch größer, leicht transparenter Hintergrund, glascockpitmäßig.
+Das Radarbild oben links unterhalb der Mehrspieler-Anzeige. Chatnachrichten in einem kleinen Fenster rechts mittig, wenn Nachrichten
+geschrieben oder empfangen werden, auch Glascockpit, leicht transparent.“
+
+- **Glasfläche:** leicht durchsichtig, oben etwas heller, feine helle Kante. In `style.css` als `--glas` für Aufgaben, Funk, Steuerung und
+  Chat, in `hud.ts` als `glas()` für Radar und Werkzeugplätze.
+- **Größe am Rand:** Die Schrift von Aufgaben, Funk, Steuerung und Chat wächst mit der Fensterbreite (13,5 px bei 1024, rund 16,5 px bei
+  1920), alle Maße darunter in em. Die Werkzeugplätze wachsen bis Faktor 1,45 statt 1,15 (bei 1920 × 1080 gut ein Fünftel größer).
+- **Andocken:** Das Feld „[E] An „Bastion“ andocken“ (`#prompt`) ist entfallen. Andocken, Landen, Bergen und Traktorstrahl stehen in der
+  Hinweiszeile unter dem Fadenkreuz (`aufforderung`), die ein Fünftel größer ist. Ein verweigertes Andocken (Bußgeld) steht dort rot,
+  ein Landehindernis gelb. Vorrang haben nur „Klick ins Bild“, Sprung und Schnellflug; Warnungen wie „Hülle kritisch“ kommen danach.
+  Die Marke „ANDOCKEN“ am Hangartor selbst ist geblieben.
+- **Radar:** oben links (14 px vom Rand, 74 px von oben), Kopfzeile mit Reichweite, Fußzeile mit Ferrox und Verkehr. Die Stiele für die
+  Höhe sind kürzer (0,45 R statt 1,1 R) und enden am Rand der Fläche. Randpfeile lassen unten nur noch Platz für die Modusreihe.
+- **Chat:** `#chatWin` rechts auf 56 % der Höhe, enthält die Zeilen und das Eingabefeld. Sichtbar nur, solange Zeilen da sind (je 15 s)
+  oder geschrieben wird (reines CSS mit `:has`). Vorher: Zeilen links oben, Eingabe über die Breite links unten.
+- **Kleine Fenster** (unter 850 px Höhe oder 1250 px Breite): höchstens drei Funkmeldungen, sonst reicht der Stapel ins Chatfenster.
+
+| ganze Anzeige (1920 × 1080) | Radar | Aufgaben und Funk | Andocken in der Hinweiszeile |
+|---|---|---|---|
+| ![ganz](bilder/hud-glas-ganz.jpg) | ![Radar](bilder/hud-glas-radar.jpg) | ![Funk](bilder/hud-glas-funk.jpg) | ![Andocken](bilder/hud-glas-andocken.jpg) |
+
+Geprüft im Testfenster bei 1920 × 1080 und 1024 × 768: Flug mit Funk und zwei Chatzeilen, Andocken an der Bastion in der Hinweiszeile.
+Nicht geprüft: Chat im echten Mehrspiel und das Eingabefeld beim Schreiben, Landen und Bergen in der Hinweiszeile, Cockpit-Sicht, Rover,
+Mine, helle Hintergründe.
 
 ## Cockpit-Sicht
 

@@ -47,10 +47,10 @@
 </div>
 <!-- links unten: Steuerung, passend zur Lage -->
 <div id="ctrlP" class="hidden"></div>
-<!-- Mehrspieler (seit 2026-11-26): Stand immer sichtbar links oben, Chat darunter – auch zu Fuß, in Stationen und Minen (das HUD ist dort aus) -->
+<!-- Mehrspieler (seit 2026-11-26): Stand immer sichtbar links oben; Chat seit 2026-12-02 als Glasfenster rechts in der Mitte – auch zu Fuß, in Stationen und Minen (das HUD ist dort aus) -->
 <div id="netBar" class="hidden"></div>
-<div id="chatLog"></div>
-<input id="chatIn" class="hidden" maxlength="200" autocomplete="off" placeholder="Nachricht an alle Piloten · Enter senden · Esc abbrechen">
+<div id="chatWin"><div class="ct">Chat</div><div id="chatLog"></div>
+  <input id="chatIn" class="hidden" maxlength="200" autocomplete="off" placeholder="Nachricht an alle Piloten"><div class="ch">Enter sendet · Esc bricht ab</div></div>
 <div id="flash"></div>
 <!-- Übergang vom Hauptmenü ins Spiel (ui/startfx.ts): schwarze Abdeckung, beim Weiterspielen mit Systemstart -->
 <div id="cover"><div id="coverLog"></div></div>
