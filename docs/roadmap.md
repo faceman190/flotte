@@ -1,6 +1,6 @@
 # Roadmap
 
-Stand 2.12.2026, live ist Alpha 1.77. **Entwurf.** Freigegeben sind bisher Punkt 1 und Punkt 5 („Ja punkt 1 und Milan cockpit auf neuensten Stand“, 1.12.); die übrigen Fragen am Ende sind offen.
+Stand 2.12.2026, live ist Alpha 1.78. **Entwurf.** Freigegeben sind bisher Punkt 1 und Punkt 5 („Ja punkt 1 und Milan cockpit auf neuensten Stand“, 1.12.); die übrigen Fragen am Ende sind offen.
 
 Der Fahrplan vom 9.11. (Galaxie, Bergbau, Schiffsklassen, Mehrspieler) ist abgearbeitet. Seitdem ist das Spiel breit geworden:
 neun eigene Schiffe, fünf Kapitel, Stationen mit Decks, Planeten mit Aufgaben, Mehrspieler. Die Tiefe ist ungleich.
