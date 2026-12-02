@@ -1,4 +1,4 @@
-# Weltleben im All (seit 2026-11-20, Testserver)
+# Weltleben im All (seit 2026-11-20)
 
 Code: `src/game/weltLeben.ts` (Funk, Schürfer, Frachtkisten, Notrufe), Liegeplätze im Verkehr `src/game/npc.ts`. Aufgerufen aus `main.ts`
 (`initWeltLeben` bei jedem Sektoraufbau neben `initTraffic`, `updateWeltLeben` jedes Bild nach `updateTraffic`).
