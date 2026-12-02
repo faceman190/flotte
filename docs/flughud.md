@@ -123,6 +123,27 @@ Geprüft im Testfenster bei 1920 × 1080 und 1024 × 768: Flug mit Funk und zwei
 Nicht geprüft: Chat im echten Mehrspiel und das Eingabefeld beim Schreiben, Landen und Bergen in der Hinweiszeile, Cockpit-Sicht, Rover,
 Mine, helle Hintergründe.
 
+## Dritte Runde: zu Fuß, Gespräch, Mehrspieler-Zeile (2.12.2026)
+
+Nach Alpha 1.76 („mache weiter“): die übrigen Teile im alten Stil auf denselben Glasstil gebracht.
+
+- **Gemeinsame Helfer** in `ui/footHud.ts`: `glasFlaeche`, `tastenkappe`, `glasZeile`, `randK` (Größe nach Fensterbreite und HUD-Größe).
+- **Aufforderung zu Fuß** (`drawPrompt`, Station, Planet, Mine): Glaszeile mit heller Kappe „E“ wie die Hinweiszeile im Flug.
+- **Namen über Figuren, Wegweiser, Gesprochenes, Sprechblasen** (`interior.ts`, `footHud.ts`): runde Glasflächen, Namen in Saira
+  Condensed, Sätze in IBM Plex Sans statt Schreibmaschinenschrift und eckiger Kästen.
+- **„Klick: Maus einfangen“** (`drawMausHinweis`): kleine Glaszeile mit Kappe „Klick“.
+- **Gesprächsfeld** (`#dlg`): Glasfläche, Strich links in der Farbe des Sprechers (`--c`, `story.ts`), Name als Marke, Schrift wächst
+  mit der Fensterbreite (17 px bei 1024, gut 20 px bei 1920).
+- **Mehrspieler-Zeile** (`#netBar`): kleine runde Glasfläche.
+- Nicht umgestellt: Anzeigen in Akademie, Alter Werft, Bodenaufgaben, Mine, Außenbord (eigene Schrift in Share Tech Mono), Flottenband, Menüs.
+
+| zu Fuß | Gespräch (1920 × 1080) |
+|---|---|
+| ![zu Fuß](bilder/hud-glas-zufuss.jpg) | ![Gespräch](bilder/hud-glas-gespraech.jpg) |
+
+Geprüft im Testfenster bei 1024 × 768 und 1920 × 1080: Hangardeck im Prolog mit Name, Wegweiser, Aufforderung und Gespräch, Flug mit Funk.
+Nicht geprüft: Planet und Mine (gleicher Helfer), Sprechblasen der Crew im Bild, Mehrspieler-Zeile im echten Mehrspiel.
+
 ## Cockpit-Sicht
 
 Das Fadenkreuz mit seinen Bögen, die Hinweiszeile und die Modusreihe bleiben auch in der Cockpit-Sicht (K); die Schrift bekommt dort eine

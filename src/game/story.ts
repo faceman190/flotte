@@ -52,6 +52,7 @@ function nextLine() {
   const [who, text] = l;
   $('dlgWho').textContent = NAMES[who] || who;
   ($('dlgWho') as HTMLElement).style.color = SPK[who] || '#5fd0ff';
+  ($('dlg') as HTMLElement).style.setProperty('--c', SPK[who] || '#5fd0ff');      // Strich links in der Farbe des Sprechers (style.css #dlg::before)
   $('dlgTxt').innerHTML = esc(text);
   $('dlg').classList.remove('hidden');
   $('dlg').classList.remove('pop'); void ($('dlg') as HTMLElement).offsetWidth; $('dlg').classList.add('pop');

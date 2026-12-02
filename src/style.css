@@ -72,7 +72,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
   --fMarke:'Saira Condensed',Rajdhani,sans-serif;--fText:'IBM Plex Sans','Segoe UI',sans-serif;--fZahl:Rajdhani,'IBM Plex Sans',sans-serif;
   /* Glasfläche wie im Glascockpit (seit 2026-12-02, zweite Runde): leicht durchsichtig, oben etwas heller, feine helle Kante. Dieselbe Fläche zeichnet hud.ts (glas) für Radar und Werkzeugplätze. */
   --glas:linear-gradient(180deg,rgba(34,52,70,.46),rgba(12,21,31,.5) 40%,rgba(8,14,21,.56));--glasRand:1px solid rgba(190,220,240,.16)}
-.holo,.rl,#ctrlP,#chatWin{background:var(--glas);border:var(--glasRand);border-radius:12px;-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15)}
+.holo,.rl,#ctrlP,#chatWin,#dlg,#netBar{background:var(--glas);border:var(--glasRand);border-radius:12px;-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15)}
 /* Größe (zweite Runde, Rückmeldung bei 1920 × 1080: „alles bisschen zu klein am Rand“): Die Schrift wächst mit der Fensterbreite,
    bei 1024 wie bisher (13,5 px), bei 1920 rund ein Fünftel größer (16,5 px). Alle Maße darunter in em. */
 #objP{position:fixed;top:14px;right:14px;width:clamp(340px,23.5vw,470px);font-size:clamp(13.5px,.86vw,17.5px);display:flex;flex-direction:column;gap:8px;pointer-events:none;transform-origin:top right}
@@ -110,10 +110,11 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
 @media (max-width:1250px){body:not(.cockpit) #hud:not(.hidden)~#ctrlP{bottom:62px}}
 @keyframes kpulse{50%{box-shadow:0 0 12px var(--acc)}}
 
-#netBar{position:fixed;top:12px;left:16px;z-index:15;pointer-events:none;font:600 12px var(--ui);letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;background:rgba(6,16,26,.62);border-left:2px solid var(--mut);color:var(--mut);text-shadow:0 0 6px #000}
-#netBar.on{border-color:#7fe0a0;color:#cfeedd}#netBar.on b{color:#7fe0a0}
-#netBar.warn{border-color:#ffb347;color:#ffd9a0}#netBar.bad{border-color:#ff6b5b;color:#ffb0a8}
-#netBar .h{color:var(--mut);font-weight:500;letter-spacing:.5px;text-transform:none;margin-left:8px}
+/* Mehrspieler-Zeile links oben: seit 2026-12-02 eine kleine Glasfläche, der Punkt vorn trägt den Zustand */
+#netBar{position:fixed;top:14px;left:14px;z-index:15;pointer-events:none;font:600 11.5px var(--fMarke);letter-spacing:1.4px;text-transform:uppercase;padding:5px 12px 5px 11px;border-radius:999px!important;color:var(--hMatt)}
+#netBar.on{color:#d6f0e0}#netBar.on b{color:#9be3ad}
+#netBar.warn{color:#ffd9a0}#netBar.bad{color:#ffb0a8}
+#netBar .h{font:400 12px var(--fText);color:rgba(196,211,222,.6);letter-spacing:0;text-transform:none;margin-left:9px}
 body.netbar #crPop{top:44px}
 /* Chat (seit 2026-12-02): kleines Glasfenster rechts in der Mitte. Es erscheint, wenn eine Zeile kommt oder man schreibt (Enter), und
    verschwindet, wenn die letzte Zeile nach 15 s ausgeblendet ist. Vorher: Zeilen links oben, Eingabe über die ganze Breite links unten. */
@@ -315,11 +316,14 @@ button.mini{padding:3px 8px;font-size:12px;letter-spacing:.5px}
 .repL.dim{color:var(--mut)}
 .bh{margin:0 0 8px;font-size:13px;letter-spacing:3px;color:var(--acc)}
 /* Story: Dialog, Aufgaben zu Fuß, Szene, Intro */
-#dlg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(720px,calc(100% - 32px));background:linear-gradient(180deg,rgba(8,22,34,.92),rgba(4,12,20,.92));border:1px solid var(--line2);border-left:3px solid var(--acc);padding:12px 18px 14px;z-index:40;cursor:pointer;box-shadow:0 0 24px rgba(40,150,230,.18)}
+/* Gespräch (seit 2026-12-02 Glasfläche wie die Randanzeigen; vorher dunkler Kasten mit Cyan-Rand und Schreibmaschinenschrift für den Namen).
+   Schrift wächst mit der Fensterbreite: 17 px bei 1024, gut 20 px bei 1920. */
+#dlg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(52em,calc(100% - 32px));font-size:clamp(16px,1.06vw,21px);padding:.75em 1.15em .85em 1.5em;z-index:40;cursor:pointer}
+#dlg::before{content:'';position:absolute;left:.62em;top:.8em;bottom:.8em;width:2px;border-radius:1px;background:var(--c,#5fd0ff);opacity:.9}
 #dlg.pop{animation:dlgIn .35s ease-out}
 @keyframes dlgIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-#dlgWho{font-family:var(--mono);font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px}
-#dlgTxt{font-size:18px;line-height:1.4;font-weight:500;color:#eaf6ff}
+#dlgWho{font:600 .7em var(--fMarke);letter-spacing:.16em;text-transform:uppercase;margin-bottom:.3em}
+#dlgTxt{font:400 1em/1.45 var(--fText);color:rgba(236,243,248,.97)}
 body.terminal #storyObj,body.terminal #objP,body.terminal #ctrlP{display:none!important}
 #storyObj{position:fixed;top:14px;right:14px;width:min(clamp(340px,23.5vw,470px),calc(100% - 28px));font-size:clamp(13.5px,.86vw,17.5px);z-index:30;pointer-events:none}
 #scene,#intro{position:fixed;inset:0;z-index:60}
