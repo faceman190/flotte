@@ -30,10 +30,22 @@ Der Armbandrechner des Piloten: B oder F1 öffnet die Übersicht, M die Karte, I
 - Schrift `#band` mit `clamp(14px, .89vw, 17.5px)`, alles andere in em. Rahmenabstand und Leistenbreite wachsen mit der Fensterbreite.
 - Unter 820 px Höhe oder 1180 px Breite wird die Übersicht zur scrollenden Spalte (geprüft bei 1280 × 720).
 
+## Karte (`src/ui/galaxyMap.ts`)
+
+Seit 2026-12-02 im selben Stil gezeichnet:
+- Schriften wie im HUD (Namen IBM Plex Sans, Zahlen Rajdhani, Marken Saira Condensed). Der Faktor `fk` folgt der Bandschrift,
+  bei 1920 px Breite etwa 1,2; Zeichen und Abstände wachsen mit.
+- Bernstein nur für Route, Ziel und Ziellinie, Weiß für die eigene Position, Fraktionsfarben für Sektoren und Tore.
+- Beschriftungen weichen einander aus (`platz()`: Kandidatenplätze der Reihe nach). Ziel und Hover haben Vorrang, dann Stationen,
+  Orte, Tore, Felder; Ringzahlen nur, wo Platz bleibt. Was keinen Platz findet, steht nur in der Liste rechts.
+- Galaxie zoomt auf die bekannten Sektoren (`fitGal()`, höchstens 2,4fach), statt die ganze 1000 × 600 große Karte zu zeigen.
+- Legende als Glasleiste unten (`#mapLeg`, HTML mit SVG-Zeichen), gleiche Zeichen wie auf der Karte (`ico()` / `icoSvg()`).
+- Seitenleiste mit Marken, Zahlen rechts, wählbare Zeilen (`.row.wahl`), Ziel in Bernstein.
+
 ## Offen
 
-- Die Karte selbst (Canvas in `map.ts`) zeichnet noch im alten Stil: Monoschrift, Cyan. Nur Seitenleiste und Reiter sind umgestellt.
 - Die Jetzt-Karte hat bei Zielen mit nur einer Zeile viel Leerraum.
+- Im kleinen Fenster (1280 × 720) bleiben Feldnamen auf der Sektorkarte oft ohne Platz; sie stehen dann nur in der Liste.
 
 ## Prüfen
 

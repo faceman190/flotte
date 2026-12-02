@@ -452,8 +452,26 @@ td .hint{font-size:12px;margin-top:1px}
   background:var(--glas);border:var(--glasRand);box-shadow:none}
 #mapTabs{position:absolute;left:1em;top:1em;display:flex;gap:.4em;z-index:2}
 #band #mapTabs button{padding:.4em 1em;font-size:.88em}
-#mapSide .row{display:flex;justify-content:space-between;gap:.6em;margin:.25em 0;font-weight:400}
-@media (max-width:760px){#band #mapSide{left:1em;right:1em;top:auto;width:auto;max-height:42%}}
+#mapSide .row{display:flex;justify-content:space-between;align-items:baseline;gap:.6em;margin:.1em -.5em;padding:.22em .5em;border-radius:8px;font-weight:400;color:var(--hMatt)}
+#band #mapSide h2{margin:.12em 0 .45em;font:600 1.75em/1.1 var(--fText);color:var(--hHell)}
+#band #mapSide .bmk{margin:1.15em 0 .3em}
+#band #mapSide .bmk:first-child{margin-top:0}
+#mapSide .row b{font:600 1.08em var(--fZahl);letter-spacing:.02em;color:var(--hHell);white-space:nowrap}
+#mapSide .row .neben,#mapSide .neben{font:400 .9em var(--fText);color:var(--hDim);text-align:right}
+#mapSide .row .leer{color:var(--hDim)}
+#mapSide .row .pk{display:inline-block;width:.5em;height:.5em;margin-right:.55em;border-radius:50%;vertical-align:.08em}
+#mapSide .row.wahl{cursor:pointer;color:rgba(226,236,243,.9)}
+#mapSide .row.wahl:hover,#mapSide .row.wahl.hot{background:rgba(255,255,255,.06)}
+#mapSide .row.ziel{background:rgba(255,207,112,.1);color:var(--hZiel)}
+#mapSide .row.ziel b{color:var(--hZiel)}
+#mapSide .txt{margin:.7em 0;font:400 .95em/1.5 var(--fText);color:var(--hMatt)}
+#mapLeg{position:absolute;left:1.22em;bottom:1.22em;right:26.5em;display:flex;flex-wrap:wrap;align-items:center;gap:.45em .85em;padding:.6em 1em;border-radius:12px;background:var(--glas);border:var(--glasRand);font:500 .82em var(--fText);color:var(--hMatt);pointer-events:none}
+#mapLeg span{display:inline-flex;align-items:center;gap:.45em;white-space:nowrap}
+#mapLeg svg{width:.95em;height:.95em}
+#mapLeg i{width:.6em;height:.6em;border-radius:50%}
+#mapLeg b{width:1px;align-self:stretch;background:rgba(255,255,255,.14)}
+#mapLeg .k{font:600 .9em var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--hDim)}
+@media (max-width:760px){#band #mapSide{left:1em;right:1em;top:auto;width:auto;max-height:42%}#mapLeg{display:none}}
 #err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut);background:var(--bg)}
 /* Handel zwischen Piloten */
 button.mini{padding:3px 8px;font-size:12px;letter-spacing:.5px}
