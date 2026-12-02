@@ -244,6 +244,16 @@ const DOORS: Record<string, DoorCfg> = {
       { tag: 'rampe2', grp: 'rampe', t0: 0.67, t1: 0.96, slide: [0, 1.318, -2.101], under: 'rampe' },
     ],
   },
+  // Vesper (asset-src/neu/vesper, vesper-spiel.json): Heckrampe schwenkt 21,8° nach unten; Bugbein klappt nach vorn in den Bugschacht,
+  // beide Hauptbeine um eine gemeinsame Querachse nach hinten in ihre Schächte (keine Schachtklappen)
+  Vesper: {
+    dur: { rampe: 3.5, fw: 3.6 },
+    parts: [
+      { tag: 'rampe', grp: 'rampe', t0: 0, t1: 1, hinge: [0, 0, -10.2], axis: 'x', angle: -0.38048 },
+      { tag: 'fwn', grp: 'fw', t0: 0.05, t1: 0.72, hinge: [0, -0.8, 10.25], axis: 'x', angle: -1.48353 },
+      { tag: 'fwh', grp: 'fw', t0: 0, t1: 0.7, hinge: [0, -0.35, -7], axis: 'x', angle: 1.51844 },
+    ],
+  },
   // Dohle (asset-src/neu/dohle, doh-gelenke.json): Heckrampe bis zum Boden, Tür mit Treppe (nur bei ausgefahrenem Fahrwerk), Fahrwerk
   Dohle: {
     dur: { rampe: 3.5, tuer: 2.4, fw: 3.6 }, boden: ['tuer'],
@@ -368,7 +378,7 @@ export function doorProgress(root: THREE.Object3D, grp: string) { const rig = ro
 // RAMP.want schaltet der Rampenschalter (innen am Laderaum, außen am Rampenfuß); im Hangar öffnet die Rampe, solange want gilt.
 // Heckrampen, über die man zu Fuß hinein- und hinausgeht (Hangar und gelandet auf Planeten, interior.ts rampTransit): door Innenkante, foot Rampenspitze (z, Schiffskoordinaten), hw halbe Breite
 export interface RampeEintritt { door: number; foot: number; hw: number }
-export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 } };
+export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 } };
 // Bugrampen (seit 2026-11-26, Möwe): zweite begehbare Rampe nach vorn. door (Scharnier) und foot (Spitze) liegen bei −Z, foot < door.
 // Die Möwe öffnet Haube, Bugrampe und Heckrampe zusammen (Gruppe „rampe“); hinein und hinaus geht es über beide.
 export const RAMP_BUG: Record<string, RampeEintritt> = { Moewe: { door: -17.56, foot: -25.1, hw: 2.8 } };
