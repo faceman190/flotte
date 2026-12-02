@@ -249,20 +249,25 @@
 <!-- Flottenband: Armbandrechner der Piloten (Übersicht, Aufträge, Karte, Fuhrpark, Fracht, Funk) -->
 <div id="shipPanel" class="hidden"><div class="card"><div class="sphead"><h3 id="spTitle"></h3><span><kbd>E</kbd> schließen</span></div><div id="spBody"></div></div></div>
 <div id="band" class="hidden">
+  <!-- Seit 2026-12-02 (Entwurf docs/bilder/band-entwurf-uebersicht.png): Glasfläche über fast den ganzen Schirm, Apps links in einer Leiste mit Tasten 1–9,
+       rechts Kopf mit Lage und der Inhalt. Vorher: App-Leiste unten, Rahmen im alten Holo-Stil, höchstens 1240 px breit. -->
   <div class="bandFrame">
-    <div class="bandHead">
-      <svg class="bandLogo" viewBox="0 0 40 40" width="44" height="44"><path d="M20 3 36 12v16L20 37 4 28V12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 25 20 9l8 16-8-4z" fill="currentColor"/></svg>
-      <div><div class="bt" id="bandTitle">Übersicht</div><div class="bs" id="bandSub"></div></div>
-      <div class="bandNote" id="bandNote"></div>
-      <button class="bandX" id="bandX" title="Schließen [Esc]">✕</button>
+    <aside class="bandRail">
+      <div class="bandMarke"><svg viewBox="0 0 40 40"><path d="M20 3 36 12v16L20 37 4 28V12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 25 20 9l8 16-8-4z" fill="currentColor"/></svg>
+        <div><b>FLOTTENBAND</b><span>FB-7 · Crew der Bastion</span></div></div>
+      <div class="bandPilot"><div class="nm" id="bandName"></div><div class="rg" id="bandRang"></div><div class="cr" id="bandCr"></div></div>
+      <nav class="bandApps" id="bandApps"></nav>
+      <div class="bandFuss"><span><kbd>Esc</kbd> schließen</span><span><kbd>Tab</kbd> nächste</span></div>
+    </aside>
+    <div class="bandMain">
+      <div class="bandHead">
+        <div><div class="bt" id="bandTitle">Übersicht</div><div class="bs" id="bandSub"></div></div>
+        <div class="bandNote" id="bandNote"></div>
+        <button class="bandX" id="bandX" title="Schließen [Esc]">✕</button>
+      </div>
+      <div class="bandBody" id="bandBody"></div>
+      <div id="map" class="hidden"><canvas id="mapC"></canvas><div id="mapSide"></div></div>
     </div>
-    <div class="bandBody" id="bandBody"></div>
-    <div id="map" class="hidden"><canvas id="mapC"></canvas><div id="mapSide"></div></div>
-  </div>
-  <div class="bandBar">
-    <div class="bandId"><b id="bandCr"></b><span id="bandName"></span></div>
-    <div class="bandApps" id="bandApps"></div>
-    <div class="bandBrand">FLOTTENBAND</div>
   </div>
 </div>
 

@@ -73,6 +73,14 @@ export const SHIPS = {
     hull: 480, shield: 180, speed: 230, acc: 380, turn: 0.68, cargo: 140, ammo: 600, rockets: 8, dmg: 1.3,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 1600, charges: 0, drones: 0, radius: 14, camUp: 18, camBack: 64, upMul: 1.5, col: 0x3c3f44, model: 'Harpyie', len: 37.57,
   },
+  // Eigenes Modell (Projekt expedition-tern/vesper, Export asset-src/neu/vesper, EINBAU.md): 36,6 × 18,6 × 6,8 m, Reiseyacht (seit 2026-12-02).
+  // Zwei flache Schalen mit Glasband, geschlossener Glasbug, Salon mit Oberlicht, zwei Suiten mit Bad, Heckfoyer mit Rampe, zwei Ausleger;
+  // vier Triebwerke, vier Hubdüsen, zwölf Gruppen Steuerdüsen; innen begehbar. Spielwerte vorläufig (Vorschlag aus EINBAU.md).
+  vesper: {
+    n: 'Vesper', role: 'Reiseyacht', price: 52000, desc: 'Schnelle Reiseyacht für zwei Piloten und vier Gäste: Kanzel mit Glasbug, Salon mit Oberlicht, zwei Suiten mit Bad, Heckrampe. Kaum bewaffnet, dafür schnell, mit starkem Schild und weitem Scanner. Innen begehbar.',
+    hull: 230, shield: 180, speed: 300, acc: 450, turn: 0.78, cargo: 40, ammo: 150, rockets: 0, dmg: 0.6,
+    laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 2400, charges: 0, drones: 0, radius: 13, camUp: 15, camBack: 60, upMul: 1.9, col: 0xc9a14a, model: 'Vesper', len: 36.62,
+  },
   // Eigenes Modell (asset-src/neu/wuerger, Blender-Skripte, docs/wuerger.md): 24,8 × 26,2 × 5 m, einsitzig, kein Innenraum
   wuerger: {
     n: 'Würger', role: 'Schwerer Jäger', price: 16000, desc: 'Einsitziger schwerer Jäger der Bastion: Schienenkanone unter dem Rumpf, zwei Flügelkanonen, vier Flugkörper, dicke Panzerung. Kaum Fracht, kein Bergbau.',

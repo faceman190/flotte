@@ -378,6 +378,8 @@ export function storyWillLanden(): boolean {
   const k = cur(), s = k && k.c.steps[k.n]; if (!s) return false;
   try { return s.lines().some(([t, done, sub]) => !done && !sub && /landen|Orbit/i.test(String(t))); } catch { return false; }
 }
+/** Stand in der laufenden Kette (Flottenband, Übersicht): Schritt n von m, oder null */
+export function storyStand(): { n: number; von: number } | null { const k = cur(); return k && k.c.steps[k.n] ? { n: k.n + 1, von: k.c.steps.length } : null; }
 export function storyObjective(): { title: string; lines: Obj[] } | null {
   const k = cur(), s = k && k.c.steps[k.n];
   return s ? { title: s.title, lines: s.lines() } : null;
