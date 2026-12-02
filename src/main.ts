@@ -40,7 +40,7 @@ import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
 import { setDustVisible } from './core/ambience';
 import type { Mode } from './game/state';
-import { landePose, buildSurface, addOrbitZone, orbitExit, updateSurfaceFlight, landShip, relandShip, boardShip, unloadRover, nearShip, updateRover, roverCamera, resetRoverCamera, syncLandedShip, drawRoverHUD, hideRover, fahrzeugTauschen, roverView, liquidAt, ROVER, SURF , fzImLaderaum, fzWeg, fzInHalle, landeHoehe, roverStehen } from './game/surface';
+import { landePose, buildSurface, addOrbitZone, orbitExit, updateSurfaceFlight, landShip, relandShip, boardShip, unloadRover, nearShip, updateRover, roverCamera, resetRoverCamera, syncLandedShip, drawRoverHUD, hideRover, fahrzeugTauschen, roverView, liquidAt, ROVER, SURF , fzImLaderaum, fzWeg, fzInHalle, landeHoehe, roverStehen, groundAt } from './game/surface';
 import { wieselScan } from './game/wiesel';
 import { initTestlabor, updateTestlabor, testHooks } from './game/testlabor';
 import { mannyHooks } from './game/mannyAvatar';
@@ -870,7 +870,18 @@ gl.addEventListener('mousedown', e => {
   try { const r: any = gl.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* nicht erlaubt */ }
   e.stopImmediatePropagation();
 }, true);
+// Nahebene im Planetenflug: Mit 0,5 m Nahebene und 30 km Sichtweite trennt der Tiefenpuffer aus 2 bis 3 km Höhe Wasser bzw. Lava und das
+// Ufergelände knapp darunter nur noch auf etwa 1 m; die Seen flackerten beim Anflug. Die Fehlergrenze wächst mit Abstand² / Nahebene, daher
+// rückt die Nahebene mit der Höhe über Grund nach vorn (5 % der Höhe), höchstens bis zur Hälfte des freien Abstands zum eigenen Schiff.
+// Gilt nur für die Verfolgerkamera; wer die Nahebene sonst setzt (Innenräume, Stollen), behält seinen Wert.
+const NAH = { an: false, wert: 0.5, aus: false };      // aus: nur zum Vergleich in der Entwicklerfassung (__lf.NAH)
+function nahebene(n: number) {
+  n = Math.round(clamp(n, 0.5, 60) * 4) / 4;
+  if (n === camera.near) return;
+  camera.near = n; camera.updateProjectionMatrix(); NAH.an = n !== 0.5; NAH.wert = n;
+}
 function updateCamera(dt: number) {
+  if (NAH.an) { if (camera.near === NAH.wert) nahebene(0.5); else NAH.an = false; }      // zurück auf den Grundwert, außer jemand anderes hat sie inzwischen gesetzt
   freeCamera(dt);
   if (G.mode === 'intro') { camera.position.copy(INTRO.pos); camera.lookAt(INTRO.look); setFov(50); return; }
   if (DUN.active) { dungeonCamera(); return; }
@@ -905,6 +916,10 @@ function updateCamera(dt: number) {
   const a = 40 * cm * (1 - CAM.w);
   camera.lookAt(P.x + f.x * a, P.y + f.y * a + cs.camUp * 0.3 * (1 - CAM.w * 0.6), P.z + f.z * a);
   setFov(settings.fov);
+  if (world.surface && camera.near === 0.5 && !NAH.aus) {
+    const hoehe = camera.position.y - groundAt(camera.position.x, camera.position.z), frei = _o.length() - (SHIPS[P.cls as ShipId]?.len ?? 20) * 0.55;
+    nahebene(Math.min(hoehe * 0.05, frei * 0.5));
+  }
 }
 
 // Lichter, Ringe, Tore animieren
@@ -1123,7 +1138,7 @@ perfHooks.where = () => {
 };
 
 // Nur im Entwicklungsmodus: Zugriff für Tests über die Browser-Konsole
-if ((import.meta as any).env?.DEV) (window as any).__lf = { START, P, G, world, enterShip, SHIP, enterSector, startJump, openDock, undock, openMap, closeMap, gateTo, stationById, placePlayer, audioDebug, sunDir, IN, showMenu, closeMenu, interact, enterSurface, startEntry, ROVER, sim: (sec: number) => { for (let i = 0; i < sec * 60; i++) simulate(1 / 60); },
+if ((import.meta as any).env?.DEV) (window as any).__lf = { NAH, camera, START, P, G, world, enterShip, SHIP, enterSector, startJump, openDock, undock, openMap, closeMap, gateTo, stationById, placePlayer, audioDebug, sunDir, IN, showMenu, closeMenu, interact, enterSurface, startEntry, ROVER, sim: (sec: number) => { for (let i = 0; i < sec * 60; i++) simulate(1 / 60); },
   // ganze Bilder von Hand laufen lassen (wenn der Browser die Seite im Hintergrund anhält)
   tick: (sec: number, ms = 50) => { for (let i = 0, n = Math.round(sec * 1000 / ms); i < n; i++) loop(last + ms, true); } };   // ms: Bilddauer (Prüfskripte messen auch mit 60 Bildern je Sekunde)
 

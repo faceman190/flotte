@@ -27,8 +27,13 @@ export async function loadShipModels() {
       inner.traverse((o: any) => {
         if (!o.isMesh) return;
         const m = o.material as THREE.MeshStandardMaterial;
-        // Texturierte Modelle (Lackierungen) bekommen einheitliche Werte; Modelle mit eigenen Materialien behalten ihre
-        if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.needsUpdate = true; m.metalness = 0.35; m.roughness = 0.55; }
+        // Texturierte Modelle (Lackierungen) bekommen einheitliche Werte; Modelle mit eigenen Materialien behalten ihre.
+        // Gebackene Muster (Vesper, seit 2026-12-02: Holz, Leder, Stein mit Reliefbild, Bildschirme mit Leuchtbild) behalten ihre Werte.
+        if (m.map) {
+          m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.needsUpdate = true;
+          const eigen = /\(Spiel\)/.test(m.name) || !!(m.normalMap || m.emissiveMap || m.roughnessMap || m.metalnessMap);      // „(Spiel)“: Materialien aus v_spiel.py
+          if (!eigen) { m.metalness = 0.35; m.roughness = 0.55; }
+        }
         m.envMapIntensity = 0.8;
         if (m.emissive && m.emissive.getHex() !== 0) { m.userData.em0 = m.emissiveIntensity; SCHIFFSLICHT.mats.add(m); }
         if (m.name.startsWith('ext_pan')) panelShader(m);
