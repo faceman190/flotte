@@ -1,5 +1,5 @@
 import { schritt, sprungLaut, landeLaut, grundInnen } from './schritte';
-import { drawPrompt, drawPlaceLine, drawSpeechBubble } from '../ui/footHud';
+import { drawPrompt, drawPlaceLine, drawSpeechBubble, drawMausHinweis, glasFlaeche, glasZeile, randK, F_MARKE } from '../ui/footHud';
 import * as THREE from 'three';
 import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll, teilVorwaermen } from '../core/engine';
 import { texMat, std, boxUV, lightmapTex, WHITE_TEX } from '../core/textures';
@@ -2033,7 +2033,7 @@ function drawWalkGoal(W: number, H: number) {
   let tx = r ? r.x : g.x, tz = r ? r.z : g.z; const d = r ? r.d : dStraight;
   const um = umHindernis(IN.x, IN.z, tx, tz); if (um) { tx = um.x; tz = um.z; }
   const via = !!um || (!!r && Math.hypot(tx - g.x, tz - g.z) > 0.5);      // Pfeil zeigt auf einen Wegpunkt, nicht aufs Ziel
-  const text = `◆ ${g.label} · ${Math.round(d)} m`;
+  const text = `${g.label} · ${Math.round(d)} m`;      // die Raute steht seit 2026-12-02 nur noch als Zeichen über dem Ziel
   group.localToWorld(_wg.set(tx, IN.fy + (via ? 1.5 : 2.6), tz));
   _p.copy(_wg).project(camera);
   const onScreen = _p.z < 1 && Math.abs(_p.x) < 0.92 && Math.abs(_p.y) < 0.9;
@@ -2043,18 +2043,14 @@ function drawWalkGoal(W: number, H: number) {
     if (!via && dStraight < 14 && (!deck || room || g.z > HZ0 || deck.seen(g.x, g.z))) { ux.restore(); return; }
     const x = (_p.x + 1) / 2 * W, y = (1 - _p.y) / 2 * H;
     ux.fillStyle = g.col; ux.save(); ux.translate(x, y); ux.rotate(Math.PI / 4); ux.fillRect(-5, -5, 10, 10); ux.restore();
-    ux.font = '700 13px "Share Tech Mono",Consolas,monospace';
-    const tw = ux.measureText(text).width + 14; ux.fillStyle = 'rgba(6,16,26,.7)'; ux.fillRect(x - tw / 2, y - 30, tw, 18);
-    ux.fillStyle = g.col; ux.fillText(text, x, y - 16);
+    glasZeile(x, y - 24 * randK(), text, randK(), '', { groesse: 13, gewicht: 600, farbe: g.col });
   } else {
     // nicht im Bild: Pfeil oben in der Mitte in Richtung des Wegpunkts (Kameraraum: −z ist vorn)
     _wg.applyMatrix4(camera.matrixWorldInverse);
     const ang = Math.atan2(_wg.x, -_wg.z);
     ux.save(); ux.translate(W / 2, 96); ux.rotate(ang); ux.fillStyle = g.col;
     ux.beginPath(); ux.moveTo(0, -14); ux.lineTo(8, 6); ux.lineTo(-8, 6); ux.closePath(); ux.fill(); ux.restore();
-    ux.font = '700 12px "Share Tech Mono",Consolas,monospace';
-    const tw = ux.measureText(text).width + 14; ux.fillStyle = 'rgba(6,16,26,.7)'; ux.fillRect(W / 2 - tw / 2, 110, tw, 18);
-    ux.fillStyle = g.col; ux.fillText(text, W / 2, 124);
+    glasZeile(W / 2, 120 * Math.max(1, randK() * 0.9), text, randK(), '', { groesse: 13, gewicht: 600, farbe: g.col });
   }
   ux.restore();
 }
@@ -2069,7 +2065,8 @@ export function drawWalkHUD() {
   const W = view.W, H = view.H, pal = IN.ship && !IN.station ? PAL.outpost : PAL[kind], title = IN.ship ? IN.ship.name : IN.station ? IN.station.name : '';
   ux.save();
   // Namen über Figuren und Schiffen
-  ux.textAlign = 'center'; ux.font = '600 13px Rajdhani, "IBM Plex Sans", sans-serif';
+  const nk = randK(), nfs = Math.round(13 * nk), nh = Math.round(20 * nk);
+  ux.textAlign = 'center'; ux.font = `600 ${nfs}px ${F_MARKE}`; (ux as any).letterSpacing = 0.8 * nk + 'px';
   for (const l of [...labels, ...shipLabels, ...otherLabels()]) {
     const d = Math.hypot(l.p.x - IN.x, l.p.z - IN.z);
     if (d > 26) continue;
@@ -2077,11 +2074,11 @@ export function drawWalkHUD() {
     group.localToWorld(_p.copy(l.p)).project(camera);
     if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) continue;
     ux.globalAlpha = clamp(1.6 - d / 16, 0.25, 1);
-    const x = (_p.x + 1) / 2 * W, y = (1 - _p.y) / 2 * H, tw = ux.measureText(l.text).width + 14;
-    ux.fillStyle = 'rgba(6,16,26,.7)'; ux.fillRect(x - tw / 2, y - 13, tw, 18);
-    ux.fillStyle = l.col; ux.fillText(l.text, x, y);
+    const x = (_p.x + 1) / 2 * W, y = (1 - _p.y) / 2 * H, tw = ux.measureText(l.text.toUpperCase()).width + 18 * nk;
+    glasFlaeche(x - tw / 2, y - nh / 2 - 4 * nk, tw, nh, nh / 2);
+    ux.font = `600 ${nfs}px ${F_MARKE}`; ux.textAlign = 'center'; ux.fillStyle = l.col; ux.fillText(l.text.toUpperCase(), x + 0.4 * nk, y + nfs * 0.34 - 4 * nk);
   }
-  ux.globalAlpha = 1;
+  (ux as any).letterSpacing = '0px'; ux.globalAlpha = 1;
   // Fadenkreuz
   if (IN.locked) { ux.fillStyle = 'rgba(255,255,255,.75)'; ux.beginPath(); ux.arc(W / 2, H / 2, 2.2, 0, 6.283); ux.fill(); }
   else {
@@ -2098,14 +2095,11 @@ export function drawWalkHUD() {
   // Gesprochenes
   if (IN.say.t > 0) {
     ux.globalAlpha = Math.min(1, IN.say.t);
-    ux.textAlign = 'center'; ux.font = '500 15px Rajdhani, "IBM Plex Sans", sans-serif';
-    const t = `${IN.say.who}: ${IN.say.text}`, tw = Math.min(W - 40, ux.measureText(t).width + 28);
-    ux.fillStyle = 'rgba(6,16,26,.82)'; ux.fillRect(W / 2 - tw / 2, H - 92, tw, 28);
-    ux.fillStyle = '#e4eef5'; ux.fillText(t, W / 2, H - 73, W - 60);
+    glasZeile(W / 2, H - 82 * randK(), `${IN.say.who}: ${IN.say.text}`, randK(), '', { groesse: 14.5, farbe: 'rgba(232,240,246,.96)' });
     ux.globalAlpha = 1;
   }
   // Tasten stehen in der Steuerungsleiste links unten; hier nur der Hinweis zum Maus-Einfangen
-  if (!IN.locked) { ux.textAlign = 'center'; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillStyle = '#8aa0b0'; ux.fillText('Klick: Maus einfangen', W / 2, H - 12); }
+  if (!IN.locked) drawMausHinweis();
   ux.restore();
 }
 

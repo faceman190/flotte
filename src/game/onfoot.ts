@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GUN } from './footgun';
 import { ausArt, leiterFuss, treppenFuss, blende } from './ausstieg';
-import { drawPrompt, drawSpeechBubble } from '../ui/footHud';
+import { drawPrompt, drawSpeechBubble, drawMausHinweis } from '../ui/footHud';
 import { CITY, cityTargets, cityDoorNear, cityDoorPos, cityBark, cityBubble } from './city';
 import { scene, camera, view, ux, gl, compileFor, renderer } from '../core/engine';
 import { keys, mouse } from '../core/input';
@@ -293,7 +293,7 @@ export function drawFootHUD() {
   if (bp) { const dD = Math.hypot(FOOT.x - bp.door.x, FOOT.z - bp.door.z); if (dD > 4 && dD < 400) { _p.set(bp.door.x, padGround(bp.door.x, bp.door.z) + 3, bp.door.z).project(camera); if (_p.z < 1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1) { ux.fillStyle = '#7fe0a0'; ux.font = '700 12px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center'; ux.fillText(`EINGANG · ${Math.round(dD)} m`, (_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H); } } }
   if (FOOT.locked) drawFootCross(72);      // Fadenkreuz, Treffermarke, Abschüsse in Folge (ui/footHud.ts)
   if (FOOT.prompt) drawPrompt(FOOT.prompt, '#e09030', H * 0.66);   // gleiche Aufforderung wie in Station und Mine (ui/footHud.ts)
-  if (!FOOT.locked) { ux.textAlign = 'center'; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillStyle = '#8aa0b0'; ux.fillText('Klick: Maus einfangen', W / 2, H - 12); }
+  if (!FOOT.locked) drawMausHinweis();
   ux.restore();
 }
 
