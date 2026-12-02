@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Saira+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--hHell:#f1f6fa;--hMatt:rgba(196,211,222,.72);--hDim:rgba(196,211,222,.5);--hZiel:#ffcf70;--grn:#9be3ad;--bad:#ff8a7a;
+  --fMarke:'Saira Condensed',sans-serif;--fText:'IBM Plex Sans',sans-serif;--fZahl:Rajdhani,sans-serif;
+  --glas:linear-gradient(180deg,rgba(34,52,70,.5),rgba(12,21,31,.6) 40%,rgba(8,14,21,.68));--rand:1px solid rgba(190,220,240,.16);
+  --karte:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));--kRand:1px solid rgba(190,220,240,.1)}
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#05080c;color:var(--hHell);font:400 17px/1.4 var(--fText)}
+.welt{position:fixed;inset:-30px;background:url(hangar.jpg) center/cover;filter:blur(9px) saturate(.85) brightness(.55)}
+.welt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(3,7,11,.25),rgba(3,7,11,.7))}
+.band{position:fixed;left:64px;right:64px;top:52px;bottom:52px;display:grid;grid-template-columns:272px 1fr;background:var(--glas);border:var(--rand);border-radius:20px;
+  box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden;backdrop-filter:blur(14px)}
+/* linke Leiste */
+.rail{display:flex;flex-direction:column;padding:26px 18px 22px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));border-right:1px solid rgba(190,220,240,.09)}
+.marke{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
+.marke svg{width:34px;height:34px;color:var(--hHell);opacity:.9}
+.marke b{display:block;font:600 15px var(--fMarke);letter-spacing:.24em;color:var(--hHell)}
+.marke span{font:500 12.5px var(--fMarke);letter-spacing:.14em;color:var(--hDim);text-transform:uppercase}
+.pilot{margin:0 0 18px;padding:16px 16px 14px;border-radius:14px;background:var(--karte);border:var(--kRand)}
+.pilot .nm{font:600 22px var(--fText)}
+.pilot .rg{font:600 12.5px var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--hMatt);margin-top:1px}
+.pilot .cr{display:flex;align-items:baseline;gap:6px;margin-top:12px;font:700 32px/1 var(--fZahl);color:var(--hZiel);letter-spacing:.02em}
+.pilot .cr small{font:600 15px var(--fMarke);letter-spacing:.12em;color:rgba(255,207,112,.75)}
+nav{display:flex;flex-direction:column;gap:3px;flex:1}
+nav a{position:relative;display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:13px;padding:10px 12px 10px 14px;border-radius:11px;color:rgba(226,236,243,.82);font:500 17.5px var(--fText);text-decoration:none}
+nav a svg{width:22px;height:22px;color:var(--hMatt)}
+nav a.on{background:linear-gradient(90deg,rgba(241,246,250,.16),rgba(241,246,250,.06));color:var(--hHell);font-weight:600}
+nav a.on::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--hZiel)}
+nav a.on svg{color:var(--hHell)}
+nav a .neu{position:absolute;left:36px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--hZiel);box-shadow:0 0 0 2px rgba(10,18,26,.9)}
+kbd{display:inline-block;min-width:1.75em;padding:.2em .45em .16em;border-radius:.32em;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.24);font:600 12.5px/1 var(--fMarke);letter-spacing:.05em;color:var(--hMatt);text-align:center;text-transform:uppercase}
+nav a.on kbd{background:var(--hHell);border-color:var(--hHell);color:#0a141d}
+.fuss{display:flex;flex-wrap:wrap;gap:10px 16px;padding:16px 10px 0;border-top:1px solid rgba(190,220,240,.09);font:400 14px var(--fText);color:var(--hDim)}
+.fuss span{display:flex;align-items:center;gap:7px}
+/* rechte Seite */
+main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:26px 32px 28px}
+.band{grid-template-rows:minmax(0,1fr)}
+header{display:flex;align-items:flex-end;gap:24px;padding-bottom:20px}
+header h1{margin:0;font:600 36px/1 var(--fText);letter-spacing:-.005em}
+header p{margin:6px 0 0;font:400 16.5px var(--fText);color:var(--hMatt)}
+.lage{margin-left:auto;display:flex;gap:10px}
+.chip{display:flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;background:var(--karte);border:var(--kRand);font:500 15px var(--fText);color:rgba(226,236,243,.9);white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+.chip b{font:700 18px/1 var(--fZahl);color:var(--hHell);letter-spacing:.03em}
+.chip .zeit::before{display:none}
+.chip .mk{font:600 12.5px var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--hDim)}
+.raster{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:minmax(0,1.9fr) minmax(0,.95fr) minmax(0,.66fr);gap:16px}
+.k{position:relative;min-height:0;padding:20px 22px;border-radius:16px;background:var(--karte);border:var(--kRand);display:flex;flex-direction:column;overflow:hidden}
+.mk{display:flex;align-items:center;gap:10px;font:600 13.5px var(--fMarke);letter-spacing:.16em;text-transform:uppercase;color:var(--hMatt)}
+.mk::before{content:'';width:16px;height:2px;border-radius:1px;background:var(--c,var(--hMatt))}
+.mk .r{margin-left:auto;letter-spacing:.1em;color:var(--hDim)}
+.knopf{display:inline-flex;align-items:center;gap:9px;padding:9px 16px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);font:500 15.5px var(--fText);color:var(--hHell)}
+.knopf.pri{background:var(--hHell);border-color:var(--hHell);color:#0a141d;font-weight:600}
+.knopf.pri kbd{background:rgba(10,20,29,.1);border-color:rgba(10,20,29,.3);color:#0a141d}
+.balken{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.balken i{display:block;height:100%;border-radius:3px;background:var(--hHell)}
+.zahl{font:700 1em var(--fZahl);letter-spacing:.03em}
+/* Jetzt */
+.jetzt{grid-column:1/8;grid-row:1;--c:var(--hZiel);padding:22px 28px 20px}
+.jetzt h2{margin:10px 0 4px;font:600 34px/1.1 var(--fText)}
+.jetzt .ab{font:400 17px var(--fText);color:var(--hMatt)}
+.schritte{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.schritte li{position:relative;display:flex;align-items:center;gap:14px;padding:7px 0 7px 4px;font:400 18px var(--fText);color:rgba(226,236,243,.92)}
+.schritte li::before{content:'';flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:2px solid rgba(196,211,222,.45)}
+.schritte li:not(:last-child)::after{content:"";position:absolute;left:10px;top:29px;bottom:-10px;width:2px;background:rgba(196,211,222,.18)}
+.schritte li.ok{color:var(--hDim)}.schritte li.ok::before{background:var(--grn);border-color:var(--grn)}
+.schritte li.akt{color:var(--hHell);font-weight:600}
+.schritte li.akt::before{border-color:var(--hZiel);box-shadow:0 0 0 4px rgba(255,207,112,.16)}
+.schritte li .z{margin-left:auto;font:700 21px var(--fZahl);color:var(--hHell);letter-spacing:.03em}
+.jetzt .unten{margin-top:auto;display:flex;align-items:center;gap:12px;padding-top:12px}
+.jetzt .ziel{margin-left:auto;text-align:right}
+.jetzt .ziel .mk{justify-content:flex-end}.jetzt .ziel .mk::before{display:none}
+.jetzt .ziel b{display:block;font:600 19px var(--fText);margin-top:3px}
+.jetzt .ziel span{font:700 17px var(--fZahl);color:var(--hMatt);letter-spacing:.04em}
+/* Schiff */
+.schiff{grid-column:8/13;grid-row:1}
+.schiff .kopf{display:flex;align-items:baseline;gap:12px;margin-top:12px}
+.schiff h3{margin:0;font:600 30px/1 var(--fText)}
+.schiff .kl{font:500 16px var(--fText);color:var(--hMatt)}
+.schiff .mitte{flex:1;min-height:0;display:grid;grid-template-columns:1fr 220px;gap:18px;align-items:center;margin-top:6px}
+.plan{position:relative;height:100%;max-height:330px;border-radius:12px;background:
+  linear-gradient(rgba(190,220,240,.05) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,rgba(190,220,240,.05) 1px,transparent 1px) 0 0/24px 24px}
+.plan svg{position:absolute;inset:8px 0;width:100%;height:calc(100% - 16px)}
+.werte{display:flex;flex-direction:column;gap:10px}
+.werte .w{display:flex;justify-content:space-between;align-items:baseline;font:400 15.5px var(--fText);color:var(--hMatt);margin-bottom:5px}
+.werte .w b{font:700 20px var(--fZahl);color:var(--hHell);letter-spacing:.03em}
+.werte .hinweis{order:3;font:500 13.5px var(--fText);color:var(--hZiel);margin:-2px 0 6px}
+.werte .klein{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.werte .klein div{padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.04)}
+.werte .klein b{display:block;font:700 20px/1 var(--fZahl);letter-spacing:.03em}
+.werte .klein span{font:600 11.5px var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--hDim)}
+/* Standort */
+.ort{grid-column:1/6;grid-row:2;padding:18px 20px 16px}
+.ort .karte{position:absolute;inset:0;width:100%;height:100%}
+.ort .text{position:relative;z-index:1;margin-top:auto}
+.ort h3{margin:0;font:600 26px/1.1 var(--fText)}
+.ort .fr{display:flex;align-items:center;gap:10px;margin-top:4px;font:500 15.5px var(--fText);color:var(--hMatt)}
+.punkte{display:inline-flex;gap:4px}.punkte i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18)}
+/* Aufträge */
+.auf{grid-column:6/10;grid-row:2;--c:#9fd8ff}
+.auf .eintrag{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:11px 0;border-bottom:1px solid rgba(190,220,240,.08)}
+.auf .eintrag:last-of-type{border-bottom:0}
+.auf .wer{font:600 12.5px var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--hDim)}
+.auf .was{font:500 17px var(--fText);grid-column:1}
+.auf .lohn{grid-column:2;grid-row:1/3;align-self:center;text-align:right;font:700 21px/1 var(--fZahl);color:var(--hZiel);letter-spacing:.03em}
+.auf .lohn small{display:block;font:600 11.5px var(--fMarke);letter-spacing:.14em;color:var(--hDim);margin-top:4px}
+.auf .balken{grid-column:1;margin-top:6px;height:4px}
+.auf .mehr{margin-top:auto;font:500 15px var(--fText);color:var(--hMatt);display:flex;justify-content:space-between;align-items:center}
+/* Ruf */
+.ruf{grid-column:10/13;grid-row:2}
+.ruf .f{margin-top:14px}
+.ruf .f .w{display:flex;justify-content:space-between;align-items:baseline;font:500 16px var(--fText);margin-bottom:6px}
+.ruf .f .w span{font:600 12.5px var(--fMarke);letter-spacing:.12em;text-transform:uppercase;color:var(--hMatt)}
+/* Funk */
+.funk{grid-column:1/8;grid-row:3;padding:16px 22px}
+.funk .zl{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:baseline;padding:7px 0;font:400 16px var(--fText);color:rgba(226,236,243,.9)}
+.funk .zl b{font:600 12.5px var(--fMarke);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.funk .zl time{font:600 15px var(--fZahl);color:var(--hDim);letter-spacing:.04em}
+.funk .zl:nth-of-type(3){opacity:.62}
+/* Bilanz */
+.bilanz{grid-column:8/13;grid-row:3;padding:16px 22px}
+.bilanz .reihe{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:auto 0}
+.bilanz .reihe b{display:block;font:700 28px/1 var(--fZahl);letter-spacing:.02em}
+.bilanz .reihe span{font:600 12px var(--fMarke);letter-spacing:.13em;text-transform:uppercase;color:var(--hDim)}
+</style></head><body>
+<div class="welt"></div>
+<div class="band">
+  <aside class="rail">
+    <div class="marke"><svg viewBox="0 0 40 40"><path d="M20 3 36 12v16L20 37 4 28V12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 25 20 9l8 16-8-4z" fill="currentColor"/></svg>
+      <div><b>FLOTTENBAND</b><span>FB-7 · Crew der Bastion</span></div></div>
+    <div class="pilot"><div class="nm">Falke</div><div class="rg">Pilot der Crew</div><div class="cr">48 250<small>CR</small></div></div>
+    <nav>
+      <a class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Übersicht<kbd>1</kbd></a>
+      <a><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5.5" y="7" width="13" height="14" rx="3"/></svg>Ausrüstung<kbd>2</kbd></a>
+      <a><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11h8M8 15h8M8 7h5" stroke="currentColor" stroke-width="2"/></svg>Aufträge<i class="neu"></i><kbd>3</kbd></a>
+      <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.5"/></svg>Karte<kbd>4</kbd></a>
+      <a><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 15 10l7 4-7 1-3 7-3-7-7-1 7-4z"/></svg>Fuhrpark<kbd>5</kbd></a>
+      <a><svg viewBox="0 0 24 24"><path d="M3 8 12 3l9 5v9l-9 5-9-5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 8l9 5 9-5M12 13v9" stroke="currentColor" stroke-width="2"/></svg>Fracht<kbd>6</kbd></a>
+      <a><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.2 1.3-6.6L2.5 9l6.6-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Ruf<kbd>7</kbd></a>
+      <a><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Handel<kbd>8</kbd></a>
+      <a><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2"/></svg>Funk<kbd>9</kbd></a>
+    </nav>
+    <div class="fuss"><span><kbd>Esc</kbd> schließen</span><span><kbd>Tab</kbd> nächste</span></div>
+  </aside>
+  <main>
+    <header>
+      <div><h1>Übersicht</h1><p>Was gerade ansteht, dein Schiff und wo du bist</p></div>
+      <div class="lage">
+        <div class="chip"><i></i>Angedockt an <b style="font:600 15px var(--fText)">Bastion</b></div>
+        <div class="chip"><span class="mk zeit">Bordzeit</span><b>14:32</b></div>
+      </div>
+    </header>
+    <div class="raster">
+      <section class="k jetzt">
+        <div class="mk">Hauptgeschichte · Kapitel 1<span class="r">Schritt 3 von 5</span></div>
+        <h2>Echo im Sonnenfeld</h2>
+        <div class="ab">Am Kernstück des Halden-Tors sammeln sich Ferrox. Die Sonnenwacht braucht freie Bahn, um den Datenkern zu bergen.</div>
+        <ul class="schritte">
+          <li class="ok">Nach Sonnenfeld springen</li>
+          <li class="ok">An der Sonnenwacht andocken und melden</li>
+          <li class="akt">Ferrox am Kernstück vertreiben<span class="z">3 / 5</span></li>
+          <li>Datenkern aus dem Lichtkern bergen</li>
+          <li>Heimkehr zur Bastion</li>
+        </ul>
+        <div class="unten">
+          <span class="knopf pri"><kbd>R</kbd>Route setzen</span>
+          <span class="knopf">Im HUD verfolgt ✓</span>
+          <div class="ziel"><div class="mk">Nächstes Ziel</div><b>Kernstück · Sonnenfeld</b><span>1 SPRUNG · 31,4 KM</span></div>
+        </div>
+      </section>
+
+      <section class="k schiff">
+        <div class="mk">Aktives Schiff<span class="r">5 · Fuhrpark</span></div>
+        <div class="kopf"><h3>Milan</h3><span class="kl">ML-01 · Leichter Jäger</span></div>
+        <div class="mitte">
+          <div class="plan">
+            <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid meet">
+              <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f6fa" stop-opacity=".16"/><stop offset="1" stop-color="#f1f6fa" stop-opacity=".05"/></linearGradient></defs>
+              <path d="M100 6C104 20 108 42 110 70L112 108 121 116 123 150 186 236 186 250 125 245 123 262 134 284 119 289 107 283 100 293 93 283 81 289 66 284 77 262 75 245 14 250 14 236 77 150 79 116 88 108 90 70C92 42 96 20 100 6Z" fill="url(#hg)" stroke="#f1f6fa" stroke-opacity=".75" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M14 236 77 150 79 196 30 244Z" fill="#ffcf70" fill-opacity=".2" stroke="none"/>
+              <ellipse cx="100" cy="72" rx="7.5" ry="22" fill="#9fd8ff" fill-opacity=".12" stroke="#f1f6fa" stroke-opacity=".6" stroke-width="1"/>
+              <g stroke="#f1f6fa" stroke-opacity=".22" stroke-width=".8" fill="none">
+                <path d="M88 108v150M112 108v150M77 150h46M79 196h42M60 220h80M100 100v180"/>
+                <path d="M30 244 79 196M170 244 121 196"/>
+              </g>
+              <g fill="#f1f6fa" fill-opacity=".55"><rect x="94" y="276" width="12" height="10" rx="2"/></g>
+              <g font-family="Saira Condensed" font-size="8.5" letter-spacing="1" fill="#ffcf70"><text x="100" y="12" text-anchor="middle" opacity="0">.</text></g>
+            </svg>
+          </div>
+          <div class="werte">
+            <div><div class="w">Hülle<b>98 / 115</b></div><div class="hinweis">Linke Tragfläche beschädigt</div><div class="balken"><i style="width:85%;background:var(--hZiel)"></i></div></div>
+            <div><div class="w">Schild<b>45 / 45</b></div><div class="balken"><i style="width:100%;background:#9fd8ff"></i></div></div>
+            <div><div class="w">Fracht<b>6 / 20</b></div><div class="balken"><i style="width:30%"></i></div></div>
+            <div class="klein"><div><b>290</b><span>m/s</span></div><div><b>6</b><span>Schaden</span></div><div><b>1,4</b><span>E/s Laser</span></div><div><b>2</b><span>Ladungen</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="k ort">
+        <svg class="karte" viewBox="-70 150 720 300" preserveAspectRatio="xMidYMid slice" id="karte"></svg>
+        <div class="mk" style="position:relative;z-index:1">Standort<span class="r">4 · Karte</span></div>
+        <div class="text"><h3>Heimstatt</h3><div class="fr"><i style="width:8px;height:8px;border-radius:50%;background:#ffb347"></i>Menschenraum · Gefahr <span class="punkte"><i></i><i></i><i></i><i></i><i></i></span></div></div>
+      </section>
+
+      <section class="k auf">
+        <div class="mk">Aufträge<span class="r">3 offen · Taste 3</span></div>
+        <div class="eintrag"><div class="wer">Lieferauftrag · Neuhafen</div><div class="was">12× Stahlträger liefern</div><div class="lohn">2 840<small>CR</small></div><div class="balken"><i style="width:50%;background:#9fd8ff"></i></div></div>
+        <div class="eintrag"><div class="wer">Bergbaugilde · Mission</div><div class="was">Erzader im Splittergürtel vermessen</div><div class="lohn">4 100<small>+ 40 RUF</small></div><div class="balken"><i style="width:15%;background:#d9a35b"></i></div></div>
+      </section>
+
+      <section class="k ruf">
+        <div class="mk">Ruf<span class="r">7</span></div>
+        <div class="f"><div class="w">Flottenrat<span>Bekannt</span></div><div class="balken"><i style="width:62%;background:#8fc7ff"></i></div></div>
+        <div class="f"><div class="w">Grenzwacht<span>Neutral</span></div><div class="balken"><i style="width:24%;background:#f2d36b"></i></div></div>
+        <div class="f"><div class="w">Bergbaugilde<span>Geschätzt</span></div><div class="balken"><i style="width:81%;background:#d9a35b"></i></div></div>
+      </section>
+
+      <section class="k funk">
+        <div class="mk">Funk<span class="r">9 · Verlauf</span></div>
+        <div class="zl" style="--c:#ffcf70"><b>Achterberg</b><span>Gute Arbeit an der Sonnenwacht. Halt die Augen offen, da draußen ist mehr.</span><time>14:29</time></div>
+        <div class="zl" style="--c:#9fd8ff"><b>Bastion Flugleitung</b><span>Liegeplatz ist frei. Langsam ran, und Abstand zur Startschneise.</span><time>14:21</time></div>
+        <div class="zl" style="--c:#9be3ad"><b>Sonnenwacht</b><span>Peilung steht. Wir melden uns, sobald der Kern ruhig ist.</span><time>14:02</time></div>
+      </section>
+
+      <section class="k bilanz">
+        <div class="mk">Bilanz</div>
+        <div class="reihe"><div><b>3 h 20</b><span>Flugzeit</span></div><div><b>131 400</b><span>Cr verdient</span></div><div><b>37</b><span>Ferrox</span></div><div><b>4 / 18</b><span>Sektoren</span></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+// Sektorkarte (echte Lage und Verbindungen aus data/galaxy.ts)
+const S={heimstatt:[170,300,'core'],lichtwall:[270,180,'core'],eisgarten:[140,100,'core'],neuhafen:[280,430,'core'],sonnenfeld:[55,330,'core'],kupferbucht:[170,525,'core'],
+rotfels:[410,150,'border'],wacht:[430,300,'border'],splitter:[410,465,'border'],nebeltor:[570,90,'border'],grauzone:[585,300,'border'],schlacke:[565,505,'border'],
+schwarzglas:[725,120,'ferrox'],narbe:[740,310,'ferrox'],aschewelt:[725,515,'ferrox'],kristallbruch:[875,185,'ferrox'],stummfeld:[885,430,'ferrox'],ferroxkern:[970,305,'ferrox']};
+const L=[['heimstatt','lichtwall'],['heimstatt','neuhafen'],['heimstatt','sonnenfeld'],['lichtwall','eisgarten'],['lichtwall','rotfels'],['neuhafen','kupferbucht'],['neuhafen','splitter'],
+['rotfels','nebeltor'],['rotfels','wacht'],['wacht','splitter'],['wacht','grauzone'],['splitter','schlacke'],['nebeltor','schwarzglas'],['grauzone','schlacke'],['grauzone','narbe'],['schlacke','aschewelt'],
+['schwarzglas','kristallbruch'],['narbe','kristallbruch'],['narbe','stummfeld'],['aschewelt','stummfeld'],['kristallbruch','ferroxkern'],['stummfeld','ferroxkern']];
+const C={core:'#ffb347',border:'#f2d36b',ferrox:'#c070ff'}, besucht=new Set(['heimstatt','sonnenfeld','lichtwall','neuhafen']);
+let h='';
+for(const [a,b] of L){const p=S[a],q=S[b];h+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#c4d3de" stroke-opacity=".16" stroke-width="2.5"/>`;}
+h+=`<line x1="170" y1="300" x2="55" y2="330" stroke="#ffcf70" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/>`;
+for(const [k,[x,y,f]] of Object.entries(S)){const on=k==='heimstatt';h+=`<circle cx="${x}" cy="${y}" r="${on?13:8}" fill="${besucht.has(k)?C[f]:'#0b141c'}" fill-opacity="${besucht.has(k)?.85:1}" stroke="${C[f]}" stroke-opacity=".8" stroke-width="2.5"/>`;
+  if(on)h+=`<circle cx="${x}" cy="${y}" r="24" fill="none" stroke="#f1f6fa" stroke-width="2.5" stroke-opacity=".8"/>`;}
+h+=`<text x="55" y="296" text-anchor="middle" font-family="Saira Condensed" font-weight="600" font-size="24" letter-spacing="3" fill="#ffcf70">SONNENFELD</text>`;
+h+=`<rect x="-70" y="150" width="720" height="300" fill="url(#ab)"/><defs><linearGradient id="ab" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#0a121a" stop-opacity="0"/><stop offset="1" stop-color="#0a121a" stop-opacity=".85"/></linearGradient></defs>`;
+document.getElementById('karte').innerHTML=h;
+</script>
+</body></html>
