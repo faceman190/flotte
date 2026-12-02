@@ -22,30 +22,53 @@ function trafficCap() {
   if (!d || d.faction === 'ferrox' || !world.stations.length || !world.gates.length) return 0;
   return d.size ? 7 : d.faction === 'core' ? 4 : 2;   // großer Sektor: mehr Frachter, sonst wirkt er leer
 }
-function holdPoint(s: Station) {
-  const a = rand(0, Math.PI * 2), r = s.R + rand(220, 380);
-  return { x: s.x + Math.cos(a) * r, y: s.y + rand(-60, 60), z: s.z + Math.sin(a) * r };
-}
 function gateGoal(g: Gate) { return { x: g.x, y: g.y, z: g.z, gate: g }; }
-// ---------- Andocken (seit 2026-11-20): Frachter fliegen durchs Hangartor hinein und legen später wieder ab ----------
-// st.launch liegt in der Ebene des Hangartors, f zeigt hinaus. Anflug: Punkt 700 m vor dem Tor, dann langsam aufs Tor zu und hinein;
-// 60 m hinter dem Tor verschwindet das Schiff (der Rumpf steckt dann fast ganz im Hangar). Nach ein bis zweieinhalb Minuten legt es wieder ab.
-// Ist der Pilot gerade in einer Station (G.inside), dockt niemand an: Der Innenraum liegt an derselben Stelle, das Schiff flöge hindurch.
+// ---------- Liegeplätze (seit 2026-12-02) ----------
+// Vorher (seit 2026-11-20) flogen ankommende Frachter einen Punkt 700 m vor dem Hangartor an und dann durchs Tor in den Hangar. Das Tor ist aber
+// der Weg des Piloten: Die Frachter sammelten sich in seiner Startschneise (im Prolog 200 m vor der ersten Übungsboje) und flogen durch den
+// Hangar, in dem er steht oder gerade abhebt. Jetzt geht jeder Frachter an einen Liegeplatz außen an der Station: seitlich und hinter der
+// Ausflugrichtung, R + 260 m vom Mittelpunkt. Dort liegt er 50 bis 120 s und fliegt dann zu einem Tor. Höchstens zwei Frachter je Station;
+// ist nirgends Platz, fliegt ein neuer Frachter von Tor zu Tor durch.
+// dockStage: 1 Anflug, 2 die letzten 600 m (Funk „Liegeplatz frei“), 3 liegt am Platz.
 const dockF = (s: Station) => ({ fx: -Math.sin(s.launch.yaw), fz: -Math.cos(s.launch.yaw) });
-function dockGoal(s: Station, stage: 1 | 2 | 3) {
-  const { fx, fz } = dockF(s), L = s.launch, k = stage === 1 ? 700 : stage === 2 ? 0 : -60;
-  return { x: L.x + fx * k, y: L.y, z: L.z + fz * k, station: s, dockStage: stage };
+const LIEGE = [[115, 40], [-115, -40], [155, -70], [-155, 70]];      // Winkel zur Ausflugrichtung (Grad) und Höhe über der Station
+const JE_STATION = 2;
+function liegeplatz(s: Station, i: number) {
+  const { fx, fz } = dockF(s), a = LIEGE[i][0] * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), r = s.R + 260;
+  return { x: s.x + (fx * c - fz * sn) * r, y: s.y + LIEGE[i][1], z: s.z + (fx * sn + fz * c) * r };
 }
-const docked: { t: number; st: Station; type: CivType; name: string }[] = [];
-export const trafficDocked = () => docked;
-function undock(q: { st: Station; type: CivType; name: string }) {
-  const def = SHIPDEF[q.type], b = buildCivilian(q.type), { fx, fz } = dockF(q.st), L = q.st.launch;
-  for (const gl of b.glows) gl.userData.base = gl.scale.x / 10;
-  const x = L.x - fx * 40, y = L.y, z = L.z - fz * 40;
-  b.g.position.set(x, y, z); b.g.lookAt(x - fx, y, z - fz); scene.add(b.g);
-  const a = dockGoal(q.st, 1);
-  world.traffic.push({ type: q.type, def, name: q.name, x, y, z, vx: fx * 12, vy: 0, vz: fz * 12, hp: def.hp, maxhp: def.hp, sph: def.sph, R: def.R,
-    mesh: b.g, parts: b, goal: { x: a.x, y: a.y, z: a.z, undock: true }, wait: 0, hitT: 0, alertT: 0, alive: true, spd: def.spd * rand(0.9, 1.15), outT: G.time });
+function freierPlatz(s: Station): number {
+  if (world.traffic.filter(t => t.goal.station === s).length >= JE_STATION) return -1;
+  for (let i = 0; i < LIEGE.length; i++) {
+    if (world.traffic.some(t => t.goal.station === s && t.goal.slot === i)) continue;
+    const p = liegeplatz(s, i);
+    if (world.stations.some(o => o !== s && d3(p.x, p.y, p.z, o.x, o.y, o.z) < o.R + 350)) continue;
+    if (world.fields.some(fd => d3(p.x, p.y, p.z, fd.x, fd.y, fd.z) < fd.r + 120)) continue;
+    return i;
+  }
+  return -1;
+}
+function liegeGoal(s: Station, slot: number, stage: 1 | 2 | 3) { return { ...liegeplatz(s, slot), station: s, slot, dockStage: stage }; }
+
+// ---------- Sperrzonen: Kugeln, um die der Verkehr herumfliegt ----------
+// Jede Station (R + 150 m), ihre Startschneise (zwei Kugeln vor dem Hangartor, bis gut 1,5 km hinaus) und was die Geschichte meldet
+// (Übungsbojen im Prolog). Liegt das Ziel eines Frachters selbst in einer Kugel, gilt sie für ihn nicht.
+type Zone = { x: number; y: number; z: number; r: number };
+let gemeldet: Zone[] = [], gemeldetBis = -1;
+// Die Geschichte meldet ihre Zonen jedes Bild neu; eine Sekunde ohne Meldung, und sie gelten nicht mehr.
+export function verkehrSperre(z: Zone[]) { gemeldet = z; gemeldetBis = G.time + 1; }
+export const verkehrZonen = () => zonen();      // für Prüfläufe im Testfenster
+const RUND = [0, 45, -45, 90, -90, 135, -135, 180].map(w => [Math.cos(w * Math.PI / 180), Math.sin(w * Math.PI / 180)]);      // Randpunkte rund um den Weg, der nächste zuerst
+let fest: Zone[] = [], festAt = -99;
+function zonen(): Zone[] {
+  if (Math.abs(G.time - festAt) > 1) {      // einmal je Sekunde neu: Stationsmodelle werden in Heimstatt nachgeladen und getauscht
+    festAt = G.time; fest = [];
+    for (const s of world.stations) {
+      const { fx, fz } = dockF(s), L = s.launch;
+      fest.push({ x: s.x, y: s.y, z: s.z, r: s.R + 150 }, { x: L.x + fx * 450, y: L.y, z: L.z + fz * 450, r: 380 }, { x: L.x + fx * 1150, y: L.y, z: L.z + fz * 1150, r: 380 });
+    }
+  }
+  return G.time <= gemeldetBis && G.time > gemeldetBis - 1.5 ? [...fest, ...gemeldet] : fest;
 }
 
 // Sprungblitz am Tor (seit Heimstatt Phase 2): Wenn ein Frachter springt oder ankommt, leuchtet das Tor kurz hell auf. Der Blitz hängt am
@@ -68,26 +91,39 @@ const nearGate = (x: number, y: number, z: number) => world.gates.reduce<Gate | 
 
 function spawnTraffic(initial: boolean) {
   const type = pick(Object.keys(SHIPDEF) as CivType[]), def = SHIPDEF[type];
-  const used = new Set([...world.traffic.map(t => t.name), ...docked.map(d => d.name)]), name = pick(SHIPNAMES.filter(n => !used.has(n))) || 'Frachter';
-  const st = pick(world.stations), gate = pick(world.gates);
-  const inbound = Math.random() < 0.5;
-  let x: number, y: number, z: number, goal: any;
-  if (!initial && !inbound && docked.length && docked[0].t <= G.time) { undock(docked.shift()!); return; }   // wer im Hangar lag, legt jetzt ab
-  if (inbound) { x = gate.x + gate.nx * 160; y = gate.y; z = gate.z + gate.nz * 160; goal = dockGoal(st, 1); }
-  else { const h = holdPoint(st); x = h.x; y = h.y; z = h.z; goal = gateGoal(gate); }
-  if (initial) { const t = rand(0.1, 0.8); x += (goal.x - x) * t; y += (goal.y - y) * t; z += (goal.z - z) * t; }
+  const used = new Set(world.traffic.map(t => t.name)), name = pick(SHIPNAMES.filter(n => !used.has(n))) || 'Frachter';
+  const gate = pick(world.gates);
+  const frei = world.stations.map(st => ({ st, i: freierPlatz(st) })).filter(o => o.i >= 0), ziel = frei.length ? pick(frei) : null;
+  let x = gate.x + gate.nx * 160, y = gate.y, z = gate.z + gate.nz * 160, goal: any, liegt = false;
+  if (initial && ziel && Math.random() < 0.5) {
+    // Sektoraufbau: liegt schon am Platz oder ist von dort auf dem Weg zum Tor
+    const p = liegeplatz(ziel.st, ziel.i); x = p.x; y = p.y; z = p.z;
+    if (Math.random() < 0.4) { goal = liegeGoal(ziel.st, ziel.i, 3); liegt = true; } else goal = gateGoal(gate);
+  } else if (ziel) goal = liegeGoal(ziel.st, ziel.i, 1);
+  else {
+    const andere = world.gates.filter(o => o !== gate);      // nirgends ein Platz frei: Durchflug von Tor zu Tor
+    if (!andere.length) return;
+    goal = gateGoal(pick(andere));
+  }
+  if (initial && !liegt) {
+    const t = rand(0.1, 0.8); x += (goal.x - x) * t; y += (goal.y - y) * t; z += (goal.z - z) * t;
+    // nicht mitten in einer Station oder Startschneise beginnen
+    for (const o of zonen()) { const od = d3(x, y, z, o.x, o.y, o.z); if (od < o.r * 1.05) { const k = o.r * 1.05 / (od || 1); x = o.x + (x - o.x) * k + (od ? 0 : o.r * 1.05); y = o.y + (y - o.y) * k; z = o.z + (z - o.z) * k; } }
+  }
   const b = buildCivilian(type);
   for (const gl of b.glows) gl.userData.base = gl.scale.x / 10;
   b.g.position.set(x, y, z);
   scene.add(b.g);
-  _v.set(goal.x - x, goal.y - y, goal.z - z).normalize().multiplyScalar(def.spd);
+  _v.set(goal.x - x, goal.y - y, goal.z - z);
+  if (liegt) { b.g.lookAt(x + (z - goal.station.z), y, z - (x - goal.station.x)); _v.set(0, 0, 0); }      // liegt längs zur Station
+  else _v.normalize().multiplyScalar(def.spd);
   world.traffic.push({
     type, def, name, x, y, z, vx: _v.x, vy: _v.y, vz: _v.z, hp: def.hp, maxhp: def.hp, sph: def.sph, R: def.R,
-    mesh: b.g, parts: b, goal, wait: 0, hitT: 0, alertT: 0, alive: true, spd: def.spd * rand(0.9, 1.15),
+    mesh: b.g, parts: b, goal, wait: liegt ? rand(15, 100) : 0, hitT: 0, alertT: 0, alive: true, spd: def.spd * rand(0.9, 1.15),
   });
   if (!initial) {
     burst(x, y, z, '#ffffff', 40, 60, 0.8);
-    if (inbound) { gateFlash(gate); const t = world.traffic[world.traffic.length - 1]; t.arrive = 0.6; t.vx *= 6; t.vy *= 6; t.vz *= 6; }   // kommt gestreckt aus dem Tor geschossen
+    gateFlash(gate); const t = world.traffic[world.traffic.length - 1]; t.arrive = 0.6; t.vx *= 6; t.vy *= 6; t.vz *= 6;   // kommt gestreckt aus dem Tor geschossen
   }
 }
 
@@ -106,7 +142,7 @@ export function spawnStoryShip(name: string, kind: string, type: CivType, scale:
 }
 export function removeStoryShip(t: any) { const i = world.traffic.indexOf(t); if (i >= 0) removeTraffic(i); }
 export function initTraffic() {
-  world.traffic.length = 0; docked.length = 0;
+  world.traffic.length = 0; gemeldet = []; gemeldetBis = -1; festAt = -99;
   const n = trafficCap();
   for (let i = 0; i < n; i++) spawnTraffic(true);
   world.trafficT = rand(20, 35);
@@ -148,6 +184,7 @@ export function updateTraffic(dt: number) {
   world.trafficT -= dt;
   if (world.trafficT <= 0) { world.trafficT = rand(25, 45); if (world.traffic.length < cap) spawnTraffic(false); }
   updateFlashes(dt);
+  const zs = zonen();
   for (let i = world.traffic.length - 1; i >= 0; i--) {
     const t = world.traffic[i];
     t.hitT = Math.max(0, t.hitT - dt);
@@ -165,33 +202,68 @@ export function updateTraffic(dt: number) {
     if (t.wait > 0) {
       t.wait -= dt;
       t.vx *= Math.pow(0.5, dt); t.vy *= Math.pow(0.5, dt); t.vz *= Math.pow(0.5, dt);
-      if (t.wait <= 0) t.goal = gateGoal(pick(world.gates));
+      if (t.wait <= 0) { t.goal = gateGoal(pick(world.gates)); t.outT = G.time; }      // Liegezeit um: ablegen und zu einem Tor
     } else {
       let spd = t.spd, gap = Infinity;
       if (g.station) spd = Math.min(spd, d * 0.4 + 8);
-      if (g.dockStage === 2 || g.dockStage === 3 || g.undock) spd = Math.min(spd, g.dockStage === 3 ? 14 : 26);   // durchs Tor nur langsam
-      _v.set(dx / d * spd, dy / d * spd, dz / d * spd);
-      const atDoor = g.dockStage === 2 || g.dockStage === 3 || g.undock;
+      let ux = dx / d, uy = dy / d, uz = dz / d;
       for (const s of world.stations) {
         const sd = d3(t.x, t.y, t.z, s.x, s.y, s.z);
         gap = Math.min(gap, sd - s.R);
-        if (sd < s.R + 120 && !atDoor) { _v.x += (t.x - s.x) / sd * 60; _v.y += (t.y - s.y) / sd * 60; _v.z += (t.z - s.z) / sd * 60; }
+        // Schiffe der Geschichte (Kapitel 4 und 5) fliegen wie bisher: nur ein Stoß weg von der Station
+        if (t.story && sd < s.R + 120) { ux += (t.x - s.x) / sd * 60 / spd; uy += (t.y - s.y) / sd * 60 / spd; uz += (t.z - s.z) / sd * 60 / spd; }
       }
+      if (!t.story) {
+        // Um Sperrzonen herum: die nächste Kugel, die der gerade Weg zum Ziel schneidet. Wer in einer steckt, fliegt zuerst hinaus.
+        let vor: Zone | null = null, vorA = Infinity, drin: Zone | null = null;
+        for (const o of zs) {
+          if (d3(g.x, g.y, g.z, o.x, o.y, o.z) < o.r) continue;
+          const ox = o.x - t.x, oy = o.y - t.y, oz = o.z - t.z;
+          if (Math.hypot(ox, oy, oz) < o.r) { drin = o; break; }
+          const al = ox * ux + oy * uy + oz * uz;
+          if (al <= 0 || al > d || al >= vorA) continue;
+          if (Math.hypot(ux * al - ox, uy * al - oy, uz * al - oz) < o.r * 1.05) { vor = o; vorA = al; }
+        }
+        if (drin) {
+          // nach außen: weg von allen Kugeln, in denen das Schiff steckt
+          let nx = 0, ny = 0, nz = 0;
+          for (const o of zs) { const od = d3(t.x, t.y, t.z, o.x, o.y, o.z); if (od < o.r && od > 1 && d3(g.x, g.y, g.z, o.x, o.y, o.z) >= o.r) { nx += (t.x - o.x) / od; ny += (t.y - o.y) / od; nz += (t.z - o.z) / od; } }
+          const nl = Math.hypot(nx, ny, nz);
+          if (nl < 0.05) { nx = 0; ny = 1; nz = 0; } else { nx /= nl; ny /= nl; nz /= nl; }
+          const hin = ux * nx + uy * ny + uz * nz;      // den Anteil zur Mitte hin streichen, nach außen drücken
+          ux = ux - hin * nx + nx * 1.5; uy = uy - hin * ny + ny * 1.5; uz = uz - hin * nz + nz * 1.5;
+        } else if (vor) {
+          // auf den Rand der Kugel zielen, an der Seite, an der der gerade Weg ohnehin vorbeiführt
+          let nx = ux * vorA - (vor.x - t.x), ny = uy * vorA - (vor.y - t.y), nz = uz * vorA - (vor.z - t.z), nl = Math.hypot(nx, ny, nz);
+          if (nl < 1) { nx = -uz; ny = 0; nz = ux; nl = Math.hypot(nx, nz); if (nl < 0.01) { nx = 1; nz = 0; nl = 1; } }
+          nx /= nl; ny /= nl; nz /= nl;
+          // Kugeln überlappen (Station, Startschneise, Bojen): Liegt der Randpunkt in einer Nachbarkugel, den nächsten freien rund um den Weg nehmen
+          const mx = uy * nz - uz * ny, my = uz * nx - ux * nz, mz = ux * ny - uy * nx, rr = vor.r * 1.25;
+          let px = 0, py = 0, pz = 0;
+          for (const [c, sn] of RUND) {
+            px = vor.x + (nx * c + mx * sn) * rr; py = vor.y + (ny * c + my * sn) * rr; pz = vor.z + (nz * c + mz * sn) * rr;
+            if (!zs.some(o => o !== vor && d3(px, py, pz, o.x, o.y, o.z) < o.r * 1.02 && d3(g.x, g.y, g.z, o.x, o.y, o.z) >= o.r)) break;
+          }
+          ux = px - t.x; uy = py - t.y; uz = pz - t.z;
+        }
+        const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      }
+      _v.set(ux * spd, uy * spd, uz * spd);
       // Großer Sektor (Heimstatt, 50 km bis zum Tor): Frachter fliegen die lange Strecke im Schnellflug (bis 2,5 km/s), weit weg von Stationen und Ziel
-      const far = world.def?.size && !t.story && !atDoor ? Math.min(d - 2500, gap - 1500) : 0;
+      const far = world.def?.size && !t.story ? Math.min(d - 2500, gap - 1500) : 0;
       if (far > 0) { const fs = Math.min(2500, far * 0.4); if (fs > spd) _v.multiplyScalar(fs / spd); }
+      else if (!t.story) {
+        // Abstand zu anderen Frachtern halten (nicht im Schnellflug)
+        for (const o of world.traffic) {
+          if (o === t || o.leaving !== undefined) continue;
+          const od = d3(t.x, t.y, t.z, o.x, o.y, o.z), min = t.R + o.R + 80;
+          if (od < min && od > 0.1) { const p = 30 * (1 - od / min); _v.x += (t.x - o.x) / od * p; _v.y += (t.y - o.y) / od * p; _v.z += (t.z - o.z) / od * p; }
+        }
+      }
       const k = Math.min(1, dt * (Math.hypot(t.vx, t.vy, t.vz) > 400 || far > 0 ? 2 : 0.6));
       t.vx += (_v.x - t.vx) * k; t.vy += (_v.y - t.vy) * k; t.vz += (_v.z - t.vz) * k;
-      if (g.dockStage === 1 && d < 60) {
-        if (G.inside) { t.wait = rand(20, 45); t.goal = { ...g, dockStage: 0 }; }             // Pilot in einer Station: draußen warten, dann weiter
-        else { t.goal = dockGoal(g.station, 2); t.dockT = G.time; }
-      } else if (g.dockStage === 2 && d < 30) t.goal = dockGoal(g.station, 3);
-      else if (g.dockStage === 3 && d < 12) {
-        docked.push({ t: G.time + rand(60, 150), st: g.station, type: t.type, name: t.name });
-        if (t.nid) hostEvent(['k', t.nid]);                                   // Mitspieler: still entfernen (kein Sprungblitz)
-        removeTraffic(i); continue;
-      } else if (g.undock && d < 50) t.goal = gateGoal(pick(world.gates));
-      else if (g.station && !g.dockStage && d < 40) t.wait = rand(20, 45);
+      if (g.dockStage === 1 && d < 600) { t.goal = { ...g, dockStage: 2 }; t.dockT = G.time; }
+      else if (g.dockStage === 2 && d < 25) { t.goal = { ...g, dockStage: 3 }; t.wait = rand(50, 120); }      // liegt am Platz
       if (g.gate && d < 75) {
         t.jumped = true;
         if (t.nid) hostEvent(['g', t.nid]);

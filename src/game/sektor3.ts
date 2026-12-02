@@ -24,6 +24,13 @@ const TW_FUNK: Record<string, string> = {
   neuhafen: 'Torwache Neuhafen an anfliegendes Schiff. Drüben ist mehr los als hier, halten Sie Abstand zu den Frachtern. Gute Reise.',
   sonnenfeld: 'Torwache Sonnenfeld an anfliegendes Schiff. Das Tor ist frei. Grüßen Sie die Sonnenwacht von uns.',
 };
+// Wer gerade durch dieses Tor hereingekommen ist, bekommt einen eigenen Gruß (seit 2026-12-01). Vorher hieß es nach der Rückkehr aus dem Sonnenfeld
+// „an anfliegendes Schiff … Grüßen Sie die Sonnenwacht von uns“ (neuling-lauf.md Nr. 21). Auch hier je Tor ein fester Satz.
+const TW_ANKUNFT: Record<string, string> = {
+  lichtwall: 'Torwache Lichtwall an ankommendes Schiff. Willkommen zurück in Heimstatt. Der Weg zur Bastion ist frei.',
+  neuhafen: 'Torwache Neuhafen an ankommendes Schiff. Willkommen in Heimstatt. Hier ist es ruhiger als drüben.',
+  sonnenfeld: 'Torwache Sonnenfeld an ankommendes Schiff. Willkommen in Heimstatt. Gute Heimkehr, Pilot.',
+};
 // Abhörprotokoll des Horchpostens (Taste E): Spruch für Spruch, Sekunden ab Start; der letzte nur nach Kapitel 5 (Aufhänger für später)
 const PROTOKOLL: [string, string, number, boolean?][] = [
   ['FERNOHR', 'Abhörprotokoll Fernohr, Kanal Ost. Alles, was aus dem Ferrox-Gebiet kommt, landet hier.', 0],
@@ -95,7 +102,8 @@ export function updateSektor3(dt: number) {
     b.lamps.forEach((l, i) => { if (i === 1) l.visible = Math.sin(t * 2.2 + b.x) > 0.55; });
     if (!live || b.told || !near(b, b.id === 'fernohr' ? 900 : 700)) continue;
     b.told = true;
-    if (b.to && TW_FUNK[b.to]) radio('TORWACHE', TW_FUNK[b.to], '#9fc8ff');
+    const an = !!b.to && G.torAn === b.to && G.time >= G.torAnT && G.time - G.torAnT < 45;      // eben durch dieses Tor gekommen (main.ts enterSector)
+    if (b.to && TW_FUNK[b.to]) radio('TORWACHE', (an && TW_ANKUNFT[b.to]) || TW_FUNK[b.to], '#9fc8ff');
     else if (b.id === 'fernohr' && !P.fernohr) { P.fernohr = 1; saveGame(); radio('FERNOHR', 'Horchposten Fernohr an Pilot. Von hier hören wir nach Osten, ins Ferrox-Gebiet. Wenn du mithören willst: Mit E spiele ich dir das Protokoll vor.', '#cfe4ff'); }
   }
   // Abhörprotokoll

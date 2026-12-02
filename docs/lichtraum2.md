@@ -222,6 +222,29 @@ Lampen, vierfache Dichte). Ein Zwischenversuch, Kleinteile im Spiel mit der Entf
 ist wieder ausgebaut; die Ursache ist beim Backen behoben. Die bräunliche Färbung des Bodens am Tor war die Spiegelung der orangen
 Leuchtstreifen: Im Hangar ist die Raumspiegelung halb so stark wie im Deck.
 
+**Flimmern am Hangarboden (1.12.2026).** Vom Stellplatz aus lag vor dem Hangartor, ab rund 50 m, ein Band aus einzelnen hellen und dunklen
+Bildpunkten am Boden, das sich bei jedem Schritt änderte (`docs/neuling-lauf.md` Nr. 24). Zwei Ursachen, beide im Material der
+beleuchteten Flächen (`l2Materials`):
+
+- **Kleinteile mit Licht je Eckpunkt.** Die Fassungen der Bodenfeuer und andere Kleinteile am Tor tragen das Licht ihrer Lampe: über 16,
+  der Boden daneben 2 bis 4. In der Ferne sind sie kleiner als ein Bildpunkt und blitzten weiß auf. Jetzt ist ihr Licht gedeckelt
+  (höchstens 4), abhängig davon, wie viel Fläche ein Bildpunkt deckt (ab 25 cm, voll ab 1,2 m) und von der Entfernung (ab 22 m, voll ab
+  42 m). Das ist kein Abdunkeln wie beim früheren Zwischenversuch: Was nicht heller als 4 ist, bleibt, wie es war. Die Schilder an den
+  Wänden (A7, B9, TOR 1) sind im Vergleichsbild unverändert lesbar; mehr Schriften habe ich nicht verglichen.
+- **Lage in der Lichtkarte am Rand der Fläche.** Mit Kantenglättung rechnet die Grafikkarte einen Bildpunkt auch, wenn nur ein Teil von
+  ihm im Dreieck liegt, und nimmt die Lage in der Mitte des Bildpunkts, also außerhalb. Bei flachem Blick lag sie um Meter neben der
+  Abwicklungsinsel und holte fremdes Licht. `vL2Uv` ist jetzt `centroid`.
+
+Gefunden mit den Prüfansichten (`deckTune.dbg.value` 1 bis 3) und zwei zusätzlichen, die wieder ausgebaut sind (welche Flächen ihr Licht
+je Eckpunkt bekommen; Stärke des Lichts in Stufen). Ausgeschlossen hatte ich vorher: Tiefenfehler, Verkleinerungsstufen und stärkere
+Filterung der Lichtkarte (beides ohne Wirkung), Fernabblendung der Leuchten, Spiegelung. Gemessen im Testfenster (1024 × 768, fünf
+Bilder mit je 6 cm Schritt, Band am Horizont): Bildpunkte, die sich von Bild zu Bild um mehr als 45 Helligkeitsstufen ändern, vorher
+rund 4.500 bis 5.200, nachher rund 2.600; der Rest sind Kanten, die sich mit dem Schritt verschieben, und die türkisen Bodenfeuer.
+
+| vorher | nachher |
+|---|---|
+| ![vorher](bilder/hangar-flimmern-vorher.jpg) | ![nachher](bilder/hangar-flimmern-nachher.jpg) |
+
 **Im Spiel** (`deck.ts`, Abschnitt „Hangar der Bastion als Lichtraum 2“): `loadHangar2` lädt den Satz im Hintergrund, erst nachdem die
 Lichträume des Decks geladen sind (beide Modelle zugleich entpackt trieben den Arbeitsspeicher auf 3,1 GB, jetzt 1,8 GB). Bis dahin
 steht der alte Hangar; ist man schon drin, tauscht der Innenraum ihn hinter der Blende aus (`HangarBuild.stale`, „Hangar wird geladen“).

@@ -14,6 +14,44 @@ const GREEN = '#9fd8a8', DIM = '#7d8d99', TXT = '#dfe7ec', TRACK = 'rgba(40,56,6
 const FONT = (w: number, s: number) => `${w} ${s}px Rajdhani, "IBM Plex Sans", sans-serif`;
 const lifeCol = (f: number) => (f < 0.3 ? RED : f < 0.6 ? AMBER : GREEN);
 const TAU = Math.PI * 2;
+// ---------- Glasstil (seit 2026-12-02, wie das Flug-HUD in hud.ts und die Randanzeigen in style.css) ----------
+// Abgerundete, leicht durchsichtige Flächen mit feiner heller Kante; Marken in Saira Condensed, Sätze in IBM Plex Sans, Tasten als Kappen.
+// Vorher: eckige dunkle Kästen, Schreibmaschinenschrift (Share Tech Mono). Die Größe folgt der Fensterbreite und der Einstellung „HUD-Größe“.
+export const F_MARKE = '"Saira Condensed", Rajdhani, sans-serif', F_TEXT = '"IBM Plex Sans", "Segoe UI", sans-serif';
+export const HELL = '#f1f6fa', MATT = 'rgba(196,211,222,.72)';
+export const randK = () => clamp(view.W / 1500, 0.9, 1.3) * clamp(settings.hud, 0.8, 1.4);
+function rr(x: number, y: number, w: number, h: number, r: number) { ux.beginPath(); if ((ux as any).roundRect) (ux as any).roundRect(x, y, w, h, r); else ux.rect(x, y, w, h); }
+/** Glasfläche */
+export function glasFlaeche(x: number, y: number, w: number, h: number, r: number) {
+  const g = ux.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(34,52,70,.62)'); g.addColorStop(0.45, 'rgba(12,21,31,.66)'); g.addColorStop(1, 'rgba(8,14,21,.7)');
+  rr(x, y, w, h, r); ux.fillStyle = g; ux.fill();
+  rr(x + 0.5, y + 0.5, w - 1, h - 1, r); ux.lineWidth = 1; ux.strokeStyle = 'rgba(190,220,240,.18)'; ux.stroke();
+}
+/** Tastenkappe; zeichnen = false misst nur. hell: gefüllt (was jetzt geht) */
+export function tastenkappe(t: string, x: number, mitteY: number, k: number, zeichnen = true, hell = false): number {
+  ux.font = `600 ${Math.round(12 * k)}px ${F_MARKE}`; (ux as any).letterSpacing = 0.6 * k + 'px';
+  const w = Math.max(19 * k, ux.measureText(t.toUpperCase()).width + 11 * k), h = 18 * k;
+  if (zeichnen) {
+    rr(x, mitteY - h / 2, w, h, 4 * k); ux.fillStyle = hell ? HELL : 'rgba(255,255,255,.1)'; ux.fill();
+    ux.lineWidth = 1; ux.strokeStyle = hell ? HELL : 'rgba(255,255,255,.3)'; ux.stroke();
+    ux.textAlign = 'center'; ux.fillStyle = hell ? '#08131d' : HELL; ux.fillText(t.toUpperCase(), x + w / 2 + 0.3 * k, mitteY + 4.2 * k);
+  }
+  (ux as any).letterSpacing = '0px'; return w;
+}
+/** Zeile auf einer Glasfläche, mittig an cx: optional Taste, dann Text. Gibt die Fläche zurück */
+export function glasZeile(cx: number, mitteY: number, text: string, k: number, taste = '', o: { groesse?: number; farbe?: string; gewicht?: number; hell?: boolean; max?: number } = {}) {
+  const fs = Math.round((o.groesse || 14) * k), font = `${o.gewicht || 500} ${fs}px ${F_TEXT}`, h = Math.round(fs * 2.05), pad = 13 * k, lu = 9 * k;
+  const kw = taste ? tastenkappe(taste, 0, 0, k, false) : 0;
+  ux.font = font; let t = text, tw = ux.measureText(t).width;
+  const max = (o.max || view.W - 40) - pad * 2 - (kw ? kw + lu : 0);
+  if (tw > max) { while (t.length > 4 && ux.measureText(t + '…').width > max) t = t.slice(0, -1); t += '…'; tw = ux.measureText(t).width; }
+  const w = pad * 2 + tw + (kw ? kw + lu : 0), x = cx - w / 2, y = mitteY - h / 2;
+  glasFlaeche(x, y, w, h, h / 2);
+  let px = x + pad;
+  if (kw) { tastenkappe(taste, px, mitteY, k, true, o.hell !== false); px += kw + lu; }
+  ux.font = font; ux.textAlign = 'left'; ux.fillStyle = o.farbe || HELL; ux.fillText(t, px, mitteY + fs * 0.34);
+  return { x, y, w, h };
+}
 
 // Symbole aus dem Lyra-Paket (asset-src/tex-world/hud_ly_…, scripts/build-lyra.mjs): weiß mit Transparenz, hier eingefärbt gezeichnet.
 // Geladen beim ersten Gebrauch; bis dahin (und wenn eines fehlt) bleibt die Anzeige ohne Symbol.
@@ -105,22 +143,24 @@ export function drawFootRing(hp: number, max: number, hurt = 0) {
 }
 
 // Aufforderung „[E] …“ in der Bildmitte unten, für Station, Planet und Mine gleich
+// Seit 2026-12-02 im Glasstil wie die Hinweiszeile im Flug (helle Tastenkappe, Satz in IBM Plex Sans); accent bleibt als Parameter, färbt aber nicht mehr.
 export function drawPrompt(text: string, accent = AMBER, y = view.H * 0.68) {
-  const W = view.W;
-  ux.save();
-  ux.font = FONT(600, 15); ux.textAlign = 'left';
-  const kw = 22, tw = ux.measureText(text).width, w = kw + 10 + tw + 24, x = W / 2 - w / 2;
-  ux.fillStyle = 'rgba(5,9,13,.78)'; ux.beginPath(); (ux as any).roundRect ? (ux as any).roundRect(x, y - 17, w, 30, 6) : ux.rect(x, y - 17, w, 30); ux.fill();
-  ux.strokeStyle = accent; ux.lineWidth = 1.2; ux.beginPath(); (ux as any).roundRect ? (ux as any).roundRect(x + 8, y - 11, kw, 18, 3) : ux.rect(x + 8, y - 11, kw, 18); ux.stroke();
-  ux.fillStyle = accent; ux.textAlign = 'center'; ux.font = FONT(700, 12); ux.fillText('E', x + 8 + kw / 2, y + 3);
-  ux.fillStyle = TXT; ux.textAlign = 'left'; ux.font = FONT(600, 15); ux.fillText(text, x + 8 + kw + 10, y + 4);
+  void accent;
+  ux.save(); ux.textBaseline = 'alphabetic';
+  glasZeile(view.W / 2, y, text, randK() * 1.1, 'E', { groesse: 14.5 });
+  ux.restore();
+}
+/** Hinweis unten in der Mitte, wenn die Maus nicht eingefangen ist (Station, Planet, Mine) */
+export function drawMausHinweis() {
+  const k = randK(); ux.save(); ux.textBaseline = 'alphabetic'; ux.globalAlpha = 0.85;
+  glasZeile(view.W / 2, view.H - 22 * k, 'Maus einfangen', k * 0.9, 'Klick', { groesse: 13, farbe: 'rgba(226,236,243,.88)', hell: false });
   ux.restore();
 }
 
 // Ortszeile oben in der Mitte (wie der Sektorname über dem Kompass im Flug)
 export function drawPlaceLine(text: string) {
   if (!text) return;
-  ux.save(); ux.textAlign = 'center'; ux.font = FONT(600, 13); (ux as any).letterSpacing = '2px';
+  ux.save(); ux.textAlign = 'center'; ux.font = `600 ${Math.round(13 * randK())}px ${F_MARKE}`; (ux as any).letterSpacing = '2px';
   ux.fillStyle = 'rgba(205,218,228,.62)'; ux.shadowColor = 'rgba(0,0,0,.8)'; ux.shadowBlur = 6; ux.fillText(text.toUpperCase(), view.W / 2, 22);
   ux.restore();
 }
@@ -130,18 +170,17 @@ export function drawPlaceLine(text: string) {
 export function drawSpeechBubble(x: number, y: number, text: string, alpha: number) {
   const W = view.W;
   ux.save();
-  ux.font = FONT(500, 14); ux.textAlign = 'left';
-  const maxW = Math.min(300, W * 0.4), lines: string[] = [];
+  const k = randK(); ux.font = `400 ${Math.round(14 * k)}px ${F_TEXT}`; ux.textAlign = 'left';
+  const maxW = Math.min(300 * k, W * 0.4), lines: string[] = [];
   let cur = '';
   for (const w of text.split(' ')) { const n = cur ? cur + ' ' + w : w; if (ux.measureText(n).width > maxW && cur) { lines.push(cur); cur = w; } else cur = n; }
   if (cur) lines.push(cur);
-  const lh = 17, bw = Math.max(...lines.map(l => ux.measureText(l).width)) + 22, bh = lines.length * lh + 12;
+  const lh = Math.round(19 * k), bw = Math.max(...lines.map(l => ux.measureText(l).width)) + 26 * k, bh = lines.length * lh + 14 * k;
   const bx = clamp(x - bw / 2, 8, W - bw - 8), by = Math.max(8, y - bh - 12), px = clamp(x, bx + 10, bx + bw - 10);
   ux.globalAlpha = clamp(alpha, 0, 1);
-  ux.fillStyle = 'rgba(8,18,28,.86)'; ux.strokeStyle = 'rgba(160,200,225,.35)'; ux.lineWidth = 1;
-  ux.beginPath(); ux.rect(bx, by, bw, bh); ux.fill(); ux.stroke();
-  ux.beginPath(); ux.moveTo(px - 6, by + bh); ux.lineTo(px, by + bh + 8); ux.lineTo(px + 6, by + bh); ux.closePath(); ux.fill();
-  ux.fillStyle = TXT;
-  lines.forEach((l, i) => ux.fillText(l, bx + 11, by + 2 + lh * (i + 1)));
+  glasFlaeche(bx, by, bw, bh, 10 * k);
+  ux.beginPath(); ux.moveTo(px - 6 * k, by + bh - 0.5); ux.lineTo(px, by + bh + 8 * k); ux.lineTo(px + 6 * k, by + bh - 0.5); ux.closePath(); ux.fillStyle = 'rgba(8,14,21,.7)'; ux.fill();
+  ux.fillStyle = 'rgba(232,240,246,.96)';
+  lines.forEach((l, i) => ux.fillText(l, bx + 13 * k, by + 3 * k + lh * (i + 1) - 4 * k));
   ux.restore();
 }

@@ -35,7 +35,8 @@ Wunsch von Face: Die Marken der Stationen sollen nur im Reisemodus erscheinen; d
   So funktionieren die Reisehilfen aus dem Spieltest (N → H, „Kurs auf …“) unverändert.
 - Die Steuerungsleiste zeigt „Umschalt · Navigationsflug: Stationsmarken, schneller“ jetzt auch, solange kein Navigationsziel gesetzt ist
   (nicht im Gefecht, nicht am Dock); im Navigationsflug „Umschalt · Navigationsflug aus“.
-- HUD-Kürzel: Tempoanzeige „m/s · NAV“, Cockpit „NAV“ / „NAVIGATION“, Statuszeile „· NAVIGATIONSFLUG“.
+- HUD: Der Modus steht seit 1.12.2026 als Wort und Farbe am Fadenkreuz und in der Modusreihe unten (siehe [flughud.md](flughud.md));
+  Cockpit weiter „NAV“ / „NAVIGATION“.
 - Das Radar zeigt die Stationen bewusst immer (so von Face bestätigt, 28.11.2026).
 
 ## Spieltest zu zweit (01.12.2026)

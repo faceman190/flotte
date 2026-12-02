@@ -10,7 +10,7 @@ import { TRADE } from '../game/trade';
 import { isOnline } from '../game/net';
 import { MINE } from '../game/mining';
 import { DUN } from '../game/dungeon';
-import { SF, navTarget, goalNav, sfBlock, sfFar } from '../game/schnellflug';
+import { SF, navTarget, goalNav, sfBlock, sfFar, sfLahm } from '../game/schnellflug';
 import { nextHop } from './hud';
 import { SECTOR } from '../data/galaxy';
 import { FOOT } from '../game/onfoot';
@@ -29,7 +29,12 @@ let last = '', t = 0;
 const tradeAsk = () => (TRADE.ask && performance.now() - TRADE.ask.at < 90000 ? TRADE.ask.name : '');
 const fresh = () => (P.playtime || 0) < 600;
 const near = (x: number, y: number, z: number, d: number) => Math.hypot(x - P.x, y - P.y, z - P.z) < d;
+// Die wichtigste Taste des Augenblicks im Flug (erste hervorgehobene Zeile): Das Flug-HUD zeigt sie in der Hinweiszeile unter dem Fadenkreuz (hud.ts).
+export let hauptZeile: Row | null = null;
+// Was das Flug-HUD seit 2026-12-01 selbst zeigt (Modusreihe, Hinweiszeile), steht nach den ersten zehn Spielminuten nicht mehr zusätzlich in der Liste
+const HUD_TASTEN = ['H', 'J', 'N', 'Umschalt', 'Rechtsklick'];
 function rowsFor(): { title: string; rows: Row[] } | null {
+  hauptZeile = null;
   const m = G.mode;
   if (G.dead) return null;
   if (m === 'walk') {
@@ -94,7 +99,11 @@ function rowsFor(): { title: string; rows: Row[] } | null {
       const nt = navTarget(), goal = nt ? null : goalNav();
       if (SF.phase === 'fly') r.push(['H', 'Schnellflug beenden', true]);
       else if (SF.phase === 'spool') r.push(['H', 'Schnellflug abbrechen', true]);
-      else if (nt && sfFar(nt)) { const b = sfBlock(); r.push(['H', b ? `Kurzsprung → ${nt.name} · ${b}` : `Kurzsprung → ${nt.name}`, !b]); }
+      // Seit 2026-12-01: Führt der Weg durch ein Feld, ist der Kurzsprung langsamer als der Navigationsflug. Dann steht Umschalt da, nicht H oder N
+      // (im Sonnenfeld hob die Leiste den Kurzsprung zur Sonnenwacht hervor: 32 s für 4,3 km; neuling-lauf.md Nr. 16)
+      else if (nt && sfFar(nt) && sfLahm(nt) && !G.cruise) r.push(['Umschalt', `Navigationsflug → ${nt.name}`, true]);
+      else if (nt && sfFar(nt)) { const b = sfBlock(); r.push(['H', b ? `Kurzsprung → ${nt.name} · ${b}` : `Kurzsprung → ${nt.name}`, !b && !sfLahm(nt)]); }
+      else if (goal && sfFar(goal) && !dock && sfLahm(goal)) { if (!G.cruise) r.push(['Umschalt', `Navigationsflug → ${goal.name}`, true]); }
       else if (goal && sfFar(goal) && !dock) r.push(['N', `Kurs auf ${goal.name} setzen`, true]);
       else if (world.def?.size && !world.stations.some(s => near(s.x, s.y, s.z, 5000)) && !foes) r.push(['N', 'Ziel im Fadenkreuz wählen'], ['H', 'Schnellflug']);
       const t = nt || goal; far = !!t && !near(t.x, t.y, t.z, t.R + 1500);
@@ -102,12 +111,14 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     if (!aufstehGrund()) r.push(['G', 'Aufstehen, Autopilot fliegt']);      // begehbare Schiffe im All (bordflug.ts)
     if (look.free) r.push(['V', 'Freie Kamera beenden', true]);
     // Seit 2026-11-28 zeigt nur der Navigationsflug die Stationsmarken: darum steht Umschalt auch da, solange kein Ziel gesetzt ist
-    if (SF.phase === 'off' && !dock && !foes && (fresh() || G.cruise || (far && !inField) || (!world.surface && !navTarget())))
+    if (SF.phase === 'off' && !dock && !foes && !r.some(q => q[0] === 'Umschalt') && (fresh() || G.cruise || (far && !inField) || (!world.surface && !navTarget())))
       r.push(['Umschalt', G.cruise ? 'Navigationsflug aus' : 'Navigationsflug: Stationsmarken, schneller']);
     if (fresh()) r.push(['B', 'Flottenband'], ['M', 'Karte']);
     if (fresh()) r.push(['K', 'Cockpit-Sicht']);
     if (!world.surface) r.push(['Alt', 'halten: alle Namen']);      // Beschriftungen im All (hud.ts, seit 2026-11-26)
-    return { title: 'Flug', rows: r.slice(0, 8) };
+    hauptZeile = r.find(q => q[2]) || null;
+    const rest = fresh() ? r : r.filter(q => q !== hauptZeile && !HUD_TASTEN.includes(q[0]));
+    return { title: 'Flug', rows: rest.slice(0, 8) };
   }
   return null;
 }

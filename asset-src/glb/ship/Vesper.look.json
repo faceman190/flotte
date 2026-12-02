@@ -1,0 +1,11 @@
+{
+ "hinweis": "Auslöser der Laufkarte (Schiffskoordinaten: Mitte im Ursprung, Nase -Z). Aus expedition-tern/vesper: Pilotensitz helper_pilot, Logbuch am Kartentisch im Salon, Scanner an der Kanzelkonsole, Bett der Suite Backbord, Spinde im Heckfoyer Backbord, Rampenschalter im Foyer am Rampenscharnier.",
+ "spots": {
+  "seat": [-0.55, -1.136, -13.68],
+  "log": [0.0, -0.686, -3.78],
+  "scanner": [0.9, -1.136, -12.9],
+  "bed": [-2.06, -0.686, 2.78],
+  "locker": [-3.6, -0.686, 7.8],
+  "ramp": [1.5, -0.686, 10.6]
+ }
+}

@@ -47,6 +47,10 @@ const RAEUME: Record<string, Raum> = {
     reihen: [{ x: 0.92, z0: 1.75, z1: 7.25 }, { x: -0.92, z0: 1.75, z1: 7.25 }] },
   Wisent: { boden: -3.78, hw: 6.3, z0: -4.0, tuer: 41.2, rampe: { y0: -3.7, z1: 50.0, y1: -10.2, hw: 3.7 }, gasse: 3.7, decke: 5.6, stell: [{ x: 0, z: 35.0 }, { x: 0, z: 26.0 }],
     reihen: [{ x: 4.95, z0: -3.4, z1: 40.5, doppel: true }, { x: -4.95, z0: -3.4, z1: 40.5, doppel: true }] },
+  // Vesper (asset-src/neu/vesper, vesper-spiel.json, Laufkarte): kein Frachtraum, nur das Heckfoyer vor der Rampe (Spinde backbord,
+  // Werkbank steuerbord). Keine Kistenreihen und kein Stellplatz; der Eintrag macht Foyer und Rampe begehbar und befahrbar.
+  Vesper: { boden: -0.686, hw: 2.6, z0: 5.92, tuer: 11.122, rampe: { y0: -0.686, z1: 17.27, y1: -3.021, hw: 1.63 }, gasse: 1.3, decke: 2.4, stell: [],
+    reihen: [] },
 };
 const STUECK = { kiste: { e: 10, l: 1.2, b: 0.8, h: 0.8, name: 'FrachtKiste' }, palette: { e: 25, l: 1.2, b: 1.2, h: 1.2, name: 'FrachtPalette' }, container: { e: 100, l: 3.0, b: 2.4, h: 2.4, name: 'FrachtContainer' } };
 type Art = keyof typeof STUECK;

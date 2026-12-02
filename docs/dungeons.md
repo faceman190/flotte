@@ -40,7 +40,7 @@ Stand Alpha 0.77 (Modelle aus Blender seit 0.77). Code: `src/game/dungeon.ts`, e
 ## Beute
 - `lootId`: Stufe nach Gefahr des Sektors, kleine Kisten bis Episch, Tresorkiste eine Stufe höher und selten Legendär.
   Vier Stücke sind ausgenommen und für feste Fundorte reserviert: `sw_lanze`, `sy_orakel`, `waffe_splitter`, `helm_kristall`.
-- Dazu Credits (Tresorkiste rund das Zehnfache) und in der Tresorkiste ein Fundstück (Relikt oder Datenkern) zum Verkaufen.
+- Dazu Credits (Tresorkiste rund das Zehnfache) und in der Tresorkiste ein Fundstück (Relikt oder Ferrox-Speicher) zum Verkaufen.
 - Ist der Rucksack voll, bleibt die Kiste zu.
 
 ## Modelle (Alpha 0.77)

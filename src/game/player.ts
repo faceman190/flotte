@@ -354,6 +354,9 @@ export function updatePickups(dt: number) {
 
 export function nearDock() {
   if (G.dead) return null;
+  // Die ersten 6 s nach dem Ablegen kein Andocken (seit 2026-12-01): Der Startpunkt liegt in der Andockzone, die Leiste bot sofort wieder
+  // „E · Andocken“ an, und wer E drückte, landete wieder (neuling-lauf.md Nr. 15)
+  if (G.time >= G.abgelegt && G.time - G.abgelegt < 6) return null;
   for (const s of world.stations) if (d3(P.x, P.y, P.z, s.dock.x, s.dock.y, s.dock.z) < 84 + stats().radius) return s;
   return null;
 }

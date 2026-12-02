@@ -22,7 +22,7 @@ import { roomName } from './mp';
 import { REP, REP_IDS, RANKS, TRUST_LV, level, nextRank, rankName, repOf, repHooks, unlocks, type RepId } from '../game/reputation';
 import { abandonMission, missionLines, missionTypeName, missionHooks } from '../game/missions';
 import { aufgabenListe, aufgabeAbbrechen } from '../game/aufgaben';
-import { storyObjective } from '../game/story';
+import { storyObjective, prologActive } from '../game/story';
 import { invApp, invPlatz, invAct } from './invApp';
 import type { ShipSlot } from '../data/gear';
 import { shipMods } from '../game/inventory';
@@ -182,9 +182,11 @@ function confirmDrop(id: string) { if (dropArm === id) { dropArm = ''; return tr
 function startApp() {
   const here = new Set(pilotsHere().map(r => r.id));
   const S = stats(), sec = SECTOR[P.sector], fac = FACTION[sec.faction], c = trackedContract();
+  // Ohne Lieferauftrag steht hier der Schritt der Geschichte (seit 2026-12-01; im Prolog stand „Kein Auftrag angenommen“, neuling-lauf.md Nr. 12)
+  const so = c ? null : storyObjective();
   const home = stationName(P.home.station).name;
   return `<div class="bgrid">
-    <div class="bcard"><h4>Pilot</h4><div class="bbig">${esc(P.name.toUpperCase())}</div><div class="bsub">Pilot der Crew</div>
+    <div class="bcard"><h4>Pilot</h4><div class="bbig">${esc(P.name.toUpperCase())}</div><div class="bsub">${prologActive() ? 'Kadett · letzter Ausbildungstag' : 'Pilot der Crew'}</div>
       <div class="row" style="margin-top:12px"><span>Credits</span><b class="amb">${fmtN(P.credits)} Cr</b></div>
       <div class="row"><span>Verdient gesamt</span><b>${fmtN(P.earned)} Cr</b></div>
       <div class="row"><span>Flugzeit</span><b>${hms(P.playtime)}</b></div>
@@ -201,7 +203,8 @@ function startApp() {
     <div class="bcard"><h4>Aktueller Auftrag</h4>${c ? `<div style="font-size:18px;font-weight:700">${itemIcon(c.item, 22)}${c.amount}× ${ITEMS[c.item].n}</div>
       <div class="row" style="margin-top:8px"><span>Ziel</span><b>${esc(c.stName)}</b></div><div class="row"><span>Sektor</span><b>${esc(SECTOR[c.sector]?.name || '')}</b></div>
       <div class="row"><span>An Bord</span><b>${Math.min(P.cargo[c.item], c.amount)}/${c.amount}</b></div>${meter(P.cargo[c.item], c.amount, 'var(--grn)')}
-      <div class="row"><span>Belohnung</span><b class="amb">${fmtN(c.reward)} Cr</b></div>` : '<p>Kein Auftrag angenommen. Aufträge gibt es am Auftragsbrett der Stationen.</p>'}
+      <div class="row"><span>Belohnung</span><b class="amb">${fmtN(c.reward)} Cr</b></div>` : so ? `<div style="font-size:17px;font-weight:700">${esc(so.title)}</div>${so.lines.filter(l => !l[2]).map(l => `<div class="row" style="margin-top:6px"><span${l[1] ? ' style="opacity:.55"' : ''}>${l[0]}</span><b class="grn">${l[1] ? '✓' : ''}</b></div>`).join('')}`
+      : '<p>Kein Auftrag angenommen. Aufträge gibt es am Auftragsbrett der Stationen.</p>'}
       <div class="btnRow" style="justify-content:flex-start"><button data-a="app" data-k="auftraege">Alle Aufträge</button></div></div>
     <div class="bcard"><h4>Piloten online</h4>${NET.status === 'online' ? NET.roster.map(r => `<div class="row" style="align-items:center"><span style="color:${r.id === NET.id ? 'var(--amb)' : 'var(--grn)'}">${esc(r.name)}${r.id === NET.id ? ' (du)' : ''}</span><b>${here.has(r.id) ? `<button class="mini" data-a="trAsk" data-k="${r.id}">Handeln</button>` : esc(roomName(r.room))}</b></div>`).join('') : '<p class="hint">Nicht mit einem Mehrspieler-Server verbunden. Verbinden: Pausenmenü → Mehrspieler.</p>'}</div>
     <div class="bcard"><h4>Ruf</h4>${REP_IDS.map(id => { const nx = nextRank(id); return `<div class="row"><span style="color:${REP[id].c}">${REP[id].n}</span><b>${esc(rankName(id))}</b></div>${meter(nx ? Math.max(0, nx.frac) * 100 : 100, 100, REP[id].c)}`; }).join('')}

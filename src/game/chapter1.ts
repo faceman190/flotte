@@ -21,7 +21,7 @@ import { talk, playScene, registerChain, st, goto, endChain, storyCtx, storyHook
 // =====================================================================================
 const SEC = 'sonnenfeld';
 const T = 'Kapitel 1 · Echo im Sonnenfeld';
-const S = { foes: [] as any[], met: false, scene: false };
+const S = { foes: [] as any[], met: false, scene: false, kern: false };
 // Gespräche in Stationen: Regel und Treffpunkt siehe settled() in story.ts und hangarSpot() in interior.ts
 const c1 = () => (st().c1 = st().c1 || {});
 const here = () => !!world.def && world.def.id === SEC && !world.surface;
@@ -34,6 +34,11 @@ function places() {
   if (!d.pts || !d.frag) {
     const f = SECTOR[SEC].fields[0], [cx, cy, cz] = f.pos, r = f.r;
     d.pts = [0, 1, 2].map(i => { const a = 0.4 + i * 2.1; return [Math.round(cx + Math.cos(a) * r * 1.15), Math.round(cy + (i - 1) * 90), Math.round(cz + Math.sin(a) * r * 1.15)]; });
+    // Reihenfolge nach dem Weg (seit 2026-12-01): von der Sonnenwacht zum nächsten Punkt, von dort wieder zum nächsten. Vorher lag Peilpunkt 1 bei 3,8 km und
+    // Peilpunkt 2 bei 1,0 km von der Station: hinaus, zurück und wieder hinaus (neuling-lauf.md Nr. 17)
+    { const rest = d.pts, weg: number[][] = []; let at: number[] = SECTOR[SEC].stations[0]?.pos || [0, 0, 0];
+      while (rest.length) { rest.sort((a, b) => d3(a[0], a[1], a[2], at[0], at[1], at[2]) - d3(b[0], b[1], b[2], at[0], at[1], at[2])); at = rest.shift()!; weg.push(at); }
+      d.pts = weg; }
     d.frag = [cx + Math.round(r * 0.18), cy - 40, cz - Math.round(r * 0.12)];
     d.pi = 0;
   }
@@ -140,15 +145,25 @@ const STEPS: Step[] = [
   },
   { // 6: Datenkern bergen
     title: 'Kapitel 1 · Der Datenkern',
-    enter: () => talk(['TAMM', 'Sie sind weg. Das Licht im Kernstück … es pulsiert im Takt des Signals. Flieg hinein, deine Bergungsklammer kann den Kern lösen.']),
-    lines: () => { if (!here()) return [routeLine()]; const f = places().frag; return [[`In den Lichtkern fliegen · <b>${fmtDist(d3(f[0], f[1], f[2], P.x, P.y, P.z))}</b>`, false, false]]; },
-    done: () => { if (!here()) return false; const f = places().frag; if (d3(f[0], f[1], f[2], P.x, P.y, P.z) > 55) return false; burst(f[0], f[1], f[2], '#fff2c0', 80, 120, 1.6); snd(300, 0.8, 'sine', 0.06, 900); talk(['TAMM', 'Kern gelöst! Das Licht ist aus. Und das Signal … ist still. Bring ihn zur Bastion, schnell.']); return true; },
-    markers: () => { if (!here()) return []; const f = places().frag; return [{ x: f[0], y: f[1], z: f[2], label: 'DATENKERN', col: '#fff2c0', big: true }]; },
+    enter: () => { S.kern = false; talk(['TAMM', 'Sie sind weg. Das Licht im Kernstück … es pulsiert im Takt des Signals. Flieg hinein, deine Bergungsklammer kann den Kern lösen.']); },
+    lines: () => { if (!here()) return [routeLine()]; const f = places().frag; return [[S.kern ? 'Datenkern geborgen' : `In den Lichtkern fliegen · <b>${fmtDist(d3(f[0], f[1], f[2], P.x, P.y, P.z))}</b>`, S.kern, false]]; },
+    // Der Schritt wartet, bis Tamm ausgeredet hat (seit 2026-12-01). Vorher stand ihr „Kern gelöst! … Bring ihn zur Bastion, schnell.“ 1,2 s,
+    // dann verdrängte sie Hollwegs Zeile aus dem nächsten Schritt (neuling-lauf.md Nr. 20).
+    done: () => {
+      if (!S.kern) {
+        if (!here()) return false;
+        const f = places().frag; if (d3(f[0], f[1], f[2], P.x, P.y, P.z) > 55) return false;
+        S.kern = true; burst(f[0], f[1], f[2], '#fff2c0', 80, 120, 1.6); snd(300, 0.8, 'sine', 0.06, 900);
+        talk(['TAMM', 'Kern gelöst! Das Licht ist aus. Und das Signal … ist still. Bring ihn zur Bastion, schnell.']);
+      }
+      return !dialogBusy();
+    },
+    markers: () => { if (!here() || S.kern) return []; const f = places().frag; return [{ x: f[0], y: f[1], z: f[2], label: 'DATENKERN', col: '#fff2c0', big: true }]; },
   },
   { // 7: zurück zur Bastion
     title: 'Kapitel 1 · Heimkehr',
     enter: () => { talk(['HOLLWEG', 'Gute Arbeit. Bring den Kern zur Bastion. Krull und Roth sind schon unterwegs, und keine von beiden ist gut gelaunt.']); route('heimstatt'); },
-    lines: () => [P.sector === 'heimstatt' && !world.surface ? ['An der <b>Bastion</b> andocken · E', false, false] : [`Springe nach <b>Heimstatt</b>${P.route === 'heimstatt' ? ' · Route gesetzt' : ''}`, false, false]],
+    lines: () => [P.sector === 'heimstatt' && !world.surface ? ['An der <b>Bastion</b> andocken · E', false, false] : [`Springe nach <b>Heimstatt</b>${P.route === 'heimstatt' ? ' · Route steht, <b>J</b> springt' : ''}`, false, false]],
     done: () => docked('bastion'),
     markers: () => { const b = world.stations.find(s => s.id === 'bastion'); return b ? [{ x: b.dock.x, y: b.dock.y, z: b.dock.z, label: 'BASTION · ANDOCKEN', col: '#ffb347', big: true }] : []; },
   },
@@ -166,7 +181,7 @@ const STEPS: Step[] = [
       storyNpc('Roth', 'Grenzwacht', say, go, '#f2d36b', { x: hx + 2.6, z: hz + 1.2 }, { model: 'roth' });
     },
     lines: () => {
-      if (!(IN.active && docked('bastion'))) return [P.sector === 'heimstatt' && !world.surface ? ['An der <b>Bastion</b> andocken · E', false, false] : [`Springe nach <b>Heimstatt</b>${P.route === 'heimstatt' ? ' · Route gesetzt' : ''}`, false, false]];
+      if (!(IN.active && docked('bastion'))) return [P.sector === 'heimstatt' && !world.surface ? ['An der <b>Bastion</b> andocken · E', false, false] : [`Springe nach <b>Heimstatt</b>${P.route === 'heimstatt' ? ' · Route steht, <b>J</b> springt' : ''}`, false, false]];
       return [['Aussteigen und zu <b>Ratsherr Hollweg</b> gehen', S.scene || nearNpc('Hollweg'), false], ['Zur Auswertung dazutreten · <b>E</b>', S.scene, false]];
     },
     done: () => false,
@@ -241,7 +256,7 @@ export function updateChapter1(dt: number) {
   const s = P.story, v = s?.ch1, show = !!s && here() && (v === 'done' || (typeof v === 'number' && v >= 4));
   if (!show) { if (frag) dropFragment(); return; }
   if (!frag) buildFragment(places().frag);
-  const lit = v !== 'done' && (typeof v === 'number' && v <= 6);
+  const lit = v !== 'done' && (typeof v === 'number' && v <= 6) && !(v === 6 && S.kern);      // „Das Licht ist aus“, sobald der Kern gelöst ist
   const pulse = 0.75 + Math.sin(G.time * 3.2) * 0.25;
   frag!.core.visible = lit; frag!.light.visible = lit;
   if (lit) { frag!.core.scale.setScalar(110 * pulse + 20); frag!.light.rotation.y += dt * 0.8; }

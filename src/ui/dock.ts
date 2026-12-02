@@ -44,8 +44,9 @@ let launched = false;   // der Startablauf im Hangar ist durch: jetzt wirklich a
 // Auswahl in den Terminals: gilt, solange ein Terminal offen ist
 const cart = { sell: {} as Partial<Record<ItemId, number>>, buy: {} as Partial<Record<ItemId, number>> };
 let refSel: Partial<Record<ItemId, number>> = {};      // Raffinerie: gewählte Chargen je Rohstoff
+let wkShip = 0;      // Werkstatt: gewähltes Schiff (uid eines abgestellten Schiffs dieser Station, 0 = das aktive)
 let selShip: ShipId | null = null, selUp: UpgId | null = null, selFz: FzId | null = null;      // selFz: in der Werft ein Bodenfahrzeug gewählt (statt eines Schiffs)
-const resetSel = () => { cart.sell = {}; cart.buy = {}; refSel = {}; selShip = null; selUp = null; selFz = null; shop.mode = 'kauf'; shop.cat = 'alle'; shop.sub = ''; shop.q = ''; shop.sel = ''; shop.probe = false; shop.nurSpind = false; };
+const resetSel = () => { cart.sell = {}; cart.buy = {}; refSel = {}; selShip = null; selUp = null; selFz = null; wkShip = 0; shop.mode = 'kauf'; shop.cat = 'alle'; shop.sub = ''; shop.q = ''; shop.sel = ''; shop.probe = false; shop.nurSpind = false; };
 
 const CHARGE_COST = 40, PAINT_COST = 250;
 // Servicepreise (Flottenrat-Rang gibt Rabatt, Misstrauen kostet Aufschlag)
@@ -108,6 +109,7 @@ export function undock() {
   document.body.classList.add('playing');
   G.mode = 'play';
   G.dockedAt = null;
+  G.abgelegt = G.time;
   const r = stats().radius;
   placePlayer(s.launch.x - Math.sin(s.launch.yaw) * r * 2, s.launch.y, s.launch.z - Math.cos(s.launch.yaw) * r * 2, s.launch.yaw, 140);
   centerMouse();
@@ -118,6 +120,19 @@ export function undock() {
 }
 
 function upgrade(k: UpgId) {
+  // Abgestelltes Schiff dieser Station (seit 2026-12-01, Wunsch des Nutzers: in der Werkstatt alle Schiffe aus dem Hangar ausbauen)
+  const rec = wkShip ? shipsAt(st().id).find(r => r.uid === wkShip) : null;
+  if (rec) {
+    const l0 = rec.up[k] || 0, c0 = upCost(l0, rec.cls);
+    if (l0 >= MAXLV || P.credits < c0) return;
+    const vor = computeStats(rec.cls, rec.up as Up, shipMods(rec.gear));
+    P.credits -= c0; rec.up[k] = l0 + 1;
+    const nach = computeStats(rec.cls, rec.up as Up, shipMods(rec.gear));
+    if (k === 'hull') rec.hull = Math.min(nach.maxHull, rec.hull + (nach.maxHull - vor.maxHull));
+    note = `${UPG[k].n} der ${rec.name} auf Stufe ${rec.up[k]} ausgebaut.`;
+    snd(500, 0.25, 'triangle', 0.06, 500);
+    return;
+  }
   const l = P.up[k], c = upCost(l, P.cls);
   if (l >= MAXLV || P.credits < c) return;
   const before = stats();
@@ -339,21 +354,27 @@ function vWerftFz(nav: string, k: FzId): View {
 
 // ---------- Werkstatt: Ausbaustufen ----------
 function vWerkstatt(): View {
-  const ks = upgFor(P.cls);
-  if (!selUp || !ks.includes(selUp)) selUp = ks.find(k => P.up[k] < MAXLV) || ks[0];
-  const sel = selUp, u = UPG[sel], l = P.up[sel], mx = l >= MAXLV, c = upCost(l, P.cls);
-  const nowS = computeStats(P.cls, P.up as Up, shipMods(P.shipGear)), next = computeStats(P.cls, { ...P.up, [sel]: l + 1 } as Up, shipMods(P.shipGear));
-  let h = `<section class="pn"><div class="rh gU"><span>Kürzel</span><span>System</span><span>Ausbau</span><span>Stand</span><span class="r">Nächste Stufe</span></div>`;
+  // Schiffswahl (seit 2026-12-01): das aktive Schiff und alle, die an dieser Station im Hangar stehen. Vorher ließ sich nur das aktive ausbauen;
+  // für jedes andere musste man erst umsteigen.
+  const hier = shipsAt(st().id), rec = wkShip ? hier.find(r => r.uid === wkShip) || null : null;
+  if (!rec) wkShip = 0;
+  const cls = rec ? rec.cls : P.cls, up = (rec ? rec.up : P.up) as Record<UpgId, number>, gear = rec ? rec.gear : P.shipGear, name = rec ? rec.name : P.shipName;
+  const ks = upgFor(cls);
+  if (!selUp || !ks.includes(selUp)) selUp = ks.find(k => (up[k] || 0) < MAXLV) || ks[0];
+  const sel = selUp, u = UPG[sel], l = up[sel] || 0, mx = l >= MAXLV, c = upCost(l, cls);
+  const nowS = computeStats(cls, up as Up, shipMods(gear)), next = computeStats(cls, { ...up, [sel]: l + 1 } as Up, shipMods(gear));
+  const wahl = hier.length ? `<p class="lb">Schiff</p><div class="paints" style="margin-bottom:12px"><button data-a="wkship" data-n="0" class="${rec ? '' : 'on'}">${esc(P.shipName)} · aktiv</button>${hier.map(r => `<button data-a="wkship" data-n="${r.uid}" class="${rec === r ? 'on' : ''}">${esc(r.name)}${r.name === SHIPS[r.cls].n ? '' : ` · ${SHIPS[r.cls].n}`}</button>`).join('')}</div>` : '';
+  let h = `<section class="pn">${wahl}<div class="rh gU"><span>Kürzel</span><span>System</span><span>Ausbau</span><span>Stand</span><span class="r">Nächste Stufe</span></div>`;
   for (const k of ks) {
-    const lv = P.up[k], full = lv >= MAXLV, cost = upCost(lv, P.cls);
+    const lv = up[k] || 0, full = lv >= MAXLV, cost = upCost(lv, cls);
     h += `<button class="row gU ${k === sel ? 'sel' : ''}" data-a="upsel" data-k="${k}" ${k === sel ? 'aria-current="true"' : ''}><span class="mo dim">${UPG[k].s}</span><span><b>${UPG[k].n}</b></span>${pips(lv, k === sel)}<span class="mo">Stufe ${lv} / ${MAXLV}</span><span class="r mo ${full ? 'dim' : P.credits < cost ? 'dn' : 'hi'}">${full ? 'voll ausgebaut' : fmtN(cost) + ' Cr'}</span></button>`;
   }
   h += `</section><aside class="pn"><p class="lb">Ausgewählt</p><h2>${u.n}</h2>
     <div class="box"><p class="lb">Jetzt · Stufe ${l}</p><p class="hi">${u.d(nowS)}</p></div>
     ${mx ? '<p class="hint">Dieses System ist voll ausgebaut.</p>' : `<div class="box"><p class="lb up">Danach · Stufe ${l + 1}</p><p class="up">${u.d(next)}</p></div>`}
-    <div class="act">${line('Gilt nur für dieses Schiff', esc(P.shipName))}${mx ? '' : line('Credits danach', `${fmtN(P.credits - c)} Cr`, P.credits < c ? 'dn' : '')}
+    <div class="act">${line('Gilt nur für dieses Schiff', esc(name) + (rec ? ' (im Hangar)' : ''))}${mx ? '' : line('Credits danach', `${fmtN(P.credits - c)} Cr`, P.credits < c ? 'dn' : '')}
     <button class="pri big" data-a="up" data-k="${sel}" ${mx || P.credits < c ? 'disabled' : ''}><span>${mx ? 'Voll ausgebaut' : 'Ausbauen'}</span><span class="mo">${mx ? '' : fmtN(c) + ' Cr'}</span></button></div></aside>`;
-  return { k: kpi('Credits', `${fmtN(P.credits)} Cr`) + kpi('Schiff', `${esc(P.shipName)}`), cols: 'minmax(0,1fr) 400px', h };
+  return { k: kpi('Credits', `${fmtN(P.credits)} Cr`) + kpi('Schiff', `${esc(name)}`), cols: 'minmax(0,1fr) 400px', h };
 }
 
 // ---------- Service: Reparatur und Munition ----------
@@ -724,6 +745,7 @@ $('dockCard').addEventListener('click', e => {
   if (a === 'holfz') { note = fzAbholen(normFz(k), st().id); snd(500, 0.3, 'triangle', 0.04, 200); }
   if (a === 'ladefz') { note = fzVerladen(normFz(k), st().id); snd(500, 0.3, 'triangle', 0.04, 200); }
   if (a === 'upsel') selUp = k as UpgId;
+  if (a === 'wkship') { wkShip = n; selUp = null; snd(700, 0.04, 'sine', 0.025, 200); }
   if (a === 'shmode' && shop.nurSpind && k === 'kauf') return;
   if (a === 'shmode') { shop.mode = k; shop.sel = ''; shop.probe = false; snd(700, 0.04, 'sine', 0.025, 200); }
   if (a === 'shsel') { shop.sel = k; snd(800, 0.05, 'sine', 0.03, 200); }

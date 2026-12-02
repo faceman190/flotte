@@ -338,7 +338,11 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
       Object.assign(sh.uniforms, U);
       sh.uniforms.bkLight = LIGHT; sh.uniforms.lmCap = LMCAP; sh.uniforms.lmShadeK = LMSHADE; sh.uniforms.lmSpec = LMSPEC; sh.uniforms.l2Dbg = L2DBG;
       sh.uniforms.l2Lit = { value: lit }; sh.uniforms.l2NoiseA = { value: nA }; sh.uniforms.l2NoiseN = { value: nN };
-      const VAR = 'varying vec3 vL2P; varying vec3 vL2N; varying vec2 vL2Uv; varying vec3 vL2X; varying vec3 vL2Y; varying vec3 vL2Z;';
+      // vL2Uv als centroid (seit 2026-12-01): Mit Kantenglättung rechnet die Grafikkarte einen Bildpunkt auch dann, wenn nur ein Teil von ihm im Dreieck
+      // liegt, und nimmt die Werte in der Mitte des Bildpunkts, also außerhalb des Dreiecks. Am Rand einer Abwicklungsinsel landet die Lage in der
+      // Lichtkarte dann neben der Insel, bei flachem Blick auf den Hangarboden um Meter: Der Bildpunkt holt sich das Licht einer fremden Fläche. Das
+      // waren die hellen und dunklen Striche im flimmernden Band am Boden vor dem Hangartor (neuling-lauf.md Nr. 24). centroid nimmt die Lage innerhalb des Dreiecks.
+      const VAR = 'varying vec3 vL2P; varying vec3 vL2N; centroid varying vec2 vL2Uv; varying vec3 vL2X; varying vec3 vL2Y; varying vec3 vL2Z;';
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VAR)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL2P = position; vL2N = normal; vL2Uv = uv; vL2X = normalMatrix * vec3(1.0, 0.0, 0.0); vL2Y = normalMatrix * vec3(0.0, 1.0, 0.0); vL2Z = normalMatrix * vec3(0.0, 0.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
@@ -371,6 +375,12 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
           '#include <lights_fragment_end>',
           'reflectedLight.directDiffuse = vec3(0.0); reflectedLight.directSpecular *= lmSpec;',
           'vec3 l2I = vL2Uv.x < -0.5 ? vColor.rgb : texture2D(l2Lit, vL2Uv).rgb; l2I *= l2I; l2I = l2I / max(vec3(0.02), 1.0 - l2I);',
+          // Kleinteile mit Licht je Eckpunkt (uv.x = -1) in der Ferne deckeln (seit 2026-12-01). Die Fassungen der Bodenfeuer vor dem Hangartor tragen das
+          // Licht ihrer Lampe: über 16, der Boden daneben 2 bis 4. Bei flachem Blick deckt ein Bildpunkt dort über einen Meter Fläche; traf er eine
+          // Fassung, blitzte er weiß auf, einen Schritt weiter nicht mehr (das Flimmern aus neuling-lauf.md Nr. 24). Die Grenze hängt daran, wie viel
+          // Fläche ein Bildpunkt deckt (l2pw in Metern: unter 25 cm unverändert, ab 1,2 m höchstens 4), und an der Entfernung (ab 22 m, voll ab 42 m):
+          // Die senkrechten Ränder der Fassungen decken wenig Fläche und blitzten weiter. Was nicht heller als 4 ist, bleibt überall unverändert.
+          'if (vL2Uv.x < -0.5) { float l2pw = max(length(dFdx(vL2P)), length(dFdy(vL2P))); float l2cap = 4.0 / max(0.004, max(smoothstep(0.25, 1.2, l2pw), smoothstep(22.0, 42.0, length(vViewPosition)))); l2I *= min(1.0, l2cap / max(0.001, max(l2I.r, max(l2I.g, l2I.b)))); }',
           'vec3 l2R = l2alb * (1.0 - 0.15 * l2metal) * l2I * bkLight;',
           'l2R *= min(1.0, ' + LM_MAX.toFixed(2) + ' * lmCap / max(0.001, max(l2R.r, max(l2R.g, l2R.b))));',
           'totalEmissiveRadiance = l2R * lmShade;',
@@ -1238,7 +1248,9 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
     const pts: number[][] = [[bx, by]];
     for (let q = zb; q !== za;) { const [p, at] = from.get(q)!; pts.unshift(at); q = p; }
     let d = 0, cx = ax, cy = ay, next: number[] | null = null;
-    for (const p of pts) { const l = Math.hypot(p[0] - cx, p[1] - cy); if (!next && l > 1.5) next = p; d += l; cx = p[0]; cy = p[1]; }
+    // Ein Tor gilt als durchschritten, wenn man dem Punkt dahinter schon näher ist als das Tor selbst (seit 2026-12-01: Kurz hinter der Tür des
+    // Handelskontors zeigte der Wegweiser zurück auf die Tür, bis man in der Zone des Raums stand)
+    pts.forEach((p, i) => { const l = Math.hypot(p[0] - cx, p[1] - cy), q = pts[i + 1], durch = i === 0 && !!q && Math.hypot(q[0] - ax, q[1] - ay) < Math.hypot(q[0] - p[0], q[1] - p[1]); if (!next && l > 1.5 && !durch) next = p; d += l; cx = p[0]; cy = p[1]; });
     const n = next || [bx, by];
     return { x: gx(n[1]), z: gz(n[0]), d };
   };

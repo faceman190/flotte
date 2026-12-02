@@ -39,7 +39,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(95,208,255,.25);border-radius:4px}::-webkit-scrollbar-thumb:hover{background:rgba(95,208,255,.45)}
 
 /* ---------- Holo-Flächen: dunkles Glas, feine Cyan-Kante, leichtes Leuchten ---------- */
-.panel,.card,#prompt,.rl,.holo,#mapSide,#ctrlP{
+.panel,.card,#prompt,#mapSide{
   background:var(--holoBg);
   border:1px solid var(--line);
   -webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);
@@ -64,40 +64,73 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
 #banner::after{content:'';display:block;height:1px;margin:10px auto 0;width:60%;background:linear-gradient(90deg,transparent,var(--acc),transparent);opacity:.6}
 @keyframes bannerIn{from{letter-spacing:30px;opacity:0}to{letter-spacing:14px;opacity:1}}
 
-/* rechts oben: Aufgaben und Funk */
-#objP{position:fixed;top:12px;right:12px;width:min(360px,34vw);display:flex;flex-direction:column;gap:8px;pointer-events:none;transform-origin:top right}
-.holo{padding:10px 14px 10px;position:relative;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
-.holo::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--acc),transparent)}
-#objBox .ot{font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--txt);font-size:15px;margin-bottom:6px}
-.obj{display:flex;gap:9px;align-items:flex-start;font-size:14px;font-weight:600;margin:4px 0;color:var(--acc)}
-.obj i{flex:none;width:9px;height:9px;margin-top:5px;border:1.5px solid currentColor;transform:rotate(45deg)}
-.obj.done{color:var(--grn)}.obj.done i{background:currentColor}
-.obj.sub{color:var(--mut);font-weight:500;font-size:13px;margin-left:18px;margin-top:-2px}
-.obj b{font-family:var(--mono);font-weight:400;color:var(--txt)}
-#radio{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:500}
-.rl{border-left:2px solid var(--acc);padding:6px 12px;transition:opacity .6s;animation:slideInR .35s ease-out;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
-.rl b{display:block;margin-bottom:1px;letter-spacing:2px;font-weight:700;font-size:11px;text-transform:uppercase}
-@keyframes slideInR{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+/* rechts oben: Aufgaben und Funk · links unten: Steuerung.
+   Seit 2026-12-02 im Stil des Flug-HUD (hud.ts, „zweite Fassung“): abgerundete, halbtransparente Flächen ohne Rahmen und ohne Eckschnitt;
+   Marken in Saira Condensed (gesperrt, klein), Sätze in IBM Plex Sans in normaler Schreibung, Zahlen in Rajdhani; Tasten als Tastenkappen.
+   Vorher: eckige Glaskästen mit Cyan-Rahmen und Schreibmaschinenschrift. */
+:root{--hf:rgba(8,14,21,.58);--hHell:#f1f6fa;--hMatt:rgba(196,211,222,.72);--hZiel:#ffcf70;
+  --fMarke:'Saira Condensed',Rajdhani,sans-serif;--fText:'IBM Plex Sans','Segoe UI',sans-serif;--fZahl:Rajdhani,'IBM Plex Sans',sans-serif;
+  /* Glasfläche wie im Glascockpit (seit 2026-12-02, zweite Runde): leicht durchsichtig, oben etwas heller, feine helle Kante. Dieselbe Fläche zeichnet hud.ts (glas) für Radar und Werkzeugplätze. */
+  --glas:linear-gradient(180deg,rgba(34,52,70,.46),rgba(12,21,31,.5) 40%,rgba(8,14,21,.56));--glasRand:1px solid rgba(190,220,240,.16)}
+.holo,.rl,#ctrlP,#chatWin,#dlg,#netBar{background:var(--glas);border:var(--glasRand);border-radius:12px;-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15)}
+/* Größe (zweite Runde, Rückmeldung bei 1920 × 1080: „alles bisschen zu klein am Rand“): Die Schrift wächst mit der Fensterbreite,
+   bei 1024 wie bisher (13,5 px), bei 1920 rund ein Fünftel größer (16,5 px). Alle Maße darunter in em. */
+#objP{position:fixed;top:14px;right:14px;width:clamp(340px,23.5vw,470px);font-size:clamp(13.5px,.86vw,17.5px);display:flex;flex-direction:column;gap:8px;pointer-events:none;transform-origin:top right}
+.holo{position:relative;padding:.8em 1.1em .75em 1.1em}
+.holo .ot{display:flex;align-items:center;gap:.6em;font:600 .9em var(--fMarke);letter-spacing:.13em;text-transform:uppercase;color:var(--hMatt);margin-bottom:.55em}
+.holo .ot::before{content:'';flex:none;width:1.15em;height:2px;border-radius:1px;background:var(--hZiel)}
+.obj{display:flex;gap:.65em;align-items:flex-start;font:400 1em/1.38 var(--fText);margin:.36em 0;color:rgba(232,240,246,.95)}
+.obj i{flex:none;box-sizing:border-box;width:.6em;height:.6em;margin-top:.4em;border:1.5px solid var(--hZiel);border-radius:50%}
+.obj.done{color:rgba(196,211,222,.62)}.obj.done i{background:#9be3ad;border-color:#9be3ad}
+.obj.sub{color:var(--hMatt);font-size:.93em;margin:-.15em 0 .36em 1.35em}
+.obj b{font-weight:600;color:var(--hHell)}
+.obj.sub b{color:rgba(226,236,243,.92)}
+/* Funk: eine Fläche je Meldung, links ein Strich in der Farbe des Sprechers (--c, radio.ts); ältere Meldungen treten zurück */
+#radio{display:flex;flex-direction:column;gap:6px}
+.rl{position:relative;padding:.52em 1em .58em 1.4em;font:400 1em/1.38 var(--fText);color:rgba(232,240,246,.95);transition:opacity .6s;animation:rlIn .4s ease-out}
+.rl::before{content:'';position:absolute;left:.66em;top:.66em;bottom:.66em;width:2px;border-radius:1px;background:var(--c,#6cc4ff)}
+.rl::after{content:'';position:absolute;inset:0;border-radius:inherit;background:rgba(120,170,210,.2);opacity:0;animation:rlNeu 1.6s ease-out;pointer-events:none}
+.rl b{display:block;margin-bottom:1px;font:600 .82em var(--fMarke);letter-spacing:.13em;text-transform:uppercase;color:var(--c,#6cc4ff)}
+#radio .rl:nth-last-child(2){opacity:.8}#radio .rl:nth-last-child(3){opacity:.62}#radio .rl:nth-last-child(n+4){opacity:.46}
+@keyframes rlIn{from{transform:translateX(18px);opacity:0}to{transform:none}}
+@keyframes rlNeu{from{opacity:1}to{opacity:0}}
+/* kleine Fenster: höchstens drei Funkmeldungen, sonst reicht der Stapel bis ins Chatfenster und an die Werte am Fadenkreuz */
+@media (max-height:850px),(max-width:1250px){#radio .rl:nth-last-child(n+4){display:none}}
 
 /* links unten: Steuerung je nach Lage */
-#ctrlP{position:fixed;left:12px;bottom:12px;padding:8px 12px 8px;pointer-events:none;font-size:13px;min-width:200px;transform-origin:bottom left;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
-#ctrlP .ct{font-size:11px;letter-spacing:3px;color:var(--acc);font-weight:700;margin-bottom:5px;text-transform:uppercase}
-#ctrlP .cr{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:3px 0;color:var(--txt);font-weight:600}
-#ctrlP .cr kbd{justify-self:start}
-#ctrlP .cr.hi{color:var(--acc)}
-#ctrlP .cr.hi kbd{background:var(--acc);color:#04121c;animation:kpulse 1.4s ease-in-out infinite}
+#ctrlP{position:fixed;left:14px;bottom:14px;max-width:min(34vw,30em);font-size:clamp(14px,1.02vw,22px);display:grid;grid-template-columns:auto 1fr;gap:.4em .7em;align-items:center;padding:.7em 1.15em .78em .85em;pointer-events:none;transform-origin:bottom left}
+#ctrlP .ct{grid-column:1/-1;font:600 .85em var(--fMarke);letter-spacing:.16em;text-transform:uppercase;color:var(--hMatt);margin:0 0 .1em .15em}
+#ctrlP .cr{display:contents;font:400 1em/1.25 var(--fText);color:rgba(226,236,243,.92)}      /* Zeilen im gemeinsamen Raster: Kappen rechtsbündig an den Texten, Texte in einer Flucht */
+#ctrlP .cr kbd{justify-self:end;box-sizing:border-box;min-width:1.7em;padding:.24em .5em .2em;border-radius:.34em;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);box-shadow:none;
+  font:600 .9em/1 var(--fMarke);letter-spacing:.05em;text-transform:uppercase;color:var(--hHell);white-space:nowrap}
+#ctrlP .cr.hi{color:var(--hHell);font-weight:500}
+#ctrlP .cr.hi kbd{background:var(--hHell);border-color:var(--hHell);color:#08131d;animation:kappePuls 1.6s ease-in-out infinite}
+@keyframes kappePuls{50%{box-shadow:0 0 0 3px rgba(241,246,250,.2)}}
+/* schmale Fenster: Die Liste läge sonst auf der Modusreihe des Flug-HUD (unten Mitte); dort rückt sie darüber */
+@media (max-width:1250px){body:not(.cockpit) #hud:not(.hidden)~#ctrlP{bottom:62px}}
 @keyframes kpulse{50%{box-shadow:0 0 12px var(--acc)}}
 
-#netBar{position:fixed;top:12px;left:16px;z-index:15;pointer-events:none;font:600 12px var(--ui);letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;background:rgba(6,16,26,.62);border-left:2px solid var(--mut);color:var(--mut);text-shadow:0 0 6px #000}
-#netBar.on{border-color:#7fe0a0;color:#cfeedd}#netBar.on b{color:#7fe0a0}
-#netBar.warn{border-color:#ffb347;color:#ffd9a0}#netBar.bad{border-color:#ff6b5b;color:#ffb0a8}
-#netBar .h{color:var(--mut);font-weight:500;letter-spacing:.5px;text-transform:none;margin-left:8px}
+/* Mehrspieler-Zeile links oben: seit 2026-12-02 eine kleine Glasfläche, der Punkt vorn trägt den Zustand */
+#netBar{position:fixed;top:14px;left:14px;z-index:15;pointer-events:none;font:600 11.5px var(--fMarke);letter-spacing:1.4px;text-transform:uppercase;padding:5px 12px 5px 11px;border-radius:999px!important;color:var(--hMatt)}
+#netBar.on{color:#d6f0e0}#netBar.on b{color:#9be3ad}
+#netBar.warn{color:#ffd9a0}#netBar.bad{color:#ffb0a8}
+#netBar .h{font:400 12px var(--fText);color:rgba(196,211,222,.6);letter-spacing:0;text-transform:none;margin-left:9px}
 body.netbar #crPop{top:44px}
-#chatLog{position:fixed;left:16px;top:80px;z-index:15;width:min(440px,42vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
-.cl{background:rgba(6,16,26,.72);border-left:2px solid #7fe0a0;padding:5px 10px;font-size:14px;line-height:1.35;color:var(--txt);transition:opacity .6s;animation:slideInL .3s ease-out;text-shadow:0 0 4px #000;overflow-wrap:anywhere}
-.cl b{color:#7fe0a0;margin-right:6px}.cl.me{border-color:#ffb347}.cl.me b{color:#ffb347}.cl.sys{border-color:var(--mut)}.cl.sys b{color:var(--mut)}
-@keyframes slideInL{from{transform:translateX(-18px);opacity:0}to{transform:none;opacity:1}}
-#chatIn{position:fixed;left:12px;bottom:12px;width:min(520px,calc(100vw - 24px));z-index:20;background:rgba(6,16,26,.92);border:1px solid var(--acc);box-shadow:0 0 16px rgba(95,208,255,.25);font-size:15px}
+/* Chat (seit 2026-12-02): kleines Glasfenster rechts in der Mitte. Es erscheint, wenn eine Zeile kommt oder man schreibt (Enter), und
+   verschwindet, wenn die letzte Zeile nach 15 s ausgeblendet ist. Vorher: Zeilen links oben, Eingabe über die ganze Breite links unten. */
+#chatWin{position:fixed;right:14px;top:56%;transform:translateY(-50%);z-index:20;width:clamp(300px,21vw,420px);font-size:clamp(13.5px,.84vw,17px);padding:.7em .9em .8em 1em;pointer-events:none;animation:chatAuf .3s ease-out}
+@keyframes chatAuf{from{opacity:0;transform:translate(18px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+#chatWin:not(:has(.cl)):has(#chatIn.hidden){display:none}
+#chatWin .ct{display:flex;align-items:center;gap:.6em;font:600 .85em var(--fMarke);letter-spacing:.16em;text-transform:uppercase;color:var(--hMatt);margin-bottom:.45em}
+#chatWin .ct::before{content:'';flex:none;width:1.15em;height:2px;border-radius:1px;background:#9be3ad}
+#chatLog{display:flex;flex-direction:column;gap:.34em}
+.cl{font:400 1em/1.38 var(--fText);color:rgba(232,240,246,.95);transition:opacity .6s;animation:rlIn .3s ease-out;overflow-wrap:anywhere}
+.cl b{font:600 .82em var(--fMarke);letter-spacing:.13em;text-transform:uppercase;color:#9be3ad;margin-right:.6em}.cl.me b{color:var(--hZiel)}.cl.sys b{color:var(--hMatt)}
+#chatIn{display:block;box-sizing:border-box;width:100%;margin-top:.6em;padding:.45em .7em;pointer-events:auto;font:400 1em var(--fText);color:var(--hHell);background:rgba(4,9,14,.5);border:1px solid rgba(255,255,255,.3);border-radius:.5em;outline:none;box-shadow:none}
+#chatIn:focus{border-color:rgba(241,246,250,.6);box-shadow:none}
+#chatIn::placeholder{color:rgba(196,211,222,.5)}
+#chatWin .ch{font:400 .82em var(--fText);color:rgba(196,211,222,.6);margin-top:.4em}
+#chatWin:has(#chatIn.hidden) .ch{display:none}
 #prompt{position:fixed;top:63%;left:50%;transform:translateX(-50%);border-color:var(--acc);color:var(--acc);padding:8px 20px;font-weight:700;letter-spacing:1px;pointer-events:none;font-size:16px;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 rgba(95,208,255,0),0 10px 30px rgba(0,0,0,.45)}50%{box-shadow:0 0 18px rgba(95,208,255,.35),0 10px 30px rgba(0,0,0,.45)}}
 #speed{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--mut);pointer-events:none;font-family:var(--mono)}
@@ -283,13 +316,16 @@ button.mini{padding:3px 8px;font-size:12px;letter-spacing:.5px}
 .repL.dim{color:var(--mut)}
 .bh{margin:0 0 8px;font-size:13px;letter-spacing:3px;color:var(--acc)}
 /* Story: Dialog, Aufgaben zu Fuß, Szene, Intro */
-#dlg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(720px,calc(100% - 32px));background:linear-gradient(180deg,rgba(8,22,34,.92),rgba(4,12,20,.92));border:1px solid var(--line2);border-left:3px solid var(--acc);padding:12px 18px 14px;z-index:40;cursor:pointer;box-shadow:0 0 24px rgba(40,150,230,.18)}
+/* Gespräch (seit 2026-12-02 Glasfläche wie die Randanzeigen; vorher dunkler Kasten mit Cyan-Rand und Schreibmaschinenschrift für den Namen).
+   Schrift wächst mit der Fensterbreite: 17 px bei 1024, gut 20 px bei 1920. */
+#dlg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(52em,calc(100% - 32px));font-size:clamp(16px,1.06vw,21px);padding:.75em 1.15em .85em 1.5em;z-index:40;cursor:pointer}
+#dlg::before{content:'';position:absolute;left:.62em;top:.8em;bottom:.8em;width:2px;border-radius:1px;background:var(--c,#5fd0ff);opacity:.9}
 #dlg.pop{animation:dlgIn .35s ease-out}
 @keyframes dlgIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-#dlgWho{font-family:var(--mono);font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px}
-#dlgTxt{font-size:18px;line-height:1.4;font-weight:500;color:#eaf6ff}
+#dlgWho{font:600 .7em var(--fMarke);letter-spacing:.16em;text-transform:uppercase;margin-bottom:.3em}
+#dlgTxt{font:400 1em/1.45 var(--fText);color:rgba(236,243,248,.97)}
 body.terminal #storyObj,body.terminal #objP,body.terminal #ctrlP{display:none!important}
-#storyObj{position:fixed;top:16px;right:16px;width:min(340px,calc(100% - 32px));z-index:30;pointer-events:none}
+#storyObj{position:fixed;top:14px;right:14px;width:min(clamp(340px,23.5vw,470px),calc(100% - 28px));font-size:clamp(13.5px,.86vw,17.5px);z-index:30;pointer-events:none}
 #scene,#intro{position:fixed;inset:0;z-index:60}
 #scene{background:radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.65));cursor:pointer}
 .ibar{position:absolute;left:0;right:0;height:11vh;background:#000}
@@ -307,8 +343,6 @@ body.terminal #storyObj,body.terminal #objP,body.terminal #ctrlP{display:none!im
 #introCard.show{opacity:1}
 #introCard.last{bottom:auto;top:50%;transform:translate(-50%,-50%);font-size:34px;letter-spacing:4px;color:#ffd27a;font-weight:700}
 @media (max-width:700px){#sceneTxt{font-size:19px}#sceneTxt.big{font-size:24px}#introCard{font-size:19px}#introCard.last{font-size:24px}#dlgTxt{font-size:16px}}
-#storyObj{background:linear-gradient(90deg,rgba(6,18,28,.82),rgba(6,18,28,.45))}
-#storyObj .ot{font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--txt);font-size:15px;margin-bottom:6px}
 
 /* ---------- Tafel im Schiff (Logbuch, Scanner) ---------- */
 #shipPanel{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));pointer-events:none;z-index:6}
