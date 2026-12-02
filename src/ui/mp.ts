@@ -58,7 +58,7 @@ authHooks.changed = () => { accountNote(); render(); };
 
 // ---------- Chat ----------
 let chatFrom = '';
-// Chatzeilen links oben: je Zeile 15 s, höchstens 6
+// Chatzeilen im Glasfenster rechts in der Mitte (style.css #chatWin): je Zeile 15 s, höchstens 6
 export function chatZeile(name: string, text: string, art: '' | 'me' | 'sys' = '') {
   const box = $('chatLog'), el = document.createElement('div');
   el.className = 'cl' + (art ? ' ' + art : '');
