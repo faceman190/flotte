@@ -13,9 +13,8 @@ export function radio(who: string, text: string, col?: string) {
   radioHooks.added();
   const el = document.createElement('div');
   el.className = 'rl';
-  el.style.borderColor = c;
+  el.style.setProperty('--c', c);      // Strich und Name in der Farbe des Sprechers (style.css .rl)
   const b = document.createElement('b');
-  b.style.color = c;
   b.textContent = who;
   el.appendChild(b);
   el.appendChild(document.createTextNode(text));

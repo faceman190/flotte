@@ -39,7 +39,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(95,208,255,.25);border-radius:4px}::-webkit-scrollbar-thumb:hover{background:rgba(95,208,255,.45)}
 
 /* ---------- Holo-Flächen: dunkles Glas, feine Cyan-Kante, leichtes Leuchten ---------- */
-.panel,.card,#prompt,.rl,.holo,#mapSide,#ctrlP{
+.panel,.card,#prompt,#mapSide{
   background:var(--holoBg);
   border:1px solid var(--line);
   -webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);
@@ -64,28 +64,43 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:rgba(95,208
 #banner::after{content:'';display:block;height:1px;margin:10px auto 0;width:60%;background:linear-gradient(90deg,transparent,var(--acc),transparent);opacity:.6}
 @keyframes bannerIn{from{letter-spacing:30px;opacity:0}to{letter-spacing:14px;opacity:1}}
 
-/* rechts oben: Aufgaben und Funk */
-#objP{position:fixed;top:12px;right:12px;width:min(360px,34vw);display:flex;flex-direction:column;gap:8px;pointer-events:none;transform-origin:top right}
-.holo{padding:10px 14px 10px;position:relative;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
-.holo::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--acc),transparent)}
-#objBox .ot{font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--txt);font-size:15px;margin-bottom:6px}
-.obj{display:flex;gap:9px;align-items:flex-start;font-size:14px;font-weight:600;margin:4px 0;color:var(--acc)}
-.obj i{flex:none;width:9px;height:9px;margin-top:5px;border:1.5px solid currentColor;transform:rotate(45deg)}
-.obj.done{color:var(--grn)}.obj.done i{background:currentColor}
-.obj.sub{color:var(--mut);font-weight:500;font-size:13px;margin-left:18px;margin-top:-2px}
-.obj b{font-family:var(--mono);font-weight:400;color:var(--txt)}
-#radio{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:500}
-.rl{border-left:2px solid var(--acc);padding:6px 12px;transition:opacity .6s;animation:slideInR .35s ease-out;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
-.rl b{display:block;margin-bottom:1px;letter-spacing:2px;font-weight:700;font-size:11px;text-transform:uppercase}
-@keyframes slideInR{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+/* rechts oben: Aufgaben und Funk · links unten: Steuerung.
+   Seit 2026-12-02 im Stil des Flug-HUD (hud.ts, „zweite Fassung“): abgerundete, halbtransparente Flächen ohne Rahmen und ohne Eckschnitt;
+   Marken in Saira Condensed (gesperrt, klein), Sätze in IBM Plex Sans in normaler Schreibung, Zahlen in Rajdhani; Tasten als Tastenkappen.
+   Vorher: eckige Glaskästen mit Cyan-Rahmen und Schreibmaschinenschrift. */
+:root{--hf:rgba(8,14,21,.58);--hHell:#f1f6fa;--hMatt:rgba(196,211,222,.72);--hZiel:#ffcf70;
+  --fMarke:'Saira Condensed',Rajdhani,sans-serif;--fText:'IBM Plex Sans','Segoe UI',sans-serif;--fZahl:Rajdhani,'IBM Plex Sans',sans-serif}
+#objP{position:fixed;top:14px;right:14px;width:min(340px,34vw);display:flex;flex-direction:column;gap:8px;pointer-events:none;transform-origin:top right}
+.holo{position:relative;padding:11px 15px 10px 15px;border-radius:10px;background:var(--hf);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.holo .ot{display:flex;align-items:center;gap:8px;font:600 12px var(--fMarke);letter-spacing:1.6px;text-transform:uppercase;color:var(--hMatt);margin-bottom:7px}
+.holo .ot::before{content:'';flex:none;width:14px;height:2px;border-radius:1px;background:var(--hZiel)}
+.obj{display:flex;gap:9px;align-items:flex-start;font:400 13.5px/1.38 var(--fText);margin:5px 0;color:rgba(232,240,246,.95)}
+.obj i{flex:none;box-sizing:border-box;width:8px;height:8px;margin-top:5px;border:1.5px solid var(--hZiel);border-radius:50%}
+.obj.done{color:rgba(196,211,222,.62)}.obj.done i{background:#9be3ad;border-color:#9be3ad}
+.obj.sub{color:var(--hMatt);font-size:12.5px;margin:-2px 0 5px 17px}
+.obj b{font-weight:600;color:var(--hHell)}
+.obj.sub b{color:rgba(226,236,243,.92)}
+/* Funk: eine Fläche je Meldung, links ein Strich in der Farbe des Sprechers (--c, radio.ts); ältere Meldungen treten zurück */
+#radio{display:flex;flex-direction:column;gap:6px}
+.rl{position:relative;padding:7px 14px 8px 19px;border-radius:10px;background:rgba(8,14,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  font:400 13.5px/1.38 var(--fText);color:rgba(232,240,246,.95);transition:opacity .6s;animation:rlIn .4s ease-out,rlNeu 1.6s ease-out}
+.rl::before{content:'';position:absolute;left:9px;top:9px;bottom:9px;width:2px;border-radius:1px;background:var(--c,#6cc4ff)}
+.rl b{display:block;margin-bottom:1px;font:600 11px var(--fMarke);letter-spacing:1.5px;text-transform:uppercase;color:var(--c,#6cc4ff)}
+#radio .rl:nth-last-child(2){opacity:.8}#radio .rl:nth-last-child(3){opacity:.62}#radio .rl:nth-last-child(n+4){opacity:.46}
+@keyframes rlIn{from{transform:translateX(18px);opacity:0}to{transform:none}}
+@keyframes rlNeu{from{background:rgba(44,70,92,.62)}to{background:rgba(8,14,21,.5)}}
 
 /* links unten: Steuerung je nach Lage */
-#ctrlP{position:fixed;left:12px;bottom:12px;padding:8px 12px 8px;pointer-events:none;font-size:13px;min-width:200px;transform-origin:bottom left;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
-#ctrlP .ct{font-size:11px;letter-spacing:3px;color:var(--acc);font-weight:700;margin-bottom:5px;text-transform:uppercase}
-#ctrlP .cr{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:3px 0;color:var(--txt);font-weight:600}
-#ctrlP .cr kbd{justify-self:start}
-#ctrlP .cr.hi{color:var(--acc)}
-#ctrlP .cr.hi kbd{background:var(--acc);color:#04121c;animation:kpulse 1.4s ease-in-out infinite}
+#ctrlP{position:fixed;left:14px;bottom:14px;max-width:min(380px,32vw);display:grid;grid-template-columns:auto 1fr;gap:5px 9px;align-items:center;padding:9px 15px 10px 11px;border-radius:10px;background:var(--hf);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;transform-origin:bottom left}
+#ctrlP .ct{grid-column:1/-1;font:600 11px var(--fMarke);letter-spacing:1.8px;text-transform:uppercase;color:var(--hMatt);margin:0 0 1px 2px}
+#ctrlP .cr{display:contents;font:400 13px/1.25 var(--fText);color:rgba(226,236,243,.92)}      /* Zeilen im gemeinsamen Raster: Kappen rechtsbündig an den Texten, Texte in einer Flucht */
+#ctrlP .cr kbd{justify-self:end;box-sizing:border-box;min-width:19px;height:18px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);box-shadow:none;
+  font:600 11.5px/16px var(--fMarke);letter-spacing:.6px;text-transform:uppercase;color:var(--hHell);white-space:nowrap}
+#ctrlP .cr.hi{color:var(--hHell);font-weight:500}
+#ctrlP .cr.hi kbd{background:var(--hHell);border-color:var(--hHell);color:#08131d;animation:kappePuls 1.6s ease-in-out infinite}
+@keyframes kappePuls{50%{box-shadow:0 0 0 3px rgba(241,246,250,.2)}}
+/* schmale Fenster: Die Liste läge sonst auf der Modusreihe des Flug-HUD (unten Mitte); dort rückt sie darüber */
+@media (max-width:1250px){body:not(.cockpit) #hud:not(.hidden)~#ctrlP{bottom:62px}}
 @keyframes kpulse{50%{box-shadow:0 0 12px var(--acc)}}
 
 #netBar{position:fixed;top:12px;left:16px;z-index:15;pointer-events:none;font:600 12px var(--ui);letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;background:rgba(6,16,26,.62);border-left:2px solid var(--mut);color:var(--mut);text-shadow:0 0 6px #000}
@@ -289,7 +304,7 @@ button.mini{padding:3px 8px;font-size:12px;letter-spacing:.5px}
 #dlgWho{font-family:var(--mono);font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px}
 #dlgTxt{font-size:18px;line-height:1.4;font-weight:500;color:#eaf6ff}
 body.terminal #storyObj,body.terminal #objP,body.terminal #ctrlP{display:none!important}
-#storyObj{position:fixed;top:16px;right:16px;width:min(340px,calc(100% - 32px));z-index:30;pointer-events:none}
+#storyObj{position:fixed;top:14px;right:14px;width:min(340px,calc(100% - 28px));z-index:30;pointer-events:none}
 #scene,#intro{position:fixed;inset:0;z-index:60}
 #scene{background:radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.65));cursor:pointer}
 .ibar{position:absolute;left:0;right:0;height:11vh;background:#000}
@@ -307,8 +322,6 @@ body.terminal #storyObj,body.terminal #objP,body.terminal #ctrlP{display:none!im
 #introCard.show{opacity:1}
 #introCard.last{bottom:auto;top:50%;transform:translate(-50%,-50%);font-size:34px;letter-spacing:4px;color:#ffd27a;font-weight:700}
 @media (max-width:700px){#sceneTxt{font-size:19px}#sceneTxt.big{font-size:24px}#introCard{font-size:19px}#introCard.last{font-size:24px}#dlgTxt{font-size:16px}}
-#storyObj{background:linear-gradient(90deg,rgba(6,18,28,.82),rgba(6,18,28,.45))}
-#storyObj .ot{font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--txt);font-size:15px;margin-bottom:6px}
 
 /* ---------- Tafel im Schiff (Logbuch, Scanner) ---------- */
 #shipPanel{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));pointer-events:none;z-index:6}

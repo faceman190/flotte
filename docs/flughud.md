@@ -70,6 +70,29 @@ beim Schnellflug der Text aus `sfBlock()` („erst weg von der Station“ …), 
 In den ersten zehn Spielminuten (`fresh()`) bleibt die Liste vollständig. Danach entfallen die Zeilen, die das HUD selbst zeigt
 (H, J, N, Umschalt, Rechtsklick) und die Zeile, die gerade in der Hinweiszeile steht.
 
+## Aufgaben, Funk und Steuerung im selben Stil (2.12.2026)
+
+Wunsch des Nutzers: „Mit der Anzeige in der Mitte, Flugmodus usw. bin ich eher zufrieden. Jetzt noch oben rechts die Notifications
+überarbeiten und unten links die Steuerung.“ Beides ist HTML (`index.html`, `style.css`), nicht gezeichnet. Es folgt jetzt dem Stil
+der Mitte: abgerundete, halbtransparente Flächen ohne Rahmen und ohne Eckschnitt; Marken in Saira Condensed, Sätze in IBM Plex Sans.
+
+- **Aufgaben** (`#objBox` im Flug, `#storyObj` zu Fuß, Klasse `.holo`): Titel als kleine gesperrte Marke mit bernsteinfarbenem Strich,
+  Zeilen mit Ring, erledigte mit grünem Punkt und matter Schrift.
+- **Funk** (`.rl`, `radio.ts`): eine Fläche je Meldung, links ein Strich in der Farbe des Sprechers (`--c`), Name als Marke.
+  Neue Meldungen leuchten kurz auf, ältere treten schrittweise zurück (80, 62, 46 % Deckkraft).
+- **Steuerung** (`#ctrlP`, `controls.ts`): Tastenkappen wie in der Hinweiszeile, in einem gemeinsamen Raster (Kappen rechtsbündig an
+  den Texten, Texte in einer Flucht). Was jetzt geht, hat eine helle, gefüllte Kappe. In Fenstern unter 1250 px Breite rückt die Liste
+  im Flug über die Modusreihe; vorher lag sie dort auf dem Platz „Manöver“.
+- Inhalte und Regeln (welche Zeilen wann erscheinen) sind unverändert.
+- Nicht umgestellt: das Gesprächsfeld (`#dlg`), die Aufforderung in der Mitte (`#prompt`), Flottenband und Menüs.
+
+| vorher | nachher | zu Fuß |
+|---|---|---|
+| ![vorher](bilder/hud-rand-vorher.jpg) | ![nachher](bilder/hud-rand-nachher.jpg) | ![zu Fuß](bilder/hud-rand-zufuss.jpg) |
+
+Geprüft im Testfenster (1024 × 768): Flug mit drei Funkmeldungen, zu Fuß im Prolog, hervorgehobene Zeile und lange Tastenkappen
+(„Rechtsklick halten“). Dazu der Flug bei 1920 × 1080: Flächen in den Ecken, nichts überlappt. Nicht geprüft: Cockpit-Sicht, Rover und Mine, helle Hintergründe (Planet am Tag).
+
 ## Cockpit-Sicht
 
 Das Fadenkreuz mit seinen Bögen, die Hinweiszeile und die Modusreihe bleiben auch in der Cockpit-Sicht (K); die Schrift bekommt dort eine
