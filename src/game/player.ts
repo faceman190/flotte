@@ -132,7 +132,7 @@ function collideBig(o: { x: number; y: number; z: number; sph: number[][]; R: nu
 const _up = new THREE.Vector3(), _ue = new THREE.Euler();
 let boundWarn = 0, fullWarn = 0, chargeHeld = false;
 // Bremsen bis zum Stillstand (Spieltest 2026-12-09: „sehr schwierig, den Flieger wirklich zum Stillstand zu bringen“ – zum Scannen und Aussteigen):
-// S bremst gegen die tatsächliche Bewegung (nicht nur entlang der Nase) und hält im Stillstand; erst nach 0,6 s Weiterhalten geht es rückwärts.
+// S bremst gegen die tatsächliche Bewegung (nicht nur entlang der Nase) und hält im Stillstand; erst nach 1 s Weiterhalten geht es rückwärts.
 export const HALT = { t: 0, rueck: false, steht: false };
 const turnWish = { y: 0, p: 0 };   // direkte Lenkung: noch ausstehende Drehung (rad)
 export function updatePlayer(dt: number) {
@@ -180,7 +180,7 @@ export function updatePlayer(dt: number) {
     const sp0 = Math.hypot(P.vx, P.vy, P.vz);
     if (HALT.rueck) { P.vx -= f.x * brk * dt; P.vy -= f.y * brk * dt; P.vz -= f.z * brk * dt; }
     else if (sp0 > 0.6) { const k = Math.max(0, sp0 - brk * 1.3 * dt) / sp0; P.vx *= k; P.vy *= k; P.vz *= k; HALT.t = 0; }
-    else { P.vx = P.vy = P.vz = 0; HALT.t += dt; if (HALT.t > 0.6) HALT.rueck = true; }
+    else { P.vx = P.vy = P.vz = 0; HALT.t += dt; if (HALT.t > 1) HALT.rueck = true; }
   } else { HALT.t = 0; HALT.rueck = false; }
   const sx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (sx) { P.vx += r.x * sx * acc * 1.2 * dt; P.vz += r.z * sx * acc * 1.2 * dt; }
