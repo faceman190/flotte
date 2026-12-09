@@ -97,8 +97,10 @@ function drawTags() {
 function radarSize() { return Math.round(clamp(view.W * 0.11, 92, 150) * settings.hud); }
 function edgeArrow(p: any, col: string, label: string) {
   const W = view.W, H = view.H;
-  let a = Math.atan2(-p.cy, p.cx);
-  if (p.behind && Math.abs(p.cx) < 1 && Math.abs(p.cy) < 1) a = Math.PI / 2;
+  // Richtung in Kamerakoordinaten (y nach oben): s > 0 heißt oben am Rand. Bis 2026-12-09 stand hier atan2(−cy, cx): Ziele über einem zeigte der
+  // Pfeil unten an und umgekehrt (Spieltest: „Marker am Fensterrand ganz komisch und irreführend“). Genau dahinter: unten (umdrehen).
+  let a = Math.atan2(p.cy, p.cx);
+  if (p.behind && Math.abs(p.cx) < 1 && Math.abs(p.cy) < 1) a = -Math.PI / 2;
   const m = 40, mb = (s: number) => (s < 0 ? 84 : m);
   const c = Math.cos(a), s = Math.sin(a), k = Math.min((W / 2 - m) / Math.abs(c || 1e-6), (H / 2 - mb(s)) / Math.abs(s || 1e-6));
   const x = W / 2 + c * k, y = H / 2 - s * k;
@@ -263,7 +265,7 @@ export function drawHUD() {
       const r = clamp((mk.big ? 9000 : 1600) / Math.max(d, 1), 8, mk.big ? 70 : 26);
       ux.strokeStyle = mk.col; ux.lineWidth = 1.6; ux.beginPath(); ux.moveTo(p.x, p.y - r); ux.lineTo(p.x + r, p.y); ux.lineTo(p.x, p.y + r); ux.lineTo(p.x - r, p.y); ux.closePath(); ux.stroke();
       if (mk.big || d < 900 || alle || amKreuz(p)) tag({ x: p.x, y: p.y - r, name: '◆ ' + mk.label, sub: fmtD(d), col: mk.col, prio: mk.big ? 75 : 55, d, always: !!mk.big });
-    } else if (mk.big || d < 700) edgeArrow(p, mk.col, label);
+    } else if ((mk.big || d < 700) && !(nt && d3(mk.x, mk.y, mk.z, nt.x, nt.y, nt.z) < Math.max(400, nt.R))) edgeArrow(p, mk.col, label);      // ist die Marke zugleich Navigationsziel, zeigt nur dessen Pfeil hin
   }
   drawTags();
   // Gescannte Asteroiden: Haupterz und Restertrag

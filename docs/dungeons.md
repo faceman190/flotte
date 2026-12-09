@@ -12,7 +12,7 @@ Stand Alpha 0.77 (Modelle aus Blender seit 0.77). Code: `src/game/dungeon.ts`, e
 - Die Karte oben rechts deckt sich beim Erkunden auf. Punkte: blau Kiste, grün Verbandskasten, gelb Tresorkiste, rot Schalter (grün, wenn umgelegt),
   weiß Förderkorb, rote Punkte sind alarmierte Wächter.
 - Wer zusammenbricht, wird nach oben gebracht. Geöffnete Kisten bleiben offen, die Wächter stehen wieder.
-- Nach 20 Minuten füllt sich eine Mine neu (Kisten, Schalter). Der Stand steht in `P.dungeons[<sektor>:<nr>]`.
+- Eine erkundete Mine bleibt, wie man sie verlassen hat: aufgedeckte Karte, leere Kisten, umgelegte Schalter, offener Tresor (seit 2026-12-09, Wunsch aus dem Spieltest; vorher füllte sie sich nach 20 Minuten neu). Der Stand steht in `P.dungeons[<sektor>:<nr>]`, die Karte als Bitfeld in `seen` (Base64).
 
 ## Aufbau
 - Kachelraster, Kachel = 3,2 m. `0` Fels, `1` Boden, `2` Tor. Größe `n` Zellen ergibt `2n+1` Kacheln: 7, 9 und 11 Zellen je Planet

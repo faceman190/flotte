@@ -233,7 +233,7 @@ function sendState() {
 function bordFeld(m: string) {
   const b = bordLokal();
   if (b) return ['sb' + (b.gast || NET.id), b.x, b.y, b.z, b.yaw];
-  return m === 'schiff' && G.mode === 'play' && !world.surface && hasInterior(P.cls) ? ['sp' + NET.id, 0, 0, 0, 0] : null;
+  return m === 'schiff' && G.mode === 'play' && hasInterior(P.cls) ? ['sp' + NET.id, 0, 0, 0, 0] : null;
 }
 /** Sitzhaltung des Piloten für eine Figur im Innenraum (main.ts setzt sie aus cockpit.ts; hier kein Import, cockpit.ts hängt an vielen Modulen) */
 export const netSitz = { fuer: (_cls: string, _body: THREE.Object3D): Sitz | null => null };
@@ -244,7 +244,7 @@ function bordFiguren(r: Remote, dt: number) {
   if (r.braum !== raum) { if (r.bfig) dropRemote(r.bfig); r.bsitz?.weg(); r.bsitzM = undefined; r.braum = raum; }      // neuer Raum (ein- oder umgestiegen): Figuren neu einhängen
   if (art === 'sb') {
     const f = r.bfig || (r.bfig = newRemoteFig()), ng = gearFromNet(r.g);
-    f.gear = ng.gear; f.wid = ng.wid; f.tracht = ng.tracht; readNetFlags(f, r.g?.[4]); f.ohneWaffe = false; f.air = false;
+    f.gear = ng.gear; f.wid = ng.wid; f.tracht = ng.tracht; readNetFlags(f, r.g?.[4]); f.ohneWaffe = false; f.anBord = true; f.air = false;
     f.tx = +r.w![1]; f.ty = +r.w![2]; f.tz = +r.w![3]; f.yaw = +r.w![4];
     driveRemote(raum, f, dt); r.bsitz?.zeigen(false);
   } else {
@@ -293,6 +293,7 @@ export function netUpdate(dt: number) {
     if (r.m === 'fuss' || eva || bw) {
       const f = r.fig || (r.fig = newRemoteFig()), ng = gearFromNet(r.g);
       f.gear = ng.gear; f.wid = ng.wid; f.tracht = ng.tracht; readNetFlags(f, r.g?.[4]);
+      f.anBord = bw;      // an Bord trägt die eigene Figur die Waffe am Körper (interior.ts), also auch die fremde (Spieltest 2026-12-09)
       if (bw) { f.ohneWaffe = false; f.air = false; f.tx = +r.w![1]; f.ty = +r.w![2] + (r.dy || 0); f.tz = +r.w![3]; f.yaw = +r.w![4]; }
       else if (eva) { f.tx = +r.w![1]; f.ty = +r.w![2] - 1; f.tz = +r.w![3]; f.yaw = +r.w![4]; f.air = true; f.fire = 0; f.ohneWaffe = true; }      // Außenbord: schwebt (Haltung wie im Sprung), Füße einen Meter unter der Mitte
       else { f.ohneWaffe = false; f.tx = r.tp.x; f.ty = r.tp.y; f.tz = r.tp.z; f.yaw = new THREE.Euler().setFromQuaternion(r.tq, 'YXZ').y; }

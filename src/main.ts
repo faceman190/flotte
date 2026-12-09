@@ -40,7 +40,7 @@ import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
 import { setDustVisible } from './core/ambience';
 import type { Mode } from './game/state';
-import { landePose, buildSurface, addOrbitZone, orbitExit, updateSurfaceFlight, landShip, relandShip, boardShip, unloadRover, nearShip, updateRover, roverCamera, resetRoverCamera, syncLandedShip, drawRoverHUD, hideRover, fahrzeugTauschen, roverView, liquidAt, ROVER, SURF , fzImLaderaum, fzWeg, fzInHalle, landeHoehe, roverStehen, groundAt } from './game/surface';
+import { landePose, buildSurface, addOrbitZone, orbitExit, updateSurfaceFlight, landShip, relandShip, boardShip, unloadRover, nearShip, updateRover, roverCamera, resetRoverCamera, syncLandedShip, drawRoverHUD, hideRover, fahrzeugTauschen, roverView, liquidAt, ROVER, SURF , fzImLaderaum, fzWeg, fzInHalle, landeHoehe, roverStehen, groundAt, landInfo } from './game/surface';
 import { wieselScan } from './game/wiesel';
 import { initTestlabor, updateTestlabor, testHooks } from './game/testlabor';
 import { mannyHooks } from './game/mannyAvatar';
@@ -1032,7 +1032,7 @@ function loop(now: number, manual = false) {
   hook('Geländeschatten', () => updateGroundShade(dt));
   // Stadt: durchs offene Hallentor geflogen → andocken (Landeanflug im Hangar übernimmt)
   if (G.mode === 'play' && !G.dead && CITY.st && insideCityGate(P.x, P.y, P.z)) openDock(CITY.st);
-  G.eBusy = G.mode === 'play' && (!!nearDock() || !!world.surface);
+  G.eBusy = G.mode === 'play' && (!!nearDock() || (!!world.surface && !!landInfo()));      // auf Planeten nur in Landehöhe (vorher überall: E rollte dort nie, Spieltest 2026-12-09)
   // Eisenkrone: Die Gildehütte meldet sich beim ersten Anflug (einmal je Sitzung). Nur von draußen hereinkommend (vorher weiter als 1,4 km):
   // Bis Alpha 1.51 kam der Gruß samt Funkton direkt nach dem Ablegen, weil man dann noch im Umkreis steht.
   if (G.mode === 'play' && !G.dead && !ekHail && world.def?.id === 'heimstatt' && !world.surface) {

@@ -92,15 +92,21 @@ export function modulWeg() {
   akt.g.removeFromParent(); akt = null;
 }
 /** jedes Bild (main.ts): nach einem Umbau oder wenn die Modelle fertig geladen sind, neu aufbauen */
+let fragT = 0;
 export function modulBild() {
   if (!akt) return;
+  if (akt.gast && performance.now() - fragT > 5000) { fragT = performance.now(); coopSend('mq', { s: akt.gast }); }      // als Gast immer wieder nachfragen: baut der Besitzer um, sieht man es nach wenigen Sekunden
   if (akt.eigen) akt.gear = { ...P.shipGear };
-  if (JSON.stringify(akt.gear) + (TPL ? '1' : '0') !== akt.stand) bauen();
+  if (JSON.stringify(akt.gear) + (TPL ? '1' : '0') !== akt.stand) {
+    const neu = akt.stand.slice(0, -1) !== JSON.stringify(akt.gear);
+    bauen();
+    if (akt.eigen && neu) coopSend('mg', { an: 0, gear: P.shipGear || {} });      // umgebaut: Gäste an Bord sehen es sofort (vorher nur beim Einsteigen)
+  }
 }
 // Mehrspieler: Der Gast fragt die Module des Besitzers ab (mq), der Besitzer antwortet (mg)
 onCoop('mq', (m: any) => { if (+m.s === coopNet.id) coopSend('mg', { an: m.from, gear: P.shipGear || {} }); });
 onCoop('mg', (m: any) => {
-  if (!akt || !akt.gast || m.from !== akt.gast || +m.an !== coopNet.id || !m.gear || typeof m.gear !== 'object') return;
+  if (!akt || !akt.gast || m.from !== akt.gast || (+m.an !== coopNet.id && +m.an !== 0) || !m.gear || typeof m.gear !== 'object') return;
   const g: Gear = {}; for (const s of SHIP_SLOTS) if (typeof m.gear[s] === 'string' && gearDef(m.gear[s])) g[s] = m.gear[s];
   akt.gear = g;
 });
