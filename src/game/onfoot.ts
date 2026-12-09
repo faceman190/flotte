@@ -250,7 +250,9 @@ export function footCamera(dt: number) {
 }
 
 // Anzeige: Aufforderung, Richtung zu Schiff und Rover, Fadenkreuz
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _blick = new THREE.Vector3();
+// Richtung zum Ziel relativ zur Kamera (nicht zur Figur: in der Schulteransicht mit freier Umsicht zeigte der Pfeil sonst daneben)
+const pfeilWinkel = (dx: number, dz: number) => { camera.getWorldDirection(_blick); return Math.atan2(dx, dz) - Math.atan2(_blick.x, _blick.z); };
 function marker(x: number, y: number, z: number, text: string, col: string, row: number) {
   const W = view.W, H = view.H;
   _p.set(x, y, z).project(camera);
@@ -258,7 +260,7 @@ function marker(x: number, y: number, z: number, text: string, col: string, row:
     ux.fillStyle = col; ux.font = '700 12px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center';
     ux.fillText(text, (_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H);
   } else {
-    const ang = Math.atan2(x - FOOT.x, z - FOOT.z) - Math.atan2(-Math.sin(FOOT.yaw), -Math.cos(FOOT.yaw));
+    const ang = pfeilWinkel(x - FOOT.x, z - FOOT.z);
     const cx = W / 2 + (row ? 70 : -70);
     ux.save(); ux.translate(cx, 70); ux.rotate(-ang); ux.fillStyle = col;
     ux.beginPath(); ux.moveTo(0, -12); ux.lineTo(7, 5); ux.lineTo(-7, 5); ux.closePath(); ux.fill(); ux.restore();
@@ -273,7 +275,7 @@ export function drawGroundMarkers() {
     _p.set(mk.x, mk.y, mk.z).project(camera);
     const d = Math.hypot(mk.x - px, mk.z - pz), label = `◆ ${mk.label} · ${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'}`;
     if (_p.z < 1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1) { ux.fillStyle = mk.col; ux.font = '700 13px "Share Tech Mono",Consolas,monospace'; ux.fillText(label, (_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H); }
-    else { const yaw = FOOT.active ? FOOT.yaw : ROVER.yaw, ang = Math.atan2(mk.x - px, mk.z - pz) - Math.atan2(-Math.sin(yaw), -Math.cos(yaw)); ux.save(); ux.translate(W / 2, 120); ux.rotate(-ang); ux.fillStyle = mk.col; ux.beginPath(); ux.moveTo(0, -12); ux.lineTo(7, 5); ux.lineTo(-7, 5); ux.closePath(); ux.fill(); ux.restore(); ux.fillStyle = mk.col; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillText(label, W / 2, 144); }
+    else { const ang = pfeilWinkel(mk.x - px, mk.z - pz); ux.save(); ux.translate(W / 2, 120); ux.rotate(-ang); ux.fillStyle = mk.col; ux.beginPath(); ux.moveTo(0, -12); ux.lineTo(7, 5); ux.lineTo(-7, 5); ux.closePath(); ux.fill(); ux.restore(); ux.fillStyle = mk.col; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillText(label, W / 2, 144); }
   }
   ux.restore();
 }
