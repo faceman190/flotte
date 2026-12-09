@@ -67,7 +67,7 @@ export interface Player {
   shipGear: Partial<Record<ShipSlot, string>>;  // Module des aktiven Schiffs
   legends?: string[];                                       // gefundene legendäre Stücke (feste Fundorte, src/game/salvage.ts): jedes gibt es je Spielstand einmal
   salvage?: Record<string, { t: number; open: number[] }>;   // je Planet: Zeitpunkt, geöffnete Kisten (Wracks und Versorgungskisten, src/game/salvage.ts)
-  dungeons?: Record<string, { t: number; open: number[]; sw?: boolean; sws?: number[] }>;
+  dungeons?: Record<string, { t: number; open: number[]; sw?: boolean; sws?: number[]; seen?: string }>;      // seen: aufgedeckte Karte (Bits, Base64)
   crewMem?: { kills: number; mined: number; earned: number; cls: string; done: string[] };   // Stand beim letzten Betreten einer Station (Stimmen der Crew, crewStimmen.ts)
   figur?: number;                                           // gewählte Spielerfigur (game/figur.ts FIGUREN; fehlt in alten Spielständen = 1)
   gesicht?: string;                                         // eigenes Gesicht aus dem Gesichts-Editor (Code, data/gesicht.ts; seit 2026-11-27). Gesetzt: gilt statt figur

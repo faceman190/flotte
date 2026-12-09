@@ -853,9 +853,12 @@ export function enterDungeon(e: Entrance) {
   DUN.danger = e.danger ?? ((SECTOR[P.sector] && SECTOR[P.sector].danger) || 1);   // eigene Gefahrenstufe (Geschichte) oder die des Sektors
   P.dungeons = P.dungeons || {};
   let st = P.dungeons[e.id];
-  if (!st || Date.now() - st.t > 20 * 60000) st = P.dungeons[e.id] = { t: Date.now(), open: [], sw: false };
+  // Eine erkundete Mine bleibt, wie man sie verlassen hat (Spieltest 2026-12-09: „nachdem man eine Mine erkundet hat, die Karte erkundet,
+  // die Kisten bleiben leer und Tresor offen“). Bis dahin füllte sie sich nach 20 Minuten neu: volle Kisten, Schalter zurück, Karte verdeckt.
+  if (!st) st = P.dungeons[e.id] = { t: Date.now(), open: [], sw: false };
   DUN.e = e; grp.reset();
   const seed = hashStr(e.id + ':plan'), plan = generate(seed, e.size), R = rng(seed + 7);
+  karteLaden(st.seen);
   group = new THREE.Group(); group.position.copy(BASE); scene.add(group);
   const tint = new THREE.Color(T ? T.ground[1] : 0x8a8270).lerp(new THREE.Color(0x777777), 0.45).multiplyScalar(1.5);
   const calm = e.kind === 'schiff', wr = e.kind === 'wrack' || e.kind === 'archiv' || calm, thKey = e.kind === 'archiv' ? 'archiv' : calm ? 'schiff' : wr ? 'wrack' : pl?.type || 'fels';
@@ -987,6 +990,7 @@ export function enterDungeon(e: Entrance) {
 }
 export function leaveDungeon(died = false) {
   if (!DUN.active) return;
+  karteMerken();
   if (me) me.s.g.removeFromParent();
   for (const f of mates.values()) dropRemote(f); mates.clear();
   if (group) { scene.remove(group); group.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); }); group = null; }
@@ -1011,12 +1015,25 @@ export function leaveDungeon(died = false) {
   if (le) dunHooks.left(died, le.id);
 }
 
+// Aufgedeckte Karte je Mine im Spielstand (st.seen): ein Bit je Zelle, Base64
+function karteLaden(b64?: string) {
+  if (!b64) return;
+  try { const bin = atob(b64); for (let i = 0; i < DUN.seen.length; i++) if ((bin.charCodeAt(i >> 3) >> (i & 7)) & 1) DUN.seen[i] = 1; } catch { /* alter oder kaputter Stand: Karte verdeckt */ }
+}
+let karteNeu = false, karteT = 0;
+function karteMerken() {
+  if (!karteNeu || !DUN.e || !P.dungeons?.[DUN.e.id]) return;
+  const by = new Uint8Array((DUN.seen.length + 7) >> 3);
+  for (let i = 0; i < DUN.seen.length; i++) if (DUN.seen[i]) by[i >> 3] |= 1 << (i & 7);
+  let bin = ''; for (const b of by) bin += String.fromCharCode(b);
+  P.dungeons[DUN.e.id].seen = btoa(bin); karteNeu = false;
+}
 // ---------- Ablauf je Bild ----------
 function reveal() {
   const cx = Math.round(DUN.x / TS), cz = Math.round(DUN.z / TS);
   for (let z = cz - 3; z <= cz + 3; z++) for (let x = cx - 3; x <= cx + 3; x++) {
     if (!inb(x, z) || DUN.seen[I(x, z)]) continue;
-    if (Math.abs(x - cx) + Math.abs(z - cz) <= 1 || los(DUN.x, DUN.z, x * TS, z * TS) || (tile(x, z) === 0 && (los(DUN.x, DUN.z, (x + Math.sign(cx - x) * 0.6) * TS, (z + Math.sign(cz - z) * 0.6) * TS)))) DUN.seen[I(x, z)] = 1;
+    if (Math.abs(x - cx) + Math.abs(z - cz) <= 1 || los(DUN.x, DUN.z, x * TS, z * TS) || (tile(x, z) === 0 && (los(DUN.x, DUN.z, (x + Math.sign(cx - x) * 0.6) * TS, (z + Math.sign(cz - z) * 0.6) * TS)))) { DUN.seen[I(x, z)] = 1; karteNeu = true; }
   }
 }
 function hurtPlayer(d: number) {
@@ -1128,6 +1145,7 @@ export function dungeonKey(code: string) {
   if (code === 'KeyE' && DUN.act) DUN.act();
 }
 export function updateDungeon(dt: number) {
+  karteT += dt; if (karteT > 3) { karteT = 0; karteMerken(); }      // aufgedeckte Karte in den Spielstand (auch wenn das Spiel in der Mine geschlossen wird)
   if (!DUN.active || !group) return;
   updateAbbau(dt);
   DUN.locked = document.pointerLockElement === gl;
