@@ -8,7 +8,7 @@ import "@fontsource/saira-condensed/latin-700.css";
 import "@fontsource/share-tech-mono/latin-400.css";
 // Gemeinsamer Rahmen aller Seiten: Kopfzeile mit Navigation und „Jetzt spielen“, Fußzeile
 import '../styles/global.css';
-import { SPIEL_URL } from '../lib/spiel';
+import { SPIEL_URL, DISCORD_URL } from '../lib/spiel';
 
 interface Props { title?: string; description?: string; bild?: string; aktiv?: string; noindex?: boolean }
 const { title, description = 'Letzte Crew: Weltraumspiel im Browser. Fliegen, Erz abbauen, handeln, gegen die Ferrox kämpfen – allein oder mit anderen Piloten.', bild = '/og.jpg', aktiv = '', noindex = false } = Astro.props;
@@ -66,6 +66,7 @@ const og = new URL(bild, Astro.site).href;
       <nav class="fuss-nav" aria-label="Fußzeile">
         <a href={SPIEL_URL}>Spielen</a>
         {nav.map((n) => <a href={n.href}>{n.t}</a>)}
+        <a href={DISCORD_URL} rel="noopener">Discord</a>
         <a href="/presse/">Presse</a>
         <a href="/impressum/">Impressum</a>
         <a href="/datenschutz/">Datenschutz</a>
