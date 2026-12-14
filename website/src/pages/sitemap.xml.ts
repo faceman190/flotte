@@ -13,6 +13,8 @@ export const GET: APIRoute = async ({ site }) => {
     { loc: url('/schiffe/') },
     { loc: url('/guides/') },
     { loc: url('/presse/') },
+    { loc: url('/impressum/') },
+    { loc: url('/datenschutz/') },
     ...(await guides()).map((g) => ({ loc: url(`/guides/${g.id}/`) })),
     { loc: url('/neuigkeiten/'), lastmod: neu && tag(neu) },
     ...news.map((n) => ({ loc: url(`/neuigkeiten/${n.id}/`), lastmod: tag(n.data.datum) })),
