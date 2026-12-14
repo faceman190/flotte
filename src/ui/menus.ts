@@ -15,6 +15,7 @@ export const menuHooks = {
   resume: () => {},
   quit: () => {},
   openMap: () => {},
+  foto: () => {},
 };
 
 let returnTo: string | null = null;
@@ -89,6 +90,7 @@ $('pResume').onclick = () => { click(); menuHooks.resume(); };
 $('pMap').onclick = () => { click(); hide('pause'); menuHooks.openMap(); };
 $('pSettings').onclick = () => { syncSettingsUI(); openSub('settings', 'pause'); };
 $('pControls').onclick = () => openSub('controls', 'pause');
+$('pFoto').onclick = () => { click(); menuHooks.foto(); };
 $('pQuit').onclick = () => { click(); menuHooks.quit(); };
 
 // ---------- Einstellungen ----------
