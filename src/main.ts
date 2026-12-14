@@ -107,7 +107,7 @@ import { updateTestShip } from './game/testship';
 import { basePad, nearDoor } from './game/basewalk';
 import { nearCrate, openCrate as openSalvage, updateSalvage, drawSalvageHUD, legendRumor } from './game/salvage';
 import { toggleView, toggleCrouch } from './game/avatar';
-import { fotoStart, fotoEnde, fotoKamera, fotoTaste } from './game/fotomodus';
+import { fotoStart, fotoEnde, fotoKamera, fotoTaste, fotoWeltHook } from './game/fotomodus';
 
 loadSettings(); cockpitLaden();
 applySettings();
@@ -430,6 +430,11 @@ menuHooks.continueGame = () => { if (!START.on) { const p = loadGame(); if (p) s
 menuHooks.resume = resume;
 menuHooks.quit = () => { saveGame(); toMenu(); };
 menuHooks.foto = () => fotoAn();
+// Kamerafahrt mit laufender Welt: das Spiel läuft während der Fahrt weiter und steht danach wieder (fotomodus.ts)
+fotoWeltHook(an => {
+  if (an) { if (G.mode === 'pause') { G.mode = pausedFrom; document.body.classList.add('playing'); } return; }
+  if (G.mode === 'play' || G.mode === 'walk' || G.mode === 'rover' || G.mode === 'dungeon' || G.mode === 'eva') { pausedFrom = G.mode; G.mode = 'pause'; document.body.classList.remove('playing'); releaseAll(); }
+});
 // Fotomodus (fotomodus.ts): aus dem Spiel mit F2 oder aus dem Pausemenü; das Spiel bleibt solange in der Pause
 function fotoAn() {
   if (G.mode !== 'pause') pause();
@@ -610,7 +615,7 @@ bandHooks.closed = m => {
 // =============== Tasten ===============
 onKey(code => {
   if (G.mode === 'launch') return;   // Start/Landung im Hangar läuft von selbst
-  if (fotoTaste(code, () => { fotoEnde(); resume(); })) return;
+  if (fotoTaste(code, () => { fotoEnde(); if (G.mode === 'pause') resume(); })) return;
   if (code === 'F2' && (G.mode === 'play' || G.mode === 'walk' || G.mode === 'rover' || G.mode === 'dungeon' || G.mode === 'eva' || (G.mode === 'pause' && !pauseSubOpen()))) { fotoAn(); return; }
   // Intro und Szenen: nur überspringen bzw. weiterblättern
   if (G.mode === 'intro') { if (code === 'Escape') skipIntro(); return; }
