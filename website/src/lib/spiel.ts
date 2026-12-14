@@ -5,7 +5,7 @@ import modelle from './modelle.json';
 
 export const SPIEL_URL = 'https://spielen.letztecrew.de/';
 export const STATUS_URL = 'https://spielen.letztecrew.de/status';
-export const DISCORD_URL = '';   // Platzhalter: sobald es einen Discord gibt, hier eintragen
+export const DISCORD_URL = 'https://discord.gg/bkr3TtT668';   // Discord der Crew (seit 2026-12-14)
 export const KONTAKT_MAIL = 'contact@letztecrew.de';   // Impressum, Datenschutz, Pressekit (seit 2026-12-14)
 export const PRESSE_MAIL = KONTAKT_MAIL;   // Pressekit (/presse/): Kontaktadresse für Presse; leer = Hinweis aufs Meldeformular
 
