@@ -9,6 +9,9 @@
     "preview": "astro preview --port 4322"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/saira-condensed": "^5.3.1",
+    "@fontsource/share-tech-mono": "^5.3.1",
     "astro": "^5.14.0",
     "three": "0.170.0"
   }

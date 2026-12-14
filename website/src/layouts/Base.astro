@@ -1,4 +1,11 @@
 ---
+// Schriften lokal statt von Google Fonts (Datenschutz, seit 2026-12-14): nur der lateinische Zeichensatz
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/saira-condensed/latin-500.css";
+import "@fontsource/saira-condensed/latin-600.css";
+import "@fontsource/saira-condensed/latin-700.css";
+import "@fontsource/share-tech-mono/latin-400.css";
 // Gemeinsamer Rahmen aller Seiten: Kopfzeile mit Navigation und „Jetzt spielen“, Fußzeile
 import '../styles/global.css';
 import { SPIEL_URL } from '../lib/spiel';
@@ -31,9 +38,6 @@ const og = new URL(bild, Astro.site).href;
   <meta name="twitter:card" content="summary_large_image">
   {noindex ? <meta name="robots" content="noindex"> : <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site).href}>}
   <link rel="icon" href="/icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <slot name="head" />
 </head>
 <body>
@@ -63,6 +67,8 @@ const og = new URL(bild, Astro.site).href;
         <a href={SPIEL_URL}>Spielen</a>
         {nav.map((n) => <a href={n.href}>{n.t}</a>)}
         <a href="/presse/">Presse</a>
+        <a href="/impressum/">Impressum</a>
+        <a href="/datenschutz/">Datenschutz</a>
       </nav>
       <p class="mono fuss-k">© {new Date().getFullYear()} Letzte Crew · Jahr 38 nach dem Riss</p>
     </div>

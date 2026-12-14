@@ -1,0 +1,79 @@
+---
+// Datenschutzerklärung (seit 2026-12-14). Bei Änderungen an Server, Konten, Meldeformular oder neuen Diensten Dritter hier nachziehen.
+import Base from '../layouts/Base.astro';
+import { KONTAKT_MAIL, DISCORD_URL } from '../lib/spiel';
+---
+<Base title="Datenschutz" aktiv="datenschutz" description="Datenschutzerklärung von Letzte Crew.">
+  <section class="sec">
+    <div class="wrap recht">
+      <div class="tag">Rechtliches</div>
+      <h1>Datenschutz&shy;erklärung</h1>
+      <p class="mono muted">Stand: 14.12.2026 · gilt für letztecrew.de, spielen.letztecrew.de und test.letztecrew.de</p>
+
+      <h2>1. Verantwortlicher</h2>
+      <p>Moritz Seeliger, Hofmark 50, 93326 Abensberg, Deutschland<br>
+        E-Mail: <a href={`mailto:${KONTAKT_MAIL}`}>{KONTAKT_MAIL}</a></p>
+
+      <h2>2. Kurz gesagt</h2>
+      <p>Letzte Crew kommt ohne Werbung, ohne Analyse- oder Tracking-Dienste und ohne Cookies zur Wiedererkennung aus. Schriften und alle
+        anderen Dateien kommen vom eigenen Server, beim Besuch werden keine Daten an Dritte wie Google übertragen.
+        Verarbeitet wird nur, was für den Betrieb der Website und des Spiels nötig ist.</p>
+
+      <h2>3. Hosting und Server-Protokolle</h2>
+      <p>Website und Spiel laufen auf einem gemieteten Server der Hostinger International Ltd. (Zypern). Bei jedem Aufruf speichert der
+        Webserver automatisch: IP-Adresse, Datum und Uhrzeit, aufgerufene Adresse, Statuscode, übertragene Datenmenge, Browser und
+        Betriebssystem (User-Agent) sowie die zuvor besuchte Seite (Referrer). Das ist nötig, um die Seiten auszuliefern, Fehler zu finden
+        und Angriffe abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle werden fortlaufend überschrieben: Sobald eine Datei 20 MB
+        erreicht, beginnt eine neue, es bleiben höchstens fünf ältere Dateien erhalten.</p>
+
+      <h2>4. Spielstand und Einstellungen auf deinem Gerät</h2>
+      <p>Das Spiel speichert Spielstand und Einstellungen im lokalen Speicher deines Browsers (Local Storage). Damit das Spiel schneller
+        startet und auch ohne Netz läuft, legt es außerdem die Spieldaten im Browser-Speicher ab (Service Worker). Diese Daten bleiben auf
+        deinem Gerät und werden nicht an den Server geschickt, außer du nutzt ein Pilotenkonto (Abschnitt 5). Die Speicherung ist für das
+        Spiel, das du aufrufst, unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst die Daten jederzeit in den
+        Browser-Einstellungen löschen; dann ist auch der lokale Spielstand weg.</p>
+
+      <h2>5. Pilotenkonto und Mehrspieler</h2>
+      <p>Ein Pilotenkonto ist freiwillig. Wenn du eines anlegst, speichern wir: deinen Pilotennamen, dein Kennwort nur als nicht umkehrbaren
+        Hash (scrypt), deinen Spielstand, Anmeldeschlüssel für bis zu fünf Geräte sowie Datum der Anlage und der letzten Änderung.
+        Zweck ist, dass du auf mehreren Geräten und online weiterspielen kannst (Art. 6 Abs. 1 lit. b DSGVO). Das Konto bleibt bestehen,
+        bis du die Löschung per E-Mail verlangst.</p>
+      <p>Im Mehrspieler-Modus sehen andere Piloten deinen Namen, deine Figur und Ausrüstung, dein Schiff und deine Position, deine
+        Chatnachrichten und Handelsangebote. Chatnachrichten werden nur weitergeleitet und nicht gespeichert. Das Server-Protokoll hält
+        kurz fest, wann sich ein Pilotenname an- und abmeldet, wann ein Handel zwischen zwei Piloten zustande kommt und technische
+        Fehlermeldungen des Spiels (Version, Ort im Spiel, Fehlertext). Diese Einträge dienen der Fehlersuche und dem sicheren Betrieb
+        (Art. 6 Abs. 1 lit. f DSGVO). Sie stehen im Systemprotokoll des Servers, das ältere Einträge automatisch löscht, sobald es seine feste Höchstgröße erreicht.</p>
+
+      <h2>6. Meldeformular</h2>
+      <p>Über das <a href="/melden/">Meldeformular</a> kannst du Fehler und Vorschläge schicken. Gespeichert werden deine Angaben (Art,
+        Bereich, Titel, Beschreibung, Schritte, erwartetes Verhalten), freiwillig dein Pilotenname, eine Kontaktangabe und ein Bildschirmfoto,
+        und, wenn du das Häkchen setzt, technische Angaben (Spielversion, Browser, Grafikkarte, Bildschirmgröße). Gegen massenhafte
+        Einsendungen merkt sich der Server die IP-Adresse eine Stunde lang nur im Arbeitsspeicher. Die Meldungen dienen der Verbesserung
+        des Spiels (Art. 6 Abs. 1 lit. f DSGVO, bei freiwilligen Angaben lit. a) und werden gelöscht, sobald sie erledigt sind und nicht
+        mehr gebraucht werden. Eine Kontaktangabe nutzen wir nur, um auf deine Meldung zu antworten.</p>
+
+      <h2>7. E-Mail</h2>
+      <p>Wenn du uns schreibst, verarbeiten wir deine Adresse und deine Nachricht, um zu antworten (Art. 6 Abs. 1 lit. b oder f DSGVO).
+        Die Nachricht wird gelöscht, wenn sie erledigt ist, außer gesetzliche Aufbewahrungspflichten stehen dem entgegen.</p>
+
+      {DISCORD_URL && <>
+        <h2>8. Discord</h2>
+        <p>Die Community trifft sich auf Discord (Discord Inc., USA). Auf unseren Seiten ist Discord nur verlinkt, nicht eingebunden:
+          Daten gehen erst an Discord, wenn du den Link anklickst. Dort gilt die Datenschutzerklärung von Discord.</p>
+      </>}
+
+      <h2>{DISCORD_URL ? '9' : '8'}. Deine Rechte</h2>
+      <p>Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung
+        (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen nach Art. 6 Abs. 1 lit. f (Art. 21). Eine erteilte
+        Einwilligung kannst du jederzeit für die Zukunft widerrufen. Eine E-Mail an <a href={`mailto:${KONTAKT_MAIL}`}>{KONTAKT_MAIL}</a> genügt.</p>
+      <p>Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim Bayerischen Landesamt für
+        Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach.</p>
+    </div>
+  </section>
+</Base>
+<style>
+  .recht { max-width: 820px; }
+  h1 { font-size: clamp(36px, 6vw, 72px); text-transform: uppercase; margin: 10px 0 12px; line-height: .95; hyphens: manual; }
+  h2 { font-size: 22px; margin: 30px 0 8px; }
+  p { line-height: 1.6; color: #d6e1ea; }
+</style>

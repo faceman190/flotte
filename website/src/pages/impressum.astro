@@ -1,0 +1,35 @@
+---
+// Impressum (seit 2026-12-14). Angaben nach § 5 DDG; Kontaktadresse in src/lib/spiel.ts (KONTAKT_MAIL).
+import Base from '../layouts/Base.astro';
+import { KONTAKT_MAIL } from '../lib/spiel';
+---
+<Base title="Impressum" aktiv="impressum" description="Impressum von Letzte Crew.">
+  <section class="sec">
+    <div class="wrap recht">
+      <div class="tag">Rechtliches</div>
+      <h1>Impressum</h1>
+
+      <h2>Angaben gemäß § 5 DDG</h2>
+      <p>Moritz Seeliger<br>Hofmark 50<br>93326 Abensberg<br>Deutschland</p>
+
+      <h2>Kontakt</h2>
+      <p>E-Mail: <a href={`mailto:${KONTAKT_MAIL}`}>{KONTAKT_MAIL}</a><br>
+        Für Fehler und Vorschläge zum Spiel gibt es außerdem das <a href="/melden/">Meldeformular</a>.</p>
+
+      <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+      <p>Moritz Seeliger, Anschrift wie oben</p>
+
+      <h2>Verbraucherstreitbeilegung</h2>
+      <p>Ich bin nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+
+      <h2>Datenschutz</h2>
+      <p>Wie mit Daten umgegangen wird, steht in der <a href="/datenschutz/">Datenschutzerklärung</a>.</p>
+    </div>
+  </section>
+</Base>
+<style>
+  .recht { max-width: 760px; }
+  h1 { font-size: clamp(40px, 6vw, 72px); text-transform: uppercase; margin: 10px 0 24px; line-height: .95; }
+  h2 { font-size: 22px; margin: 28px 0 8px; }
+  p { line-height: 1.6; color: #d6e1ea; }
+</style>
