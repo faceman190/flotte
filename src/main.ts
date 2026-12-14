@@ -107,6 +107,7 @@ import { updateTestShip } from './game/testship';
 import { basePad, nearDoor } from './game/basewalk';
 import { nearCrate, openCrate as openSalvage, updateSalvage, drawSalvageHUD, legendRumor } from './game/salvage';
 import { toggleView, toggleCrouch } from './game/avatar';
+import { fotoStart, fotoEnde, fotoKamera, fotoTaste } from './game/fotomodus';
 
 loadSettings(); cockpitLaden();
 applySettings();
@@ -428,6 +429,14 @@ menuHooks.newGame = (name, gesicht) => { const p = newPlayer(NET.account || name
 menuHooks.continueGame = () => { if (!START.on) { const p = loadGame(); if (p) startGame(p, false); return; } void continueGame(); };
 menuHooks.resume = resume;
 menuHooks.quit = () => { saveGame(); toMenu(); };
+menuHooks.foto = () => fotoAn();
+// Fotomodus (fotomodus.ts): aus dem Spiel mit F2 oder aus dem Pausemenü; das Spiel bleibt solange in der Pause
+function fotoAn() {
+  if (G.mode !== 'pause') pause();
+  if (G.mode !== 'pause') return;
+  hidePause();
+  fotoStart(IN.active || DUN.active || FOOT.active || pausedFrom === 'walk' || pausedFrom === 'dungeon');
+}
 menuHooks.openMap = openMap;
 dockHooks.openMap = openMap;
 dockHooks.shipChanged = () => { G.camInit = false; refreshHangarShips(); };
@@ -601,6 +610,8 @@ bandHooks.closed = m => {
 // =============== Tasten ===============
 onKey(code => {
   if (G.mode === 'launch') return;   // Start/Landung im Hangar läuft von selbst
+  if (fotoTaste(code, () => { fotoEnde(); resume(); })) return;
+  if (code === 'F2' && (G.mode === 'play' || G.mode === 'walk' || G.mode === 'rover' || G.mode === 'dungeon' || G.mode === 'eva' || (G.mode === 'pause' && !pauseSubOpen()))) { fotoAn(); return; }
   // Intro und Szenen: nur überspringen bzw. weiterblättern
   if (G.mode === 'intro') { if (code === 'Escape') skipIntro(); return; }
   if (G.mode === 'scene') { if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter' || code === 'Escape') sceneNext(); return; }
@@ -1092,6 +1103,7 @@ function loop(now: number, manual = false) {
     modulBild();      // Modulplätze im Technikraum: nach einem Umbau neu bestücken (modulplatz.ts)
     gaestePflege();      // Gäste an Bord: wer lange schweigt, gilt als fort (net.ts)
     updateCamera(dt);
+    fotoKamera(dt);      // Fotomodus: freie Kamera statt der Spielkamera
     shadowSweep -= dt;
     if (shadowSweep <= 0) { shadowSweep = 0.4; markShadows(scene, sky); }
     if (DUN.active) aimShadows(camera.position.x, camera.position.y, camera.position.z, sunDir, 240, false);   // unter Tage kein Sonnenschatten

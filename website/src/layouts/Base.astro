@@ -62,6 +62,7 @@ const og = new URL(bild, Astro.site).href;
       <nav class="fuss-nav" aria-label="Fußzeile">
         <a href={SPIEL_URL}>Spielen</a>
         {nav.map((n) => <a href={n.href}>{n.t}</a>)}
+        <a href="/presse/">Presse</a>
       </nav>
       <p class="mono fuss-k">© {new Date().getFullYear()} Letzte Crew · Jahr 38 nach dem Riss</p>
     </div>
