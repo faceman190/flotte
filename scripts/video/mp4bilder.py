@@ -3,6 +3,7 @@ import bpy, sys
 a = sys.argv[sys.argv.index('--') + 1:]
 film, ziel, nums = a[0], a[1], [int(x) for x in a[2].split(',')]
 sc = bpy.context.scene
+sc.view_settings.view_transform = 'Standard'
 se = sc.sequence_editor_create()
 strips = se.strips if hasattr(se, 'strips') else se.sequences
 m = strips.new_movie(name='f', filepath=film, channel=1, frame_start=1)

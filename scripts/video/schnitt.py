@@ -14,6 +14,8 @@ sc.render.fps = fps
 sc.view_settings.view_transform = 'Standard'   # sonst färbt AgX die fertigen sRGB-Bilder dunkel und flau
 sc.view_settings.look = 'None'
 se = sc.sequence_editor_create()
+# Hochformat aus 16:9: Bild füllt den Rahmen, die Mitte bleibt (Blender 5: Einstellung gilt beim Anlegen der Spur)
+sc.tool_settings.sequencer_tool_settings.fit_method = 'FILL' if plan.get('fill') else 'FIT'
 strips = se.strips if hasattr(se, 'strips') else se.sequences
 
 def bildfolge(name, ordner, von, bis, kanal, start):
@@ -23,8 +25,6 @@ def bildfolge(name, ordner, von, bis, kanal, start):
     for f in files[1:]:
         s.elements.append(f)
     s.frame_final_duration = len(files)
-    if plan.get('fill'):
-        s.fit_method = 'FILL'   # Hochformat aus 16:9: Mitte ausschneiden
     return s
 
 t = 1 + plan.get('schwarz_anfang', 0)
