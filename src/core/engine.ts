@@ -420,14 +420,28 @@ export function render() {
 
 // Fotomodus (fotomodus.ts): ein Bild in fester Größe (z. B. 3840 × 2160) rendern und als PNG holen.
 // toBlob nimmt den Inhalt beim Aufruf mit, deshalb darf die Bildfläche gleich danach wieder auf Fenstergröße.
-export function renderFoto(w: number, h: number): Promise<Blob | null> {
+/** Wie renderFoto, aber gleich als Data-URL (synchron): für Videobilder Bild für Bild. toBlob wartet im verdeckten Fenster sehr lange. */
+export function renderBild(w: number, h: number, typ = 'image/jpeg', q = 0.92): string {
+  const pr = renderer.getPixelRatio();
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(1); composer.setSize(w, h); }
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (bodyPass.was) bodyPass.on = true;
+  render();
+  const url = gl.toDataURL(typ, q);
+  renderer.setPixelRatio(pr);
+  if (composer) composer.setPixelRatio(pr);
+  resize();
+  return url;
+}
+export function renderFoto(w: number, h: number, typ = 'image/png', q?: number): Promise<Blob | null> {      // typ/q: JPEG für Videobilder (Kamerafahrt-Aufnahme)
   const pr = renderer.getPixelRatio();
   renderer.setPixelRatio(1); renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(1); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
   if (bodyPass.was) bodyPass.on = true;      // Cockpit und eigener Körper (zweiter Durchgang): Das laufende Bild hat den Auftrag schon verbraucht
   render();
-  const p = new Promise<Blob | null>(r => gl.toBlob(b => r(b), 'image/png'));
+  const p = new Promise<Blob | null>(r => gl.toBlob(b => r(b), typ, q));
   renderer.setPixelRatio(pr);
   if (composer) composer.setPixelRatio(pr);
   resize();

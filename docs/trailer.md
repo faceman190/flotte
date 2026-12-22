@@ -85,3 +85,23 @@ Notlösung: in 16:9 aufnehmen und die Mitte ausschneiden. Das wird bei 1080p uns
 
 **Untertitel und Beschreibung (Vorlage):**
 > Letzte Crew: Weltraum-Sandbox im Browser, kostenlos, ohne Download. Fliegen, schürfen, handeln, mit Freunden in einem Schiff. Alpha. #weltraumspiel #indiegame #gamedev #browsergame #spacesim
+
+## So entstehen die Videos (Dezember 2026)
+
+Alles wird im Spiel gerendert, Bild für Bild, und in Blender geschnitten. Es braucht weder OBS noch ffmpeg.
+
+1. Empfänger starten: `node scripts/video/recv.cjs`. Er hört auf Port 5190 und schreibt nach `video/<name>/000123.jpg` neben dem Skript.
+2. Dev-Server (`npm run dev`), in der Konsole: `await import('/scripts/videoaufnahme.js?v=1'); await import('/scripts/trailer-shots.js?v=1')`.
+3. `__video.start('st:heimstatt:bastion:out')` startet ein Spiel ohne Spielstand am Ziel. Danach geht es mit dem Fotomodus weiter:
+   - Kamerapunkte setzen: `__S.kamera([{p,t,fov}, …], {dauer, bezug:'welt'|'schiff', welt:true})`.
+   - Aufnehmen: `__S.drehen('s03', sek)`, das sind 60 Bilder pro Sekunde in 1920 × 1080.
+   - Hochformat: `__video.fahrt({name, sek, w:1080, h:1920})`.
+4. Schnitt: `node scripts/video/plan.cjs trailer` (oder `kurz30`, `kurz15`, `hoch1 hoch` …) schreibt `plan_*.json`. Danach `blender -b --factory-startup --python scripts/video/schnitt.py -- plan_trailer.json`. Ergebnis: H.264-MP4 ohne Ton.
+5. Kontrolle: `scripts/video/mp4bilder.py` legt Einzelbilder aus dem fertigen Film als Bogen an, `kontakt.py` macht dasselbe aus einem Bildordner.
+
+Stolpersteine:
+- `__lf.tick(0.02)` rechnet kein einziges Bild, weil `tick` in 50-ms-Schritten arbeitet. Für Kamerapunkte immer mindestens `tick(0.05)` nehmen.
+- Der Fotomodus pausiert die Welt. Bei Fahrzeugaufnahmen muss `G.mode` zurück auf `'rover'`, sonst steht der Dachs.
+- Neonhafen ist aus der Basis heraus ausgeblendet. Die Elterngruppe der Stadt muss sichtbar geschaltet werden.
+- Im Blender-Schnitt muss die Farbumrechnung auf `Standard` stehen, sonst wird alles dunkel und flau (AgX).
+- Jeder Clip liegt eine Spur höher als der vorige. Sonst deckt beim Überblenden der alte Clip den neuen zu.
