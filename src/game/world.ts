@@ -106,7 +106,10 @@ function makeComp(kind: RockKind, field: Field | null, R: () => number): Ore[] {
     for (const [k, w] of c) { r -= w; if (r <= 0) return k; }
     return c.length ? c[c.length - 1][0] : null;
   };
-  const main = pickW([])!, comp: Ore[] = [{ k: main, p: 0.5 + R() * 0.3 }];
+  // Iridium ist außerhalb des Ferrox-Gebiets nur Beimischung (höchstens 10 % eines Brockens, seit 2026-12-22): Ganze Iridiumbrocken im Splittergürtel
+  // brachten der Elster gut 8.000 Credits je Fuhre, das Zehnfache aller anderen Arbeit (docs/wirtschaft.md)
+  const spur = def?.faction !== 'ferrox' && entries.length > 1;
+  const main = pickW(spur ? ['iridium'] : [])!, comp: Ore[] = [{ k: main, p: 0.5 + R() * 0.3 }];
   const second = R() < 0.6 ? pickW([main]) : null;
   if (second) {
     const third = R() < 0.3 ? pickW([main, second]) : null;
@@ -114,6 +117,7 @@ function makeComp(kind: RockKind, field: Field | null, R: () => number): Ore[] {
     if (third) { comp.push({ k: second, p: rest * 0.65 }, { k: third, p: rest * 0.35 }); }
     else comp.push({ k: second, p: rest });
   } else comp[0].p = 1;
+  if (spur) for (const c of comp) if (c.k === 'iridium' && c.p > 0.1) { comp[0].p += c.p - 0.1; c.p = 0.1; }
   return comp;
 }
 export function pickOre(a: Asteroid): ItemId {

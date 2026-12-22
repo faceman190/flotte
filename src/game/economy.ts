@@ -12,7 +12,10 @@ const ZI: Record<Zone, number> = { core: 0, border: 1, ferrox: 2 };
 export function stationZone(sectorId: string): Zone { return SECTOR[sectorId].faction; }
 export const originFactor = (k: ItemId, zone: Zone) => 1 + 0.15 * Math.abs(ZI[zone] - ZI[ITEMS[k].origin]);
 const SAT_TAU = 600;      // Sekunden, bis sich der Markt zu ~63 % erholt hat
-const SAT_STEP = 0.006;   // Preisrückgang pro verkaufter Einheit
+// Preisrückgang pro verkaufter Einheit (seit 2026-12-22 je Warenart, gemessen in docs/wirtschaft.md): Barren und Zellen sind Handelsware mit großem
+// Markt, sonst lohnt kein Frachter. Teures Roherz (über 40 Credits: Ferrit, Iridium, Erden, Helium) sättigt entsprechend schneller.
+const SAT_STEP = 0.006, SAT_BARREN = 0.00025;
+const satStep = (k: ItemId) => (ITEMS[k].cat === 'refined' ? SAT_BARREN : ITEMS[k].cat === 'raw' ? SAT_STEP * Math.max(1, ITEMS[k].base / 40) : SAT_STEP);
 
 // Online gilt der gemeinsame Markt des Servers (Serverzeit), sonst der eigene im Spielstand (Spielzeit)
 function satNow(stId: string, k: ItemId) {
@@ -29,12 +32,14 @@ function addSat(stId: string, k: ItemId, n: number) {
   }
   (P.market[stId] = P.market[stId] || {})[k] = { s: Math.max(-80, s + n), t: P.playtime };
 }
-const satFactor = (s: number) => Math.min(1, Math.max(0.45, 1 - SAT_STEP * s));
+const satFactor = (k: ItemId, s: number) => Math.min(1, Math.max(0.45, 1 - satStep(k) * s));
 
 export function unitPrice(sd: StationDef, sectorId: string, k: ItemId, extra = 0) {
   const z = stationZone(sectorId);
   const guild = (ITEMS[k].cat === 'salvage' ? 1 : sellFactor()) * gearFactor('handel');   // Bergbaugilde: bessere Preise für Erz und Barren; dazu der Handelsbonus der Ausrüstung
-  return Math.max(1, Math.round(ITEMS[k].base * (sd.prices?.[k] ?? 1) * originFactor(k, z) * satFactor(satNow(sd.id, k) + extra) * guild));
+  const roh = ITEMS[k].base * (sd.prices?.[k] ?? 1) * originFactor(k, z), v = roh * satFactor(k, satNow(sd.id, k) + extra) * guild;
+  // Wo eine Ware zu kaufen ist, zahlt der Ankauf nie so viel, wie der Einkauf kostet (sonst Geld im Kreis durch Rang und Ausrüstung)
+  return Math.max(1, Math.round(sellsHere(sd, sectorId, k) ? Math.min(v, roh * (ITEMS[k].cat === 'refined' ? 1 : 1.13)) : v));
 }
 export function basePriceHere(sd: StationDef, sectorId: string, k: ItemId) {
   return Math.round(ITEMS[k].base * (sd.prices?.[k] ?? 1) * originFactor(k, stationZone(sectorId)));
@@ -59,9 +64,9 @@ export function sell(sd: StationDef, sectorId: string, k: ItemId, n: number) {
 }
 
 // =============== Einkauf ===============
-// Stationen verkaufen, was in ihrer Zone gefördert wird (und Barren, wenn sie raffinieren). Aufschlag 20 %;
+// Stationen verkaufen, was in ihrer Zone gefördert wird (und Barren, wenn sie raffinieren). Aufschlag 20 %, auf Barren und Zellen 6 %;
 // wer viel kauft, treibt den Preis. So lohnen sich Handelsrouten, aber kein Hin-und-her an derselben Station.
-const BUY_MARKUP = 1.2;
+const BUY_MARKUP = 1.2, BUY_BARREN = 1.06;
 export const PLANET_ONLY: ItemId[] = ['erden', 'helium'];
 export function sellsHere(sd: StationDef, sectorId: string, k: ItemId) {
   const it = ITEMS[k];
@@ -72,7 +77,7 @@ export function sellsHere(sd: StationDef, sectorId: string, k: ItemId) {
 }
 export function buyPrice(sd: StationDef, sectorId: string, k: ItemId, extra = 0) {
   const scarce = Math.max(0, -(satNow(sd.id, k) - extra));
-  return Math.max(1, Math.round(ITEMS[k].base * (sd.prices?.[k] ?? 1) * originFactor(k, stationZone(sectorId)) * BUY_MARKUP * (1 + 0.004 * scarce)));
+  return Math.max(1, Math.round(ITEMS[k].base * (sd.prices?.[k] ?? 1) * originFactor(k, stationZone(sectorId)) * (ITEMS[k].cat === 'refined' ? BUY_BARREN * (1 + 0.0002 * scarce) : BUY_MARKUP * (1 + 0.004 * scarce))));
 }
 export function buy(sd: StationDef, sectorId: string, k: ItemId, n: number) {
   if (!sellsHere(sd, sectorId, k)) return { n: 0, cost: 0 };

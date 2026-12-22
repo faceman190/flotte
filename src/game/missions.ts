@@ -55,7 +55,7 @@ export function missionOffers(stationId: string, stName: string, sectorId: strin
     // Zielsektor je nach Art
     let cands: string[] = [];
     if (type === 'stock') cands = SECTORS.filter(s => (s.hives || 0) > 0).map(s => s.id);
-    else if (type === 'jagd') cands = nearSectors(sectorId, id => SECTOR[id].danger >= 1 && (deep || SECTOR[id].faction !== 'ferrox') && (f !== 'rat' || SECTOR[id].faction !== 'ferrox'), deep ? 4 : 3);
+    else if (type === 'jagd') cands = nearSectors(sectorId, id => SECTOR[id].danger >= 2 && (deep || SECTOR[id].faction !== 'ferrox') && (f !== 'rat' || SECTOR[id].faction !== 'ferrox'), deep ? 4 : 3);
     else if (type === 'vermessung') cands = nearSectors(sectorId, id => SECTOR[id].fields.length > 0 && (deep || SECTOR[id].faction !== 'ferrox'), deep ? 4 : 2);
     else cands = nearSectors(sectorId, id => (deep ? SECTOR[id].danger >= 2 : SECTOR[id].faction !== 'ferrox'), deep ? 4 : 2);
     if (!cands.length) { type = 'vermessung'; cands = nearSectors(sectorId, id => SECTOR[id].fields.length > 0 && SECTOR[id].faction !== 'ferrox', 3); }
