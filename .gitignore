@@ -47,3 +47,7 @@ Thumbs.db
 
 # Logiktest der Gegner-KI: gebündelte Fassung (scripts/kitest/build.mjs)
 /scripts/kitest/.out.mjs
+
+# Videoaufnahme: Einzelbilder und Schnittpläne
+scripts/video/video/
+scripts/video/plan_*.json

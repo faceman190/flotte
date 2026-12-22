@@ -52,7 +52,7 @@ Kämpfe mit der Wacht, und die Bastion lässt dich immer andocken.
 
 ## Lohn
 
-Jeder Abschuss bringt **Kopfgeld** (für Jäger und Bomber seit Alpha 1.47 doppelt so viel) und Ruf bei der Fraktion des Sektors, im Grenzgebiet bei der Grenzwacht. Ein höherer
+Jeder Abschuss bringt **Kopfgeld** (Jäger 60, Bomber 180, Bienenstock 1.500 Credits) und Ruf bei der Fraktion des Sektors, im Grenzgebiet bei der Grenzwacht. Ein höherer
 Grenzwacht-Rang erhöht das Kopfgeld. Aus Wracks fällt **Ferrox-Schrott**, den die Bastion und der Tess-Vorposten gut bezahlen, manchmal
 auch Ausrüstung.
 

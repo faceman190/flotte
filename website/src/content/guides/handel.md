@@ -17,15 +17,16 @@ Der Verkaufspreis einer Ware setzt sich aus vier Teilen zusammen:
 - **Stationsfaktor**: Manche Häfen zahlen mehr für bestimmte Waren. Die Eisenkrone zahlt zum Beispiel 10 % mehr für Eisen- und Kupfererz.
 - **Herkunft**: Je weiter eine Ware von ihrem Vorkommen entfernt verkauft wird, desto mehr bringt sie. Ferrit aus dem Osten ist im
   Menschenraum mehr wert als an der Grenze.
-- **Sättigung**: Jede verkaufte Einheit drückt den Preis ein wenig. Er erholt sich mit der Zeit wieder.
+- **Sättigung**: Jede verkaufte Einheit drückt den Preis ein wenig. Er erholt sich mit der Zeit wieder. Teures Roherz wie Ferrit und
+  Iridium gibt schnell nach, Barren und Treibstoffzellen fast gar nicht.
 
 Online teilen sich alle Piloten **einen gemeinsamen Markt**. Wenn zehn Piloten dasselbe Feld leer räumen und an derselben Station
 verkaufen, merkt man das am Preis.
 
 ## Kaufen
 
-Stationen verkaufen, was in ihrer Zone gefördert wird, und Barren, wenn sie eine Raffinerie haben. Der Einkauf kostet 20 % Aufschlag,
-und große Mengen treiben den Preis. Ein schnelles Hin und Her an derselben Station lohnt sich deshalb nicht, eine Route zwischen zwei
+Stationen verkaufen, was in ihrer Zone gefördert wird, und Barren, wenn sie eine Raffinerie haben. Rohstoffe kosten im Einkauf 20 %
+Aufschlag, Barren und Treibstoffzellen nur 6 %. Große Mengen treiben den Preis. Ein schnelles Hin und Her an derselben Station lohnt sich deshalb nicht, eine Route zwischen zwei
 Zonen schon.
 
 Am Marktterminal wählst du Mengen (<kbd>Umschalt</kbd>-Klick: zehn auf einmal), rechts steht die Rechnung, **Abschließen** führt alles
@@ -33,6 +34,8 @@ in einem Zug aus.
 
 ## Routen, die sich lohnen
 
+- **Barren zwischen den Zonen.** Titanbarren von der Splitter-Mine zur Eisenkrone oder zur Lichtwall-Werft, von der Eisenkrone
+  Treibstoffzellen und Kupferbarren zurück zur Splitter-Mine. Hier zählt ein großer Frachtraum.
 - **Erz schmelzen, Barren verkaufen.** Zwei Einheiten Erz werden zu einem Barren, der mehr als das Doppelte wert ist. Siehe [Bergbau](/guides/bergbau/).
 - **Eis aus dem Eisgarten.** Dort ist Wassereis billig, Erz dafür knapp. Wer Eis hinbringt, bekommt wenig, wer Erz hinbringt, viel.
 - **Bergungsgut nach Westen.** Ferrox-Schrott aus Wracks zahlt die Bastion mit Aufschlag, der Tess-Vorposten im Schlackenfeld kauft
