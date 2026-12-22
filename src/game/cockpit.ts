@@ -58,6 +58,10 @@ export const COCKPITS: Record<string, CockpitDef> = {
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
   wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Kanzelrahmen|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.487, 0.8384, -6.4], [0, 0.509, -6.8052]], fuss: [[-0.499, 0.675, -6.377], null], hand: [null, [0.05, 0.035, 0.045]], handDreh: [null, 0.8], ui: 'fein',
     lampen: [[0, 0.87, -6.8, 0x8fd0ff, 3.2], [0, 1.6, -6.6, 0xdfe8ff, 2.2], [-0.42, 0.95, -6.42, 0xe6efff, 1.8], [0.42, 0.95, -6.42, 0xe6efff, 1.8]] },
+  // Neuntöter: Cockpit im Schiffsmodell („ ~cp“, Kanzelglas), Ich-Sicht aus NeuntoeterCockpit.glb (expedition-tern/neuntoeter/skripte/n_spiel_cockpit.py).
+  // Vorderer Platz, Schubgriff links, Seitenknüppel rechts (Drehpunkte aus neuntoeter-cockpit.json). Dahinter der Platz des Schützen und das Schott.
+  neuntoeter: { datei: 'NeuntoeterCockpit', auge: [0, 0.0203, -6.5055], laenge: 19.311, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.1, 0.09], griff: [[-0.47, -0.5657, -7.0745], [0.47, -0.5777, -7.0895]], fuss: [[-0.47, -0.6837, -7.0555], [0.47, -0.6957, -7.0705]], hand: [[0.045, 0.06, 0.02], [0.045, 0.06, 0.02]], handDreh: [0.8, 0.8], ui: 'fein',
+    lampen: [[0, -0.2597, -6.9755, 0x8fd0ff, 3.0], [0, 0.4203, -6.7555, 0xe8ecff, 2.2], [-0.45, -0.1997, -6.6055, 0xe6efff, 1.8], [0.45, -0.1997, -6.6055, 0xe6efff, 1.8]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
   // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
@@ -559,7 +563,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster und Wisent.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent und Neuntöter.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && !decoVorlage(COCKPITS[P.cls].datei)) radio('SYSTEM', 'Cockpit wird geladen …');
 }

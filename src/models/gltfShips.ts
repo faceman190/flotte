@@ -259,6 +259,28 @@ const DOORS: Record<string, DoorCfg> = {
       { tag: 'fwh', grp: 'fw', t0: 0, t1: 0.7, hinge: [0, -0.35, -7], axis: 'x', angle: 1.51844 },
     ],
   },
+  // Neuntöter (asset-src/neu/neuntoeter, neuntoeter-spiel.json): Heckklappe hoch, zweiteilige Rampe hinunter, Verlängerung klappt um 180° aus. Fahrwerk:
+  // Beine und Füße (fw?, fp?) falten sich um Querachsen, danach schließen die Schachtklappen (fw?k_…); die Außenflügel (flg_…) klappen mit dem Fahrwerk
+  Neuntoeter: {
+    dur: { rampe: 4.5, fw: 4.0 },
+    parts: [
+      { tag: 'fwn', grp: 'fw', t0: 0, t1: 0.6, hinge: [0, -0.46, 7.42], axis: 'x', angle: 1.6057 },
+      { tag: 'fpn', grp: 'fw', t0: 0, t1: 0.6, hinge: [0, -1.79, 7.42], axis: 'x', angle: -1.53589, under: 'fwn' },
+      { tag: 'fwnk_l', grp: 'fw', t0: 0.68, t1: 1, hinge: [0.42, -0.9015, 6.45], axis: 'z', angle: -1.67552 },
+      { tag: 'fwnk_r', grp: 'fw', t0: 0.68, t1: 1, hinge: [-0.42, -0.9015, 6.45], axis: 'z', angle: 1.67552 },
+      { tag: 'fwh', grp: 'fw', t0: 0.05, t1: 0.66, hinge: [0, -0.44, -0.86], axis: 'x', angle: 1.6057 },
+      { tag: 'fph', grp: 'fw', t0: 0.05, t1: 0.66, hinge: [0, -1.79, -0.86], axis: 'x', angle: -1.53589, under: 'fwh' },
+      { tag: 'fwhk_la', grp: 'fw', t0: 0.68, t1: 1, hinge: [1.2, -0.7779, -1.95], axis: 'z', angle: -1.36136 },
+      { tag: 'fwhk_li', grp: 'fw', t0: 0.68, t1: 1, hinge: [0.42, -0.96, -1.95], axis: 'z', angle: 1.64061 },
+      { tag: 'fwhk_ra', grp: 'fw', t0: 0.68, t1: 1, hinge: [-1.2, -0.7779, -1.95], axis: 'z', angle: 1.36136 },
+      { tag: 'fwhk_ri', grp: 'fw', t0: 0.68, t1: 1, hinge: [-0.42, -0.96, -1.95], axis: 'z', angle: -1.64061 },
+      { tag: 'flg_l', grp: 'fw', t0: 0.1, t1: 1, hinge: [6.05, 3.55, -1.62], axis: 'y', angle: -1.32645 },
+      { tag: 'flg_r', grp: 'fw', t0: 0.1, t1: 1, hinge: [-6.05, 3.55, -1.62], axis: 'y', angle: 1.32645 },
+      { tag: 'heck', grp: 'rampe', t0: 0, t1: 0.38, hinge: [0, 2.36, -8.9], axis: 'x', angle: 1.71042 },
+      { tag: 'rampe', grp: 'rampe', t0: 0.18, t1: 0.72, hinge: [0, -0.1, -7.1], axis: 'x', angle: -1.08528 },
+      { tag: 'rampe2', grp: 'rampe', t0: 0.6, t1: 1, hinge: [0, 1.0907, -8.7329], axis: 'x', angle: 3.14159, under: 'rampe' },
+    ],
+  },
   // Dohle (asset-src/neu/dohle, doh-gelenke.json): Heckrampe bis zum Boden, Tür mit Treppe (nur bei ausgefahrenem Fahrwerk), Fahrwerk
   Dohle: {
     dur: { rampe: 3.5, tuer: 2.4, fw: 3.6 }, boden: ['tuer'],
@@ -383,7 +405,7 @@ export function doorProgress(root: THREE.Object3D, grp: string) { const rig = ro
 // RAMP.want schaltet der Rampenschalter (innen am Laderaum, außen am Rampenfuß); im Hangar öffnet die Rampe, solange want gilt.
 // Heckrampen, über die man zu Fuß hinein- und hinausgeht (Hangar und gelandet auf Planeten, interior.ts rampTransit): door Innenkante, foot Rampenspitze (z, Schiffskoordinaten), hw halbe Breite
 export interface RampeEintritt { door: number; foot: number; hw: number }
-export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 } };
+export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 }, Neuntoeter: { door: 7.495, foot: 10.977, hw: 1 } };
 // Bugrampen (seit 2026-11-26, Möwe): zweite begehbare Rampe nach vorn. door (Scharnier) und foot (Spitze) liegen bei −Z, foot < door.
 // Die Möwe öffnet Haube, Bugrampe und Heckrampe zusammen (Gruppe „rampe“); hinein und hinaus geht es über beide.
 export const RAMP_BUG: Record<string, RampeEintritt> = { Moewe: { door: -17.56, foot: -25.1, hw: 2.8 } };
