@@ -8,6 +8,9 @@
   - **world**: weitere Nebel, Planetenkarten und Bodentexturen. Wird nach dem Start still im Hintergrund geholt. Braucht das Spiel eine Datei früher, lädt es sie sofort selbst.
   - **lazy**: nur auf Anforderung, nie im Hintergrund (Testfigur Manny aus `asset-src/glb/lazy/`, siehe `docs/manny.md`).
 - Der Service Worker (`public/sw.js`) legt jede Datei dauerhaft im Browser ab. Ab dem zweiten Start kommt alles vom Gerät, auch ohne Netz (Einzelspieler).
+  Er legt nur ab, was zur Prüfsumme im Namen passt (SHA-1, 10 Stellen), und holt abgebrochene Dateien bis zu zweimal neu. Beim Start vergleicht
+  `src/core/assets.ts` zusätzlich die Länge jeder gespeicherten Datei mit der Paketliste und lädt unvollständige neu (seit 23.12.2026; vorher
+  blieb ein abgebrochener Download für immer im Browser).
 - Ändert sich eine Datei, bekommt sie einen neuen Namen. Der Browser lädt dann nur diese eine neu, alte Dateien räumt das Spiel nach dem Start auf (`src/core/assets.ts`).
 - Der Server (`server/server.mjs`) sagt dem Browser, dass Dateien mit Prüfsumme sich nie ändern, und komprimiert Text, Code und Modelle (Brotli/gzip).
 
