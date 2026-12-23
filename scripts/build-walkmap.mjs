@@ -8,6 +8,8 @@
 //  6. Punkte: Pilotensitz (ganz vorn), Einstieg (hinten unten), Koje (beim Holz), Logbuch, Spind, Lichter, Bereiche.
 // Aufruf: node --max-old-space-size=12000 scripts/build-walkmap.mjs <innen.glb> <außen.glb> <aus.json> [--cell=0.2]
 // --offen=x0,x1,z0,z1[,y0,y1][;x0,x1,z0,z1 …] (Schiffskoordinaten): dort zählen auch Flächen ohne Decke darüber als Boden (offene Heckrampe des Wisent).
+// --kerne=x,y,z;x,y,z …: weitere, nicht verbundene Bereiche mitnehmen (mehrere Decks, zwischen denen nur ein Aufzug fährt)
+// --kopf=1.85: nötige Kopfhöhe (Standard 1,95 m)
 // --spawn=x,y,z: Einstieg fest an dieser Stelle (nächste begehbare Zelle) statt automatisch. Weitere Auslöser-Arten aus --spots
 // (z. B. „ramp“ für den Rampenschalter) kommen zusätzlich in die Liste.
 import fs from 'fs';
@@ -18,7 +20,7 @@ import { io } from './glb-lib.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => a.slice(2).split('=')));
 const [inInner, inOuter, out] = args.filter(a => !a.startsWith('--'));
-const CELL = +(opt.cell || 0.2), HEAD = 1.95, STEP = 0.45, OFFEN = opt.offen ? opt.offen.split(';').map(b => b.split(',').map(Number)) : null;      // mehrere Bereiche mit ; getrennt (Möwe: Heck- und Bugrampe)
+const CELL = +(opt.cell || 0.2), HEAD = +(opt.kopf || 1.95), STEP = 0.45, OFFEN = opt.offen ? opt.offen.split(';').map(b => b.split(',').map(Number)) : null;      // mehrere Bereiche mit ; getrennt (Möwe: Heck- und Bugrampe)
 const inOffen = (x, z, y) => !!OFFEN && OFFEN.some(o => x >= o[0] && x <= o[1] && z >= o[2] && z <= o[3] && (y === undefined || o.length < 6 || (y >= o[4] && y <= o[5])));      // optional y0,y1 (Möwe: nur die Bugrampe, nicht die offene Haube darüber)
 const t0 = Date.now();
 const outer = await io.read(inOuter), ob = getBounds(outer.getRoot().listScenes()[0]);
@@ -36,11 +38,11 @@ for (const n of allNodes) { const m = n.getMesh(); if (!m) continue; for (const 
 const pos = new Float32Array(nv * 3), idx = new Uint32Array(nt * 3);
 const wood = new THREE.Box3(); let vo = 0, to = 0;
 for (const n of allNodes) {
-  const m = n.getMesh(); if (!m) continue;
+  const m = n.getMesh(); if (!m) continue; const w = n.getWorldMatrix();      // Lage des Knotens (Krake: wiederholte Minen teilen ein Netz)
   for (const p of m.listPrimitives()) {
     const a = p.getAttribute('POSITION'), arr = a.getArray(), c = a.getCount(), ind = p.getIndices(), ia = ind ? ind.getArray() : null, tc = ind ? ind.getCount() / 3 : c / 3;
     const isWood = p.getMaterial()?.getName() === 'wood_mat';
-    for (let k = 0; k < c; k++) { const s = toShip(arr[k * 3], arr[k * 3 + 1], arr[k * 3 + 2]); pos.set(s, (vo + k) * 3); if (isWood) wood.expandByPoint(new THREE.Vector3(...s)); }
+    for (let k = 0; k < c; k++) { const X = arr[k * 3], Y = arr[k * 3 + 1], Z = arr[k * 3 + 2], s = toShip(w[0] * X + w[4] * Y + w[8] * Z + w[12], w[1] * X + w[5] * Y + w[9] * Z + w[13], w[2] * X + w[6] * Y + w[10] * Z + w[14]); pos.set(s, (vo + k) * 3); if (isWood) wood.expandByPoint(new THREE.Vector3(...s)); }
     for (let k = 0; k < tc * 3; k++) idx[to * 3 + k] = vo + (ia ? ia[k] : k);
     vo += c; to += tc;
   }
@@ -217,7 +219,15 @@ if (opt.img) {
   comps.slice(0, 8).forEach((c, i) => console.log(`  Farbe ${['blau', 'rot', 'grün', 'gelb', 'lila', 'türkis', 'orange', 'weiß'][i]}: ${c.comp.length} Zellen`));
 }
 // alle Bereiche, die über Türen mit dem größten verbunden sind, gehören zum Innenraum
-const reach = new Set([0]), qq = [0];
+// --kerne=x,y,z;x,y,z …: weitere getrennte Bereiche, die auch zum Innenraum gehören (Krake: drei Decks, dazwischen nur der Aufzug)
+const kern = new Set([0]);
+if (opt.kerne) for (const t of opt.kerne.split(';')) {
+  const [sx, sy, sz] = t.split(',').map(Number); let bi = -1, bd = 1e9;
+  comps.forEach((c, i) => { if (c.comp.length >= 20) for (const k of c.comp) { const ci = Math.floor(k / 4), d = Math.hypot(x0 + (Math.floor(ci / NZ) + 0.5) * CELL - sx, z0 + (ci % NZ + 0.5) * CELL - sz) + Math.abs(floors[ci][k % 4].y - sy) * 3; if (d < bd) { bd = d; bi = i; } } });
+  if (bi >= 0 && bd < 2) kern.add(bi);
+  console.log(`  Kern ${t}: Bereich ${bi} mit ${comps[bi]?.comp.length} Zellen, Abstand ${bd.toFixed(1)} m${bd < 2 ? '' : ' – ZU WEIT, nicht genommen'}`);
+}
+const reach = new Set(kern), qq = [...kern];
 while (qq.length) { const c = qq.pop(); for (const [a, b] of doorLinks) { const o = a === c ? b : b === c ? a : -1; if (o >= 0 && !reach.has(o)) { reach.add(o); qq.push(o); } } }
 const inside = [...reach].flatMap(i => comps[i].comp);
 console.log(`Türen: ${doorLinks.length} · verbundene Bereiche: ${reach.size} (${[...reach].map(i => comps[i].comp.length).join(', ')} Zellen)`);

@@ -313,7 +313,7 @@ let gastLs: number[] | null = null, gastCls = '';
 const zuWelt = (ls: number[], lx: number, lz: number) => { const c = Math.cos(ls[3]), s = Math.sin(ls[3]); return { x: ls[0] + lx * c + lz * s, z: ls[2] - lx * s + lz * c }; };
 function gastEingang(cls: string, ls: number[]) {      // Fuß der Heckrampe (Wisent), sonst hinter dem Schiff
   const e = RAMP_ENTRY[SHIPS[cls as ShipId]?.model || ''], len = SHIPS[cls as ShipId]?.len || 30;
-  return e ? { ...zuWelt(ls, 0, e.foot + 1.2), r: e.hw + 2.5, aus: e.foot + 3.5 } : { ...zuWelt(ls, 0, len * 0.5 + 2), r: 6, aus: len * 0.5 + 4 };
+  return e ? { ...zuWelt(ls, e.x || 0, e.foot + 1.2), r: e.hw + 2.5, aus: e.foot + 3.5 } : { ...zuWelt(ls, 0, len * 0.5 + 2), r: 6, aus: len * 0.5 + 4 };
 }
 // Mitreise (seit 2026-11-26, Nutzer: „Mitflug soll überall funktionieren. Orbit, Sprung, Andocken“):
 //  - Hebt der Besitzer ab, bleibt der Gast an Bord; der Innenraum folgt dem fliegenden Schiff (interior.ts folgeGast).

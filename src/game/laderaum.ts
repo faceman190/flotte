@@ -19,7 +19,8 @@ import { type Lage, gekippt, zuWelt, lokalAufEbene } from './lage';
 
 interface Raum {
   boden: number; hw: number; z0: number; tuer: number;          // Laderaumboden (y), halbe Breite, vorderes Ende, Türebene (z)
-  rampe: { y0: number; z1: number; y1: number; hw: number };    // Rampe von der Tür (Boden) bis zur Spitze (z1, y1), halbe Breite
+  rampe: { y0: number; z1: number; y1: number; hw: number; x?: number; klapp?: Klapp };    // Rampe von der Tür (Boden) bis zur Spitze (z1, y1), halbe Breite, Mitte quer (x)
+  fest?: boolean;                                               // Laufkarte ist vollständig: Boden nicht auffüllen (Krake: Raum mit Schacht und Rampenloch)
   bug?: { tuer: number; z1: number; y0: number; y1: number; hw: number };      // Bugrampe (Möwe): Scharnier tuer, Spitze z1 (< tuer); offen mit der Heckrampe
   gasse: number;                                                 // halbe Breite der freien Fahrgasse zwischen den Kistenreihen
   decke: number;                                                 // lichte Höhe (für die Kamera)
@@ -27,6 +28,9 @@ interface Raum {
   reihen: { x: number; z0: number; z1: number; doppel?: boolean }[];      // Kistenreihen: Mitte (x), von z0 bis z1; doppel: Platz für Container
   aus?: string[];                                                // feste Frachtattrappen im Modell, die den echten Kisten weichen (ausgeblendet)
 }
+/** Rampe, die geschlossen ein Stück Laderaumboden ist (Krake): sie senkt sich um winkel, während die Tür von t0 bis t1 fährt; lang: Länge der Platte,
+ *  danach der Auszug, um stufe tiefer. So steht man auch auf ihr, während sie sich bewegt. */
+export interface Klapp { winkel: number; t0: number; t1: number; lang: number; stufe: number }
 const RAEUME: Record<string, Raum> = {
   // Kormoran seit dem 25.11.2026 ohne feste Frachtattrappen im Modell, Boden mit Platten 1 cm höher (asset-src/neu/kormoran/kor_raeume.py)
   Kormoran: { boden: -1.39, hw: 3.3, z0: 10.3, tuer: 21.4, rampe: { y0: -1.42, z1: 27.6, y1: -4.1, hw: 2.1 }, gasse: 2.0, decke: 3.3, stell: [{ x: 0, z: 15.6 }],
@@ -47,6 +51,12 @@ const RAEUME: Record<string, Raum> = {
     reihen: [{ x: 0.92, z0: 1.75, z1: 7.25 }, { x: -0.92, z0: 1.75, z1: 7.25 }] },
   Wisent: { boden: -3.78, hw: 6.3, z0: -4.0, tuer: 41.2, rampe: { y0: -3.7, z1: 50.0, y1: -10.2, hw: 3.7 }, gasse: 3.7, decke: 5.6, stell: [{ x: 0, z: 35.0 }, { x: 0, z: 26.0 }],
     reihen: [{ x: 4.95, z0: -3.4, z1: 40.5, doppel: true }, { x: -4.95, z0: -3.4, z1: 40.5, doppel: true }] },
+  // Krake (expedition-tern/krake, krake-gelenke.json, Laufkarte): zwei Laderäume nebeneinander, dazwischen der Aufzug. Die Rampe ist ein Stück Boden im
+  // Backbord-Raum, das sich senkt; die Kisten stehen im Steuerbord-Raum. Kein Fahrzeug: Die Rampe endet zwischen den Bauchklappen.
+  Krake: { boden: -4.965, hw: 8.9, z0: -7, tuer: 1.3, rampe: { y0: -4.965, z1: 15.665, y1: -10.544, hw: 1.75, x: -6.3, klapp: { winkel: 0.34907, t0: 0.26, t1: 0.74, lang: 9.62, stufe: 0.3 } }, gasse: 1.7, decke: 2.5, stell: [], fest: true,
+    reihen: [{ x: 7.75, z0: -0.4, z1: 10.8 }, { x: 6.5, z0: 0.5, z1: 6.4 }] },
+  Neuntoeter: { boden: -1.111, hw: 1.4, z0: 3.995, tuer: 7.495, rampe: { y0: -1.211, z1: 10.977, y1: -3.01, hw: 1 }, gasse: 0.55, decke: 2.2, stell: [],
+    reihen: [{ x: 1.02, z0: 4.65, z1: 5.95 }] },      // Neuntöter (neuntoeter-spiel.json, Laufkarte): kleiner Laderaum, Platz für eine Reihe Kisten, kein Fahrzeug
   // Vesper (asset-src/neu/vesper, vesper-spiel.json, Laufkarte): kein Frachtraum, nur das Heckfoyer vor der Rampe (Spinde backbord,
   // Werkbank steuerbord). Keine Kistenreihen und kein Stellplatz; der Eintrag macht Foyer und Rampe begehbar und befahrbar.
   Vesper: { boden: -0.686, hw: 2.6, z0: 5.92, tuer: 11.122, rampe: { y0: -0.686, z1: 17.27, y1: -3.021, hw: 1.63 }, gasse: 1.3, decke: 2.4, stell: [],
@@ -142,6 +152,7 @@ function fzZeigen(kinds: FzId[], R: Raum | null) {
   if (!R) return;
   for (const kind of kinds) {
     const sp = R.stell[platzVon(kind)], g0 = fzStatisch.get(kind);
+    if (!sp) continue;      // Schiff ohne Stellplatz (Dohle, Neuntöter, Krake)
     if (g0) { g0.position.set(sp.x, R.boden, sp.z); continue; }      // Platz kann wechseln (anderes Fahrzeug gewählt)
     if (!fzBereit(kind)) { fzLaden(kind); continue; }
     const m = buildFahrzeug(kind); if (!m) continue;
@@ -153,12 +164,12 @@ function fzZeigen(kinds: FzId[], R: Raum | null) {
 }
 
 /** Laderaumboden für die Laufkarte (Schiffskoordinaten): dort, wo die Attrappen standen, wird er begehbar */
-export function flaeche() { const R = raum(); return R ? { x0: -R.hw + 0.35, x1: R.hw - 0.35, z0: R.z0 + 0.35, z1: R.tuer - 0.2, y: R.boden, head: R.decke } : null; }
+export function flaeche() { const R = raum(); return R && !R.fest ? { x0: -R.hw + 0.35, x1: R.hw - 0.35, z0: R.z0 + 0.35, z1: R.tuer - 0.2, y: R.boden, head: R.decke } : null; }
 /** Standflächen für die Laufkarte an Bord (Schiffskoordinaten [x0, x1, z0, z1]): Kisten und das abgestellte Fahrzeug */
 export function bloecke(): [number, number, number, number][] {
   const R = raum(); if (!R) return [];
   const out: [number, number, number, number][] = lageJetzt.map(q => { const a = STUECK[q.art]; return [q.x - a.b / 2, q.x + a.b / 2, q.z - a.l / 2, q.z + a.l / 2]; });
-  for (const k of fzStatisch.keys()) { const [l, b] = FZ_MASS[k], s = R.stell[platzVon(k)]; out.push([s.x - b / 2, s.x + b / 2, s.z - l / 2, s.z + l / 2]); }
+  for (const k of fzStatisch.keys()) { const [l, b] = FZ_MASS[k], s = R.stell[platzVon(k)]; if (s) out.push([s.x - b / 2, s.x + b / 2, s.z - l / 2, s.z + l / 2]); }
   return out;
 }
 
@@ -170,8 +181,16 @@ function lokal(x: number, z: number, s: Lage, ly?: number) { if (!gekippt(s)) { 
 /** Schiffspunkt → Welt (x, z, y); ly: Höhe im Schiff (Standard: Laderaumboden) */
 export function weltVon(lx: number, lz: number, s: Lage, ly?: number) { if (!gekippt(s)) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { x: s.x + lx * c + lz * n, z: s.z - lx * n + lz * c, y: s.y + (ly ?? 0) }; } const p = zuWelt(lx, ly ?? raum()?.boden ?? 0, lz, s, _v); return { x: p.x, z: p.z, y: p.y }; }
 /** Lage im Laderaum oder auf der Rampe: 'raum' | 'rampe' | null (draußen). Nur bei offener Rampe. */
-type RampeL = { tuer: number; z1: number; y0: number; y1: number; hw: number };
+type RampeL = { tuer: number; z1: number; y0: number; y1: number; hw: number; x?: number };
 const heckRampe = (R: Raum): RampeL => ({ tuer: R.tuer, ...R.rampe });
+/** Höhe der absenkbaren Bodenrampe (Schiffskoordinaten) an (x, z) beim Türstand p, null: daneben oder noch nicht ausgefahren */
+export function klappBoden(model: string, x: number, z: number, p: number): number | null {
+  const R = RAEUME[model], k = R?.rampe.klapp; if (!R || !k) return null;
+  const d = z - R.tuer, dx = Math.abs(x - (R.rampe.x || 0)), t = Math.max(0, Math.min(1, (p - k.t0) / (k.t1 - k.t0))), a = k.winkel * t * t * (3 - 2 * t), L = k.lang * Math.cos(a), zu = p < k.t0;
+  if (d < -0.45 || dx > (zu ? R.rampe.hw + 0.6 : R.rampe.hw) || d > (zu ? k.lang + 0.45 : L) && (p < 0.999 || z > R.rampe.z1)) return null;
+  return R.rampe.y0 - Math.tan(a) * Math.max(0, d) - (d > L && !zu ? k.stufe : 0);
+}
+export const hatKlappBoden = (model: string) => !!RAEUME[model]?.rampe.klapp;
 /** Bug offen (Möwe): der Laderaum reicht vorn bis ans Scharnier der Bugrampe */
 const bugOffen = (R: Raum) => !!R.bug && doorProgress(SHIP.g, 'rampe') >= 0.95;
 export function imSchiff(x: number, z: number, s: Lage): { wo: 'raum' | 'rampe'; lx: number; lz: number; R: Raum; r: RampeL } | null {
@@ -179,7 +198,7 @@ export function imSchiff(x: number, z: number, s: Lage): { wo: 'raum' | 'rampe';
   const { lx, lz } = lokal(x, z, s), vorn = bugOffen(R) ? R.bug!.tuer : R.z0;
   if (lz >= vorn && lz <= R.tuer && Math.abs(lx) <= R.hw) return { wo: 'raum', lx, lz, R, r: heckRampe(R) };
   if (doorProgress(SHIP.g, 'rampe') < 0.95) return null;      // Rampe nur offen befahrbar
-  if (lz > R.tuer && lz <= R.rampe.z1 + 0.5 && Math.abs(lx) <= R.rampe.hw + 0.3) return { wo: 'rampe', lx, lz, R, r: heckRampe(R) };
+  if (lz > R.tuer && lz <= R.rampe.z1 + 0.5 && Math.abs(lx - (R.rampe.x || 0)) <= R.rampe.hw + 0.3) return { wo: 'rampe', lx, lz, R, r: heckRampe(R) };
   if (R.bug && lz < R.bug.tuer && lz >= R.bug.z1 - 0.5 && Math.abs(lx) <= R.bug.hw + 0.3) return { wo: 'rampe', lx, lz, R, r: R.bug };
   return null;
 }
@@ -210,7 +229,7 @@ export function aufsetzen(x: number, z: number, yaw: number, landeH: number, hAt
   const R = raum(); if (!R) return null;
   const s = { x, y: 0, z, yaw };
   const fw = [0, R.z0, -R.rampe.z1 * 0.8].map(lz => { const p = weltVon(0, lz, s); return hAt(p.x, p.z); });
-  const sp = weltVon(0, R.rampe.z1, s), hSp = hAt(sp.x, sp.z);
+  const sp = weltVon(R.rampe.x || 0, R.rampe.z1, s), hSp = hAt(sp.x, sp.z);
   const bs = R.bug ? weltVon(0, R.bug.z1, s) : null, hBug = bs ? hAt(bs.x, bs.z) - R.bug!.y1 : -Infinity;      // Bugrampe (Möwe) sticht nicht ins Gelände
   const y = Math.max(Math.max(...fw) + landeH - 0.5, hSp - R.rampe.y1, hBug);
   const spalt = y + R.rampe.y1 - hSp, luft = y - (Math.min(...fw) + landeH);
@@ -218,19 +237,19 @@ export function aufsetzen(x: number, z: number, yaw: number, landeH: number, hAt
 }
 /** Rampenspitze (Schiffskoordinaten) für die Landung mit Neigung (surface.ts); null: Schiff ohne Laderaum */
 /** Heckrampe des eigenen Schiffs in Schiffskoordinaten (zum Begehen, meshRoom.ts): Innenkante z0/y0, Spitze z1/y1, halbe Breite hw */
-export function rampeLokal() { const R = raum(); return R ? { hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1 } : null; }
+export function rampeLokal() { const R = raum(); return R ? { x: R.rampe.x || 0, hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1 } : null; }
 /** alle Rampen (Heck s = +1, Bug s = −1) in Schiffskoordinaten: Innenkante z0/y0, Spitze z1/y1 */
 export function rampenLokal(fremd?: string) {      // fremd: Modellname eines anderen Schiffs (Gast an Bord, interior.ts); sonst das eigene
   const R = fremd !== undefined ? RAEUME[fremd] || null : raum(); if (!R) return [];
-  const out: { hw: number; z0: number; z1: number; y0: number; y1: number; s: 1 | -1 }[] = [{ hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1, s: 1 }];
-  if (R.bug) out.push({ hw: R.bug.hw, z0: R.bug.tuer, z1: R.bug.z1, y0: R.bug.y0, y1: R.bug.y1, s: -1 });
+  const out: { x: number; hw: number; z0: number; z1: number; y0: number; y1: number; s: 1 | -1 }[] = [{ x: R.rampe.x || 0, hw: R.rampe.hw, z0: R.tuer, z1: R.rampe.z1, y0: R.rampe.y0, y1: R.rampe.y1, s: 1 }];
+  if (R.bug) out.push({ x: 0, hw: R.bug.hw, z0: R.bug.tuer, z1: R.bug.z1, y0: R.bug.y0, y1: R.bug.y1, s: -1 });
   return out;
 }
-export function rampenSpitze() { const R = raum(); return R ? { x: 0, y: R.rampe.y1, z: R.rampe.z1 } : null; }
+export function rampenSpitze() { const R = raum(); return R ? { x: R.rampe.x || 0, y: R.rampe.y1, z: R.rampe.z1 } : null; }
 /** Stellplatz in der Welt (für das Aussetzen beim Landen): Mitte, Boden, Blick zur Rampe */
-export function stellplatz(s: Lage, i = 0) { const R = raum(); if (!R) return null; const p = weltVon(R.stell[i].x, R.stell[i].z, s, R.boden); return { x: p.x, z: p.z, y: p.y, yaw: s.yaw + Math.PI }; }
+export function stellplatz(s: Lage, i = 0) { const R = raum(); if (!R || !R.stell[i]) return null; const p = weltVon(R.stell[i].x, R.stell[i].z, s, R.boden); return { x: p.x, z: p.z, y: p.y, yaw: s.yaw + Math.PI }; }
 /** erster Stellplatz in Schiffskoordinaten (begehbarer Innenraum: dort steigt man ins Fahrzeug) */
-export function stellLokal(k?: FzId) { const R = raum(); if (!R) return null; const s = R.stell[k ? platzVon(k) : 0]; return { x: s.x, y: R.boden, z: s.z }; }
+export function stellLokal(k?: FzId) { const R = raum(); if (!R) return null; const s = R.stell[k ? platzVon(k) : 0]; if (!s) return null; return { x: s.x, y: R.boden, z: s.z }; }
 /** Kamera im Laderaum begrenzen (Weltpunkt, wird verschoben), damit sie nicht durch Wände und Decke schaut */
 export function kameraImRaum(p: THREE.Vector3, s: Lage, fahrzeug: { x: number; z: number }) {
   const R = raum(); if (!R || !imSchiff(fahrzeug.x, fahrzeug.z, s)) return;

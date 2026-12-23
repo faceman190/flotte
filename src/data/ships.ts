@@ -81,6 +81,14 @@ export const SHIPS = {
     hull: 230, shield: 180, speed: 300, acc: 450, turn: 0.78, cargo: 40, ammo: 150, rockets: 0, dmg: 0.6,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 2400, charges: 0, drones: 0, radius: 13, camUp: 15, camBack: 60, upMul: 1.9, col: 0xc9a14a, model: 'Vesper', len: 36.62,
   },
+  // Eigenes Modell (Projekt expedition-tern/neuntoeter, Export asset-src/neu/neuntoeter, EINBAU.md): 19,3 m lang, 26,1 m Spannweite (gelandet geklappt 16,8 m), 6,3 m hoch.
+  // Kampfkanonenboot für zwei: Kanzel mit zwei Plätzen hintereinander, Mannschaftsraum, Technikgang, Laderaum mit zweiteiliger Heckrampe;
+  // Kinnturm, zwei schwere Kanonen, Flügelkanonen, Raketen. Innen begehbar trotz unter 30 m Länge (KLEIN_BEGEHBAR). Spielwerte vorläufig.
+  neuntoeter: {
+    n: 'Neuntöter', role: 'Kanonenboot', price: 29500, desc: 'Schweres, gepanzertes Kanonenboot für zwei Personen: Kinnturm mit Drehrohrkanone, zwei schwere Kanonen, Flügelkanonen und Raketenträger. Rahmenkanzel mit zwei Plätzen hintereinander, dahinter Kojen, Kombüse, Technikgang und ein kleiner Laderaum mit Heckrampe. Die Außenflügel klappen beim Landen ein. Innen begehbar.',
+    hull: 380, shield: 150, speed: 250, acc: 450, turn: 0.8, cargo: 30, ammo: 800, rockets: 12, dmg: 1.75,
+    laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 1700, charges: 0, drones: 0, radius: 10, camUp: 11, camBack: 42, upMul: 1.6, col: 0x5b6470, model: 'Neuntoeter', len: 19.31,
+  },
   // Eigenes Modell (asset-src/neu/wuerger, Blender-Skripte, docs/wuerger.md): 24,8 × 26,2 × 5 m, einsitzig, kein Innenraum
   wuerger: {
     n: 'Würger', role: 'Schwerer Jäger', price: 16000, desc: 'Einsitziger schwerer Jäger der Bastion: Schienenkanone unter dem Rumpf, zwei Flügelkanonen, vier Flugkörper, dicke Panzerung. Kaum Fracht, kein Bergbau.',
@@ -94,6 +102,13 @@ export const SHIPS = {
     hull: 560, shield: 240, speed: 210, acc: 290, turn: 0.5, cargo: 340, ammo: 900, rockets: 20, dmg: 1.8,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 1900, charges: 0, drones: 0, radius: 34, camUp: 38, camBack: 140, upMul: 2.1, col: 0xc0302a, model: 'Wisent', len: 83.3,
   },
+  // Entwurf des Nutzers (krake.glb, Ausbau in expedition-tern/krake, docs/krake.md): 125 × 70 × 21 m, drei Decks mit Aufzug, Bodenrampe im Backbord-Laderaum,
+  // Brücke, Quartiere, zwei Maschinenräume, Minenlager und Minenleitstände. Minen legt sie im Spiel noch nicht. Spielwerte vorläufig.
+  krake: {
+    n: 'Krake', role: 'Minenleger', price: 118000, desc: 'Schwerer Minenleger, 125 m lang: vier Minenwerfer, Doppelkanone unter dem Bug, zwei Seitentürme und ein Bauchturm. Drei Decks mit Aufzug: unten zwei Laderäume mit Bodenrampe, in der Mitte Brücke, Mannschaftsquartiere, Kapitänskabine und zwei Maschinenräume, oben Minenlager und Leitstände. Ganz begehbar.',
+    hull: 820, shield: 340, speed: 185, acc: 230, turn: 0.4, cargo: 300, ammo: 1000, rockets: 24, dmg: 1.9,
+    laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 2200, charges: 0, drones: 0, radius: 42, camUp: 48, camBack: 200, upMul: 2.4, col: 0xc23a2e, model: 'Krake', len: 125,
+  },
 } satisfies Record<string, ShipClass>;
 export type ShipId = keyof typeof SHIPS;
 // Seit 2026-11-18 entfernt (Fremdmodelle aus dem alten Gratis-Paket), seit 2026-11-25 auch die Venom (gekauftes Modell, ersetzt durch den Milan):
@@ -102,8 +117,9 @@ export const STARTER = 'milan' as const;
 export const RETIRED: Record<string, { n: string; price: number }> = {
   falke: { n: 'Falke', price: 0 }, habicht: { n: 'Habicht', price: 9500 }, maulwurf: { n: 'Maulwurf', price: 14000 }, kaerrner: { n: 'Kärrner', price: 8000 }, venom: { n: 'Venom', price: 0 },
 };
-// Kleine Flieger (unter 30 m) haben keinen begehbaren Innenraum: man steigt ein und fliegt los
-export const hasInterior = (cls: string) => ((SHIPS as any)[cls]?.len || 0) >= 30;
+// Kleine Flieger (unter 30 m) haben keinen begehbaren Innenraum: man steigt ein und fliegt los. Ausnahme: der Neuntöter (19,3 m, Heckrampe und Räume bis zur Kanzel)
+const KLEIN_BEGEHBAR = ['neuntoeter'];
+export const hasInterior = (cls: string) => ((SHIPS as any)[cls]?.len || 0) >= 30 || KLEIN_BEGEHBAR.includes(cls);
 export const SHIP_IDS = Object.keys(SHIPS) as ShipId[];
 
 export type Up = Record<'guns' | 'rate' | 'hull' | 'shield' | 'mag' | 'engine' | 'laser' | 'cargo' | 'scanner', number>;

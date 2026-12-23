@@ -1,0 +1,11 @@
+{
+ "hinweis": "Auslöser der Laufkarte (Schiffskoordinaten: Mitte im Ursprung, Nase -Z; aus Blender x = -y, y = z - 1.111, z = 0.3945 - x). Aus expedition-tern/neuntoeter: seat Pilotensitz, log Klapptisch mit Datentafel, bed Kojen, locker Spinde hinter den Kojen, scanner Anzeigen im Technikgang, ramp Rampensteuerung im Laderaum.",
+ "spots": {
+  "seat": [0.0, -1.171, -6.0],
+  "log": [0.7, -1.111, 0.35],
+  "bed": [-0.6, -1.111, -0.9],
+  "locker": [-0.75, -1.111, 0.7],
+  "scanner": [0.3, -1.111, 2.6],
+  "ramp": [1.0, -1.111, 7.0]
+ }
+}

@@ -16,6 +16,8 @@ import { keys } from '../core/input';
 import { zeichneFein, feinFarbe } from './cockpitUiFein';
 import { ITEMS } from '../data/items';
 import { MINE, SCAN, COOL_WIN } from './mining';
+import { interiorEnv } from './meshRoom';
+import { nahBereit, nahLaden, SCHIFFSLICHT } from '../models/gltfShips';
 
 // =====================================================================================
 // Cockpit-Sicht im Flug (seit 2026-11-26). Nutzer: „Ich möchte auch im Schiff auf Firstperson-Cockpit-Sicht schalten. Dazu brauchen wir ein
@@ -58,6 +60,10 @@ export const COCKPITS: Record<string, CockpitDef> = {
   // Würger (seit 2026-11-30): eigene Jäger-Form, cp_wuerger.py. Mittelknüppel rechts (griff[1]), Schubhebel links mit eigenem Drehpunkt; Bernstein.
   wuerger: { datei: 'WuergerCockpit', auge: [0, 1.17, -6.33], laenge: 24.8, stil: 2, aus: / ~cp|^Schauglas|^Kanzelrahmen|^Cockpit|^Sitzbezug|^Gurt|^Taste|^Warnstreifen|^Anzeige|^LED|^Licht petrol|^Gummi/, fill: [0.1, 0.09], griff: [[-0.487, 0.8384, -6.4], [0, 0.509, -6.8052]], fuss: [[-0.499, 0.675, -6.377], null], hand: [null, [0.05, 0.035, 0.045]], handDreh: [null, 0.8], ui: 'fein',
     lampen: [[0, 0.87, -6.8, 0x8fd0ff, 3.2], [0, 1.6, -6.6, 0xdfe8ff, 2.2], [-0.42, 0.95, -6.42, 0xe6efff, 1.8], [0.42, 0.95, -6.42, 0xe6efff, 1.8]] },
+  // Neuntöter: Cockpit im Schiffsmodell („ ~cp“, Kanzelglas), Ich-Sicht aus NeuntoeterCockpit.glb (expedition-tern/neuntoeter/skripte/n_spiel_cockpit.py).
+  // Vorderer Platz, Schubgriff links, Seitenknüppel rechts (Drehpunkte aus neuntoeter-cockpit.json). Dahinter der Platz des Schützen und das Schott.
+  neuntoeter: { datei: 'NeuntoeterCockpit', auge: [0, 0.0203, -6.5055], laenge: 19.311, stil: 2, aus: / ~cp|^Kanzelglas/, fill: [0.1, 0.09], griff: [[-0.47, -0.5657, -7.0745], [0.47, -0.5777, -7.0895]], fuss: [[-0.47, -0.6837, -7.0555], [0.47, -0.6957, -7.0705]], hand: [[0.045, 0.06, 0.02], [0.045, 0.06, 0.02]], handDreh: [0.8, 0.8], ui: 'fein',
+    lampen: [[0, -0.2597, -6.9755, 0x8fd0ff, 3.0], [0, 0.4203, -6.7555, 0xe8ecff, 2.2], [-0.45, -0.1997, -6.6055, 0xe6efff, 1.8], [0.45, -0.1997, -6.6055, 0xe6efff, 1.8]] },
   // Elster (seit 2026-11-30): Bergbau-Glasblase der Gilde, cp_elster.py. Hoher Säulensitz, Knüppel rechts (griff[1]); links liegt die Hand auf der Abbaukonsole (fuss = griff, ruht).
   elster: { datei: 'ElsterCockpit', auge: [0, 1.7, -8.3], laenge: 23.1, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen|^Cockpit hell|^Cockpitverkleidung|^Sitzbezug|^Gurt|^Taste|^Anzeige/, fill: [0.22, 0.16], griff: [[-0.37, 1.1, -8.21], [0.37, 1.231, -8.4835]], fuss: [[-0.37, 1.1, -8.21], null], farbe: 'petrol' },
   // Wisent (seit 30.11.2026): großer Frachter, linker Pilotensitz der Brücke, cp_wisent.py. Brücke hinten aus dem Modell übernommen; im Rumpf werden
@@ -66,10 +72,38 @@ export const COCKPITS: Record<string, CockpitDef> = {
     fill: [0.22, 0.16], griff: [[-1.43, 2.0872, -31.7903], [-0.88, 2.17, -31.58]], fuss: [[-1.25, 2.085, -31.8], [-0.88, 2.087, -31.58]], farbe: 'weiss', joch: true,
     lampen: [[-1.25, 2.3, -32.0, 0x8fc4ff, 7], [1.25, 2.3, -32.0, 0x8fc4ff, 5], [0, 3.0, -31.9, 0xeaf2ff, 8], [-0.9, 1.25, -31.5, 0xffb070, 3]] },
 };
-export const COCKPIT = { an: false, sicht: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild
+export const COCKPIT = { an: false, sicht: false, schirme: false };      // an: gewünscht (Einstellung), sicht: gerade im Bild, schirme: das Cockpit zeigt Radar und Schiffszustand selbst an (sonst bleiben die Anzeigen am Bildrand)
+// ---------- Brückensicht (seit 2026-12-23, Krake) ----------
+// Große Schiffe, deren Brücke in voller Auflösung im Nahmodell steckt (gltfShips.ts NAH, Bereich „bruecke“): kein eigenes Cockpitmodell. Die Kamera sitzt
+// am Steuerstand in der Mitte zwischen beiden Pulten (vom linken Sitz aus verdeckte dessen Schirm das Fadenkreuz), die Teile der Brücke wandern solange in den Nahdurchgang (BODY_LAYER). Kabinenlicht: neutrale Innenumgebung, gedämpfte Leuchten.
+// auge: Schiffskoordinaten (Nase −z). Eigene Hände und laufende Bildschirme gibt es hier nicht, die Anzeigen am Bildrand bleiben an.
+const BRUECKEN: Record<string, { name: string; auge: [number, number, number]; laenge: number; licht: number }> = {
+  krake: { name: 'Krake', auge: [0, -0.35, -49.9], laenge: 125, licht: 1 },
+};
+const BR_LEUCHTEN: Record<string, number> = { M_e_white: 0.2, M_e_orange: 0.2, M_e_blue: 0.12, M_e_cyan: 0.3, M_e_red: 0.35, M_ui: 0.26 };
+let brTeile: THREE.Mesh[] = [], brVon: THREE.Object3D | null = null, brMats: [THREE.MeshStandardMaterial, number, number, THREE.Texture | null, number][] = [];
+function brueckeAus() {
+  for (const o of brTeile) o.layers.set(0);
+  for (const [m, em0, int, env, ek] of brMats) { m.userData.em0 = em0; m.emissiveIntensity = em0 !== undefined ? em0 * SCHIFFSLICHT.k : int; m.envMap = env; m.envMapIntensity = ek; }
+  brTeile = []; brMats = []; brVon = null;
+}
+function brueckeAn(licht: number): boolean {
+  let lod: THREE.Object3D | null = null; SHIP.g.traverse(o => { if (!lod && o.userData.nahTeile) lod = o; });
+  if (!lod) return false;
+  if (brVon === lod) return true;
+  brueckeAus(); brVon = lod;
+  const mats = new Set<THREE.MeshStandardMaterial>();
+  for (const o of (lod as THREE.Object3D).userData.nahTeile as THREE.Mesh[]) if (o.userData.bereich === 'bruecke') { o.layers.set(BODY_LAYER); brTeile.push(o); mats.add(o.material as THREE.MeshStandardMaterial); }
+  const env = interiorEnv(true);
+  for (const m of mats) {
+    brMats.push([m, m.userData.em0, m.emissiveIntensity, m.envMap, m.envMapIntensity]);
+    m.envMap = env; m.envMapIntensity = licht; const k = BR_LEUCHTEN[m.name.split(/ [|~]/)[0]]; if (k) { m.userData.em0 = (m.userData.em0 ?? 1) * k; m.emissiveIntensity *= k; }
+  }
+  return true;
+}
 let grp: THREE.Group | null = null, grpCls = '', laedt = false, teileAus = false, teileVon: THREE.Object3D | null = null;
 const auge = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
-export const hatCockpit = (cls: string) => !!COCKPITS[cls];
+export const hatCockpit = (cls: string) => !!COCKPITS[cls] || !!BRUECKEN[cls];
 
 // ---------- Schirme ----------
 interface Schirm { c: HTMLCanvasElement; x: CanvasRenderingContext2D; t: THREE.CanvasTexture; w: number; h: number }
@@ -559,13 +593,21 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster und Wisent.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent, Neuntöter und Krake.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
-  if (COCKPIT.an && !decoVorlage(COCKPITS[P.cls].datei)) radio('SYSTEM', 'Cockpit wird geladen …');
+  if (COCKPIT.an && (COCKPITS[P.cls] ? !decoVorlage(COCKPITS[P.cls].datei) : !nahBereit(BRUECKEN[P.cls].name))) radio('SYSTEM', 'Cockpit wird geladen …');
 }
 export function cockpitLaden() { COCKPIT.an = !!(settings as any).cockpit; }
 /** jedes Bild vor der Kamera (main.ts): Modell bereithalten, ein- und ausblenden, Schirme zeichnen. flug: Schiff wird gerade geflogen */
 export function cockpitUpdate(dt: number, flug: boolean) {
+  const B = BRUECKEN[P.cls];
+  if (B && COCKPIT.an && flug) {      // Brückensicht
+    if (!nahBereit(B.name)) void nahLaden(B.name);
+    if (nahBereit(B.name) && brueckeAn(B.licht)) {
+      if (grp) grp.visible = false; if (!COCKPIT.sicht) document.body.classList.add('cockpit');
+      COCKPIT.sicht = true; COCKPIT.schirme = false; bodyPass.on = true; bodyPass.aussen = 0.22; return;
+    }
+  } else if (brVon) { brueckeAus(); bodyPass.aussen = 1; }
   const C = COCKPITS[P.cls], will = COCKPIT.an && flug && !!C;
   if (will && (!grp || grpCls !== P.cls)) {
     if (grp) { grp.removeFromParent(); grp = null; }
@@ -576,7 +618,7 @@ export function cockpitUpdate(dt: number, flug: boolean) {
   if (grp) { if (sicht && grp.parent !== SHIP.g) SHIP.g.add(grp); grp.visible = sicht; }
   if (sicht !== COCKPIT.sicht || (sicht && teileVon !== SHIP.g)) schiffTeile(sicht);
   if (sicht !== COCKPIT.sicht) document.body.classList.toggle('cockpit', sicht);
-  COCKPIT.sicht = sicht;
+  COCKPIT.sicht = COCKPIT.schirme = sicht;
   if (!sicht) { if (sitz) { pilotWeg(); sitz = null; } KN.neu = true; return; }
   { const ps = pilotSitz(C, grp!); if (ps) pilotUpdate(ps, dt); if (C.stil === 2) knueppel(C, ps, dt); }
   bodyPass.on = true;
@@ -586,15 +628,16 @@ export function cockpitUpdate(dt: number, flug: boolean) {
 }
 /** Kamera an den Augpunkt (main.ts updateCamera); yaw, pitch: Kopfdrehung aus der freien Umsicht. false: nicht in der Cockpit-Sicht */
 export function cockpitKamera(yaw: number, pitch: number): boolean {
-  if (!COCKPIT.sicht || !grp) return false;
+  const B = BRUECKEN[P.cls]; if (!COCKPIT.sicht || (!grp && !B)) return false;
   if (CP_TUNE.blick) { yaw = CP_TUNE.blick[0]; pitch = CP_TUNE.blick[1]; }      // fester Blick für Prüfbilder
-  const C = COCKPITS[P.cls], k = SHIPS[P.cls as ShipId].len / C.laenge;
+  const C = COCKPITS[P.cls], k = SHIPS[P.cls as ShipId].len / (B || C).laenge;
   SHIP.g.updateMatrixWorld(true);
-  auge.set(C.auge[0] * k, C.auge[1] * k, C.auge[2] * k).applyMatrix4(SHIP.g.matrixWorld);
+  const au = (B || C).auge; auge.set(au[0] * k, au[1] * k, au[2] * k).applyMatrix4(SHIP.g.matrixWorld);
   camera.position.copy(auge);
   _e.set(clamp(pitch, -1.1, 1.2), clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -2.5, 2.5), 0);
   camera.quaternion.copy(SHIP.g.quaternion).multiply(_q.setFromEuler(_e));
-  camera.updateMatrixWorld(); grp.updateMatrixWorld(true); U.inv.value.copy(grp.matrixWorld).invert(); U.invI.value.copy(grp.matrixWorld); detailTuneAnwenden();      // Shader rechnet in Metern des Cockpit-Modells
+  camera.updateMatrixWorld(); if (B || !grp) return true;
+  grp.updateMatrixWorld(true); U.inv.value.copy(grp.matrixWorld).invert(); U.invI.value.copy(grp.matrixWorld); detailTuneAnwenden();      // Shader rechnet in Metern des Cockpit-Modells
   U.sonne.value.copy(sunDir).applyQuaternion(_q.copy(SHIP.g.quaternion).invert()).normalize();
   if (C.stil === 2) schattenUpdate(U.sonne.value);
   U.tafel.value.set(0, 0.66, -2.98).applyMatrix4(grp.matrixWorld).applyMatrix4(camera.matrixWorldInverse);

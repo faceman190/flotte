@@ -145,6 +145,10 @@ if (fs.existsSync(LAZY)) for (const n of fs.readdirSync(LAZY).filter(x => x.toLo
 // geschrieben von scripts/build-clips.mjs
 const LCA = path.join(ROOT, 'asset-src', 'lazy');
 if (fs.existsSync(LCA)) for (const n of fs.readdirSync(LCA).filter(x => x.endsWith('.lca'))) { const b = fs.readFileSync(path.join(LCA, n)); put('lazy/' + path.basename(n, '.lca'), 'bin', b, 'lazy', b.length); }
+// Fertig gepackte, sehr große Schiffsmodelle (asset-src/fertig/nah/<Name>.glb → nah/<Name>, Paket „lazy“): das Nahmodell der Krake (43 MB, gepackt von
+// expedition-tern/krake/skripte/k_klein.mjs). Unverändert übernommen; das Spiel lädt es erst, wenn das Schiff in Sicht kommt (gltfShips.ts nahLaden).
+const NAH = path.join(ROOT, 'asset-src', 'fertig', 'nah');
+if (fs.existsSync(NAH)) for (const n of fs.readdirSync(NAH).filter(x => x.endsWith('.glb'))) { const b = fs.readFileSync(path.join(NAH, n)); put('nah/' + path.basename(n, '.glb'), 'glb', b, 'lazy', b.length); }
 // Wegfindung der Gegner (recast-navigation-js, src/game/ki/navi.ts): ein ES-Modul, erst bei Bedarf geladen. Einzeln: node scripts/build-recast.mjs
 { const b = await packRecast(); put('lazy/Recast', 'js', b, 'lazy', b.length); }
 // ---- Begehbare Schiffsinnenräume: Innenmodell (asset-src/glb/interior/<Name>.glb) und Laufkarte (asset-src/walk/<Name>.json) ----

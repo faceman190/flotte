@@ -62,7 +62,11 @@ export function fzOrdnen() {
   const uids = new Set([P.uid, ...P.fleet.map(f => f.uid)]);
   for (const k of eigene()) {
     const o = ortVon(k);
-    if (o.startsWith('sh:') && uids.has(+o.slice(3))) continue;
+    if (o.startsWith('sh:') && uids.has(+o.slice(3))) {
+      const uid = +o.slice(3), cls = uid === P.uid ? P.cls : P.fleet.find(f => f.uid === uid)?.cls || '';
+      if (stellplaetze(cls) > 0) continue;      // Schiff ohne Stellplatz: Fahrzeug in die Halle der Bastion
+      setzeOrt(k, 'st:bastion'); continue;
+    }
     if (o.startsWith('st:') || (o.startsWith('pl:') && P.fzPark?.[k])) continue;
     if (!o && passtIn(k, P.cls) && freiePlaetze() > 0) setzeOrt(k, 'sh:' + P.uid);
     else setzeOrt(k, 'st:bastion');
@@ -110,7 +114,7 @@ export function inHalleStellen(kind: FzId, basis: string) { setzeOrt(kind, 'st:'
 /** Ein Fahrzeug aus der Halle über die Rampe in den Laderaum gefahren: steht jetzt an Bord */
 export function anBordStellen(kind: FzId) { if (eigene().includes(kind) && passtIn(kind, P.cls) && (ortVon(kind) === 'sh:' + P.uid || freiePlaetze() > 0)) { setzeOrt(kind, 'sh:' + P.uid); P.fahrzeug = kind; return true; } return false; }
 /** Testlabor: Fahrzeug ohne Rücksicht auf die Maße an Bord stellen */
-export function testAnBord(kind: FzId) { if (!eigene().includes(kind)) (P.fahrzeuge ||= []).push(kind); setzeOrt(kind, 'sh:' + P.uid); P.fahrzeug = kind; }
+export function testAnBord(kind: FzId) { if (!eigene().includes(kind)) (P.fahrzeuge ||= []).push(kind); if (stellplaetze(P.cls) > 0) setzeOrt(kind, 'sh:' + P.uid); P.fahrzeug = kind; }
 export function ortText(kind: FzId, stName: (id: string) => string): string {
   const o = ortVon(kind);
   if (o.startsWith('sh:')) { const uid = +o.slice(3); return uid === P.uid ? `an Bord der ${P.shipName}` : `an Bord der ${P.fleet.find(f => f.uid === uid)?.name || 'geparkten Schiffs'}`; }
