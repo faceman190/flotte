@@ -149,6 +149,12 @@ if (fs.existsSync(LCA)) for (const n of fs.readdirSync(LCA).filter(x => x.endsWi
 // expedition-tern/krake/skripte/k_klein.mjs). Unverändert übernommen; das Spiel lädt es erst, wenn das Schiff in Sicht kommt (gltfShips.ts nahLaden).
 const NAH = path.join(ROOT, 'asset-src', 'fertig', 'nah');
 if (fs.existsSync(NAH)) for (const n of fs.readdirSync(NAH).filter(x => x.endsWith('.glb'))) { const b = fs.readFileSync(path.join(NAH, n)); put('nah/' + path.basename(n, '.glb'), 'glb', b, 'lazy', b.length); }
+// Fertig gepackte Bilder und Modelle der Stationen (asset-src/fertig/tex/<name>.webp → tex/<name>, asset-src/fertig/base/<Name>.glb → base/<Name>, Paket „world“):
+// der Bastion-Hangar der dritten Runde, geschrieben von scripts/pack-hangar3.mjs. Unverändert übernommen.
+for (const [dir, art, ext] of [['tex', 'tex', 'webp'], ['base', 'base', 'glb']]) {
+  const D = path.join(ROOT, 'asset-src', 'fertig', dir);
+  if (fs.existsSync(D)) for (const n of fs.readdirSync(D).filter(x => x.endsWith('.' + ext))) { const b = fs.readFileSync(path.join(D, n)); put(art + '/' + path.basename(n, '.' + ext), ext, b, 'world', b.length); }
+}
 // Wegfindung der Gegner (recast-navigation-js, src/game/ki/navi.ts): ein ES-Modul, erst bei Bedarf geladen. Einzeln: node scripts/build-recast.mjs
 { const b = await packRecast(); put('lazy/Recast', 'js', b, 'lazy', b.length); }
 // ---- Begehbare Schiffsinnenräume: Innenmodell (asset-src/glb/interior/<Name>.glb) und Laufkarte (asset-src/walk/<Name>.json) ----

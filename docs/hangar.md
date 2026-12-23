@@ -6,9 +6,78 @@ aus dem Bastion-Baukasten, im Spiel als Lichtraum 2 (`docs/lichtraum2.md`): Das 
 | Runde | Stand | Dateien |
 |---|---|---|
 | 1 (Alpha 1.21, Lichtraum 2 seit 1.33) | Halle, Wände, Dach, Tor, Stellplätze, Container, Fahrzeuge | `bk_hangar.py`, `bk_halle.py` |
-| 2 (27.11.2026) | mehr Detail und bessere Lichtqualität, siehe unten | `bk_hangar2.py`, `hg_lauf.py`, `lm2_hangar_lauf.py`, `lm2_raum.py` |
+| 2 (27.11.2026) | mehr Detail und bessere Lichtqualität, siehe unten (im Spiel durch Runde 3 ersetzt) | `bk_hangar2.py`, `hg_lauf.py`, `lm2_hangar_lauf.py`, `lm2_raum.py` |
+| 3 (23.12.2026) | ganz neu gebaut: Texturen, Aufkleber, Wände, Dach, Boden, Geräte, Licht mit Richtung | `h3/`, `scripts/pack-hangar3.mjs`, `src/game/hangar3.ts` |
 
 Alle Dateien liegen in `asset-src/neu/bastion/`.
+
+## Dritte Runde (23.12.2026)
+
+Der Nutzer: „Schau dir nochmal Referenzbilder aus Star Citizen zum Beispiel an. Die detailreiche Texturenbelichtung. Nimm unseren Hangar nochmal
+in Angriff, überarbeite ihn, die Props, den Boden, Paneele, Details, Decals. … Er darf ruhig mehrere 100 MB haben.“
+
+Von den Vorbildern übernommen ist nur die Machart, keine Form und kein Zeichen: ruhige große Platten neben dichten Technikbereichen, seidiger
+Lack, Licht in Inseln mit dunkleren Gassen dazwischen, kühler Grundton mit Bernstein, abgefahrene Bodenfarbe, etwas Dunst.
+
+Vergleich im Spiel (links zweite, rechts dritte Runde, dieselbe Kamera): `docs/bilder/hangar3-vorher-nachher.jpg`.
+
+### Aufbau (`asset-src/neu/bastion/h3/`)
+
+| Datei | Inhalt |
+|---|---|
+| `h3_tex.py` | 9 Feintexturen (Lack, Blech, Bodenbeschichtung, Riffelblech, Gummi …) und 8 Tafelbilder (6 × 6 m: Platten, Fugen, Schrauben, Luken), gerechnet, kachelnd |
+| `h3_schmutz.py`, `h3_decals.mjs` | Aufkleberblatt 4096: Schilder, Schablonenschrift hell (`z_`) und dunkel (`d_`), Öl, Laufspuren, Reifenspuren |
+| `h3_schirme.mjs` | Bildschirminhalte |
+| `h3_lib.py` | Werkstoffe und Bauhilfen (gefaste Körper, Rohre, Drehteile, Aufkleber, Lampen) |
+| `h3_teile.py`, `h3_wand.py`, `h3_front.py`, `h3_dach.py`, `h3_boden.py` | Wandgeräte, Joche und Spanten, Rückwand mit Leitstand und Tor, Dach, Boden |
+| `h3_props.py`, `h3_props2.py` | Container, Regale, Fässer, Werkbank, Schlepper, Stapler, Tankwagen, Triebwerk, Versorgungsinseln … |
+| `h3_halle.py` | stellt alles auf; Standflächen (`bloecke`) |
+| `h3_backen.py`, `h3_oidn.py` | Licht backen (Karte und Richtung), entrauschen, ausgeben |
+| `h3_probe.py`, `h3_blick.py` | Vorschau eines Bausteins, Lichtprobe der Halle |
+
+### Wie das Material im Spiel arbeitet (`src/game/hangar3.ts`)
+
+- **Bilderstapel** statt Rauschen: Fein (1 bis 3 m je Kachel) und Tafel (6 m, je Kachel gewürfelt und gedreht), aufgelegt nach der Lage im Raum.
+- **Licht mit Richtung**: neben jeder Lichtkarte (`h3_<teil>_lit`) eine halb so große Karte der Neigung (`h3_<teil>_dir`). Fugen und Schrauben
+  fangen das Licht der Hallenlampen auf der richtigen Seite, dazu ein Glanzlicht aus derselben Richtung.
+- **Spiegelung auf den Kasten der Halle bezogen**: Die Lampen liegen im Boden dort, wo sie hängen. Schiffe und Figuren spiegeln seit dieser Runde
+  ebenfalls die Halle (`interior.ts hallenEnv`), vorher den Nebel draußen. Ihre Fassung ist so groß wie die Umgebung des Sektors: Die Größe
+  steht im Shader, sonst müsste beim Ablegen alles neu übersetzt werden.
+- **Licht und Schatten der Schiffe**: Das Richtungslicht des Spiels steht in der Halle senkrecht oben (`hallenSonne`, `engine.ts hallenLicht`),
+  seine Schattenkarte deckt die ganze Halle. Der Boden rechnet daraus weiche Schatten (`SCHATTEN` in `hangar3.ts`): je höher der Körper, desto weicher.
+- **Ein Netz je Teil**: Der Eckpunkt trägt die Nummer seines Werkstoffs, die Werte stehen in einem kleinen Zahlenbild. Werte ändern ohne neues
+  Backen: `h3_werte.py`, dann `node scripts/pack-hangar3.mjs werte`.
+
+### Ablauf
+
+```
+blender.exe -b --python h3_tex.py                          Texturen (nur eine: -- fein --nur=lack)
+node h3_decals.mjs                                         Aufkleberblatt
+blender.exe -b --python h3_backen.py -- weiter             backen und ausgeben; „weiter“ nimmt fertige Teile aus roh/
+node scripts/pack-hangar3.mjs [tex] [licht] [glb] [werte]  packt nach asset-src/fertig und gleich ins Spiel
+node scripts/hangarwege.cjs                                Wege und Plätze frei?
+```
+
+Einen Teil neu backen: seine Datei `roh/<teil>.npz` weglegen. Ändert sich die Form eines Teils, bäckt „weiter“ ihn von selbst neu.
+
+### Gemessen
+
+- Halle: 3,63 Mio. Dreiecke in 17 Teilen, 58 Werkstoffe, 381 Lampen beim Backen, 341 Standflächen (kein Treffer auf Wegen und Plätzen).
+- Dateien: Modelle 53 MB, Bilder 30 MB. Die zweite Runde ist aus dem Spiel genommen (allein ihr Modell hatte 76 MB); ihre Quellen liegen in
+  `asset-src/neu/bastion/alt_runde2/`.
+- Bildzeit an vier Standorten, gleicher Rechner, gleicher Weg: zweite Runde 24 bis 36 ms, dritte Runde 20 bis 25 ms. Auf der Grafikkarte lief
+  zeitweise noch anderes, die Zahlen taugen nur für den Vergleich.
+- Ablegen: keine neuen Shader, längstes Bild 65 ms.
+
+### Lehren
+
+- three 0.170: `WebGLArrayRenderTarget` übergeht die Bildangaben im Aufruf. Wiederholung, Filter und Verkleinerung müssen danach an `rt.texture`
+  gesetzt werden. Sonst zeigt jede Fläche jenseits des ersten Meters nur Streifen, der Fehler wird nirgends gemeldet.
+- Lange Rohre brauchen Zwischenringe: Mit Licht je Eckpunkt bestimmen sonst die Enden, die in Boden und Decke stecken, das ganze Rohr (schwarz).
+- Aufkleber auf Wellblech: Ecken, die im Blech stecken, backen schwarz. `viereck_licht` übernimmt das Licht der freien Ecken desselben Vierecks.
+- `flaeche` in `h3_lib.py` dreht die Eckenfolge jetzt passend zur Normale; vorher war die Dachunterseite von unten durchsichtig (violette Streifen).
+- Reisen über das Entwicklerfenster (F8) hält den Landeablauf an, die Kamera steht dann. Zum Prüfen `G.mode = 'launch'` setzen oder richtig andocken.
+- Helle Schrift auf heller Wand verschwindet unter den Wandstrahlern; dafür gibt es die dunkle Fassung.
 
 ## Zweite Runde (27.11.2026)
 

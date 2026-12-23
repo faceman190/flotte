@@ -3,7 +3,7 @@ import { initWeltLeben, updateWeltLeben } from './game/weltLeben';
 import { crewHooks, crewStadt } from './game/crewStimmen';
 import { dockBark } from './game/barks';
 import * as THREE from 'three';
-import { warm, camera, render, renderStill, prePass, scene, aimShadows, markShadows, gl, compileFor, warmScene } from './core/engine';
+import { warm, camera, render, renderStill, prePass, scene, aimShadows, markShadows, hallenLicht, gl, compileFor, warmScene } from './core/engine';
 import { hideBoot } from './core/assets';
 import { updateSky, sunDir, sky } from './core/sky';
 import { updateAmbience, drawFlare, resetAmbienceCamera } from './core/ambience';
@@ -34,7 +34,8 @@ import { START, leaveToBlack, startBusy, bootLog, bootReady, openCover, settled,
 import type { IntroEnd } from './game/intro';
 import { radio, clearRadio } from './ui/radio';
 import { openDock, undock, dockHooks, refreshDock, showMenu, closeMenu, dockTabs } from './ui/dock';
-import { quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
+import { HALLENSCHATTEN } from './game/hangar3';
+import { hallenSonne, quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
 import { hasMeshRoom, meshRoomReady } from './game/meshRoom';
 import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
@@ -891,6 +892,7 @@ gl.addEventListener('mousedown', e => {
 // Ufergelände knapp darunter nur noch auf etwa 1 m; die Seen flackerten beim Anflug. Die Fehlergrenze wächst mit Abstand² / Nahebene, daher
 // rückt die Nahebene mit der Höhe über Grund nach vorn (5 % der Höhe), höchstens bis zur Hälfte des freien Abstands zum eigenen Schiff.
 // Gilt nur für die Verfolgerkamera; wer die Nahebene sonst setzt (Innenräume, Stollen), behält seinen Wert.
+const HALLE_OBEN = new THREE.Vector3(0.10, 0.99, 0.08).normalize();
 const NAH = { an: false, wert: 0.5, aus: false };      // aus: nur zum Vergleich in der Entwicklerfassung (__lf.NAH)
 function nahebene(n: number) {
   n = Math.round(clamp(n, 0.5, 60) * 4) / 4;
@@ -1112,9 +1114,11 @@ function loop(now: number, manual = false) {
     fotoKamera(dt);      // Fotomodus: freie Kamera statt der Spielkamera
     shadowSweep -= dt;
     if (shadowSweep <= 0) { shadowSweep = 0.4; markShadows(scene, sky); }
+    const halle = DUN.active ? null : hallenSonne(); hallenLicht.an = !!halle && !IN.ship;
     if (DUN.active) aimShadows(camera.position.x, camera.position.y, camera.position.z, sunDir, 240, false);   // unter Tage kein Sonnenschatten
     else if (ROVER.active) aimShadows(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.y : ROVER.y, FOOT.active ? FOOT.z : ROVER.z, sunDir, 110, true);
     else if (!IN.active && G.mode !== 'menu' && G.mode !== 'intro') aimShadows(P.x, P.y, P.z, sunDir, world.surface ? 320 : 240, true);
+    else if (halle) aimShadows(halle.x, halle.y, halle.z, HALLE_OBEN, HALLENSCHATTEN, true);      // Hangar der Bastion: Schatten von oben
     else aimShadows(camera.position.x, camera.position.y, camera.position.z, sunDir, 240, false);
     updateSky(camera.position);
     hook('leitbojen', () => updateLeitbojen(camera.position));   // Leitbojen in Heimstatt

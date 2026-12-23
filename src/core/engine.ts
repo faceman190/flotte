@@ -405,7 +405,16 @@ export function padLights(cam: THREE.Camera = camera) {
   fuellen(pads.s, ts - s - (tss - ss), () => new THREE.SpotLight(0, 0, 1, 0.5));
   fuellen(pads.h, L.hemi - h, () => new THREE.HemisphereLight(0, 0, 0));
 }
+// Licht für Schiffe und Figuren in der Halle der Bastion (interior.ts hallenSonne): Sonne von oben, kräftigere Raumspiegelung. Gilt nur, solange gezeichnet wird;
+// die Werte des Spiels bleiben, wie sie sind (Einsteigen und Ablegen merken sie sich).
+export const hallenLicht = { an: false, sonne: 3.6, grund: 1.15, umgebung: 1.9 };
 export function render() {
+  if (!hallenLicht.an) { renderAlles(); return; }
+  const s = sun.intensity, a = ambient.intensity, e = scene.environmentIntensity;
+  sun.intensity = hallenLicht.sonne; ambient.intensity = a * hallenLicht.grund; scene.environmentIntensity = e * hallenLicht.umgebung;
+  try { renderAlles(); } finally { sun.intensity = s; ambient.intensity = a; scene.environmentIntensity = e; }
+}
+function renderAlles() {
   padLights();
   if (prePass.fn) prePass.fn();
   if (vignettePass) vignettePass.uniforms.time.value = (performance.now() % 10000) / 1000;
