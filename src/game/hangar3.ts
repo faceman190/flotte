@@ -5,6 +5,8 @@
 //   fangen damit das Licht der Hallenlampen auf der richtigen Seite, dazu ein Glanzlicht aus derselben Richtung.
 // - Raumspiegelung auf die Hallenwände bezogen (Kasten), dadurch liegen die Lampen im Boden dort, wo sie hängen.
 // - ein Netz je Teil: Der Eckpunkt trägt die Nummer seines Materials (Alpha = Nummer × 2 + Fase), die Werte stehen in einem kleinen Zahlenbild.
+// Seit 23.12.2026 nimmt auch Deck 3 (Teile schleuse … kantine, asset-src/neu/bastion/d4, docs/deck3.md) dieses Material: dieselben Bilderstapel mit
+// ein paar Lagen mehr, dazu ein zweites Blatt Aufkleber und Schirme und je Raum ein eigener Kasten für die Spiegelung.
 // Lage im Shader wie in Blender: x wie im Spiel, y = −z des Spiels, z oben.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,12 +15,13 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 export interface H3Mesh { geo: THREE.BufferGeometry; mat: THREE.Material; mw: THREE.Matrix4; tris: number }
 export interface H3Room { name: string; cells: number[][]; meshes: H3Mesh[]; env: THREE.Texture | null; keep: boolean; tex: THREE.Texture[]; mats: THREE.MeshStandardMaterial[] }
 interface H3Spec { art: string; col: number[]; rough: number; metal: number; fein: number; fm: number; tafel: number; tn: number; tp: number[]; wear: number; dirt: number; var: number; nrm: number; rk: number; emit?: number[]; es?: number; fern?: number }
-interface H3Json { teile: { name: string; lit: string; dir: string }[]; boden: number[]; mats: Record<string, H3Spec>; liste: string[]; bloecke: number[][]; fein: string[]; tafel: string[] }
-export interface H3Dep { renderer: THREE.WebGLRenderer; env: THREE.Texture; glass: THREE.MeshStandardMaterial; low: boolean; lights: string; glowMax: number; u: Record<string, { value: any }> }
+interface H3Json { teile: { name: string; lit: string; dir: string; kasten?: number[][]; probe?: number[] }[]; blatt2?: [string, string];  boden: number[]; mats: Record<string, H3Spec>; liste: string[]; bloecke: number[][]; fein: string[]; tafel: string[] }
+export interface H3Dep { renderer: THREE.WebGLRenderer; env: THREE.Texture; glass: THREE.MeshStandardMaterial; low: boolean; lights: string; glowMax: number; u: Record<string, { value: any }>; ausblick?: () => THREE.Material }
 
 // Zum Einstellen im Testfenster: Relief der Feinschicht und der Tafeln, Stärke der Lichtrichtung, des Glanzlichts, der Spiegelung, Bezugslicht der Spiegelung, (frei), Dunst
 export const HALLENSCHATTEN = 100;      // halbe Kante der Schattenkarte (m): die ganze Halle
 export const h3Tune = { value: new THREE.Vector4(1, 1, 1, 0.55) }, h3Tune2 = { value: new THREE.Vector4(1.2, 0.35, 1, 0.5) };
+const V3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 const V4 = (x: number, y: number, z: number, w: number) => new THREE.Vector4(x, y, z, w);
 const tex = (k: string) => { const u = (window as any).TEXDATA?.[k] as string | undefined; if (!u) throw new Error('Bild fehlt: ' + k); return u; };
 const pause = () => new Promise<void>(r => setTimeout(r, 0));
@@ -48,6 +51,14 @@ function lage(r: THREE.WebGLRenderer, rt: THREE.WebGLArrayRenderTarget, i: numbe
 function stufen(r: THREE.WebGLRenderer, rt: THREE.WebGLArrayRenderTarget) {      // Verkleinerungsstufen aller Lagen (three rechnet sie für Bilderstapel nicht selbst)
   const gl = r.getContext() as WebGL2RenderingContext, g = (r.properties.get(rt.texture) as any).__webglTexture as WebGLTexture;
   r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D_ARRAY, g); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); r.state.unbindTexture();
+}
+// Halle und Deck teilen sich die Stapel: Wer zuerst lädt, legt sie an; die kürzere Liste ist der Anfang der längeren (gleiche Nummern der Lagen)
+type Stapel = { FA: THREE.Texture; FB: THREE.Texture; TA: THREE.Texture; TB: THREE.Texture };
+let STAPEL: { fein: string[]; tafel: string[]; p: Promise<Stapel> } | null = null;
+function stapelHolen(D: H3Dep, fein: string[], tafel: string[]): Promise<Stapel> {
+  const passt = (a: string[], b: string[]) => a.every((k, i) => b[i] === k);
+  if (STAPEL && passt(fein, STAPEL.fein) && passt(tafel, STAPEL.tafel)) return STAPEL.p;
+  const p = stapelLaden(D, fein, tafel), q = { fein, tafel, p }; STAPEL = q; p.catch(() => { if (STAPEL === q) STAPEL = null; }); return p;
 }
 async function stapelLaden(D: H3Dep, fein: string[], tafel: string[]) {
   const r = D.renderer, h = D.low ? 2 : 1, FA = stapel(r, 1024 / h, fein.length, false, 8), FB = stapel(r, 1024 / h, fein.length, true, 4), TA = stapel(r, 2048 / h, tafel.length, false, 8), TB = stapel(r, 1024 / h, tafel.length, true, 4);
@@ -97,7 +108,7 @@ uniform mediump sampler2DArray h3FA; uniform mediump sampler2DArray h3FB; unifor
 varying vec2 vUvD; uniform sampler2D h3Dec;
 #endif
 float h3h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-const vec3 H3MIN = vec3(-92.0, -112.0, 0.0), H3MAX = vec3(92.0, 50.0, 42.0), H3PROBE = vec3(0.0, -31.0, 6.0);
+uniform vec3 h3Min; uniform vec3 h3Max; uniform vec3 h3Probe;      // Kasten der Raumspiegelung und Ort ihrer Aufnahme
 `;
 // Farbe, Rauheit, Metall und Relief aus den Bilderstapeln
 const FARBE = `
@@ -118,7 +129,7 @@ float h3d = length(vViewPosition), h3pw = max(length(h3Px), length(h3Py)); vec3 
     vec2 tq = (q + h3o) / 6.0, id = floor(tq), f = tq - id, gx = qx / 6.0, gy = qy / 6.0; float h = h3h(id + m3.x * 13.0 + (h3up ? 0.0 : 71.0)), v = floor(h * m3.y * 0.9999), r2 = fract(h * 57.31); mat2 R = mat2(1.0);
     if (h3up) { float k = floor(r2 * 4.0); R = k < 1.0 ? mat2(1.0) : k < 2.0 ? mat2(0.0, 1.0, -1.0, 0.0) : k < 3.0 ? mat2(-1.0, 0.0, 0.0, -1.0) : mat2(0.0, -1.0, 1.0, 0.0); } else if (r2 > 0.5) R = mat2(-1.0, 0.0, 0.0, 1.0);
     vec3 tu = vec3(R * (f - 0.5) + 0.5, m3.x + v); vec4 ta = textureGrad(h3TA, tu, R * gx, R * gy); vec2 tb = textureGrad(h3TB, tu, R * gx, R * gy).rg;
-    val *= ta.a * 2.0 * (1.0 + (h3h(floor((q + h3o) / (h3up ? 3.0 : 6.0)) + 5.0) - 0.5) * (h3up ? 0.34 : 0.12));      // jede Platte eine Spur heller oder dunkler
+    val *= ta.a * 2.0 * (1.0 + (h3h(floor((q + h3o) / (h3up ? 3.0 : 6.0)) + 5.0) - 0.5) * (h3up ? (m2.x > 8.5 ? 0.13 : 0.34) : 0.12));      // jede Platte eine Spur heller oder dunkler (Terrazzo, Holz und Teppich des Decks ruhiger)
     ro += ta.b - 0.5; W = max(W, tb.r); Dt = max(Dt * 0.7, tb.g); h3n += (ta.rg * 2.0 - 1.0) * R * h3T.y;
   }
   val *= 1.0 - (gr - 0.35) * m2.w * 0.42; ro += (gr - 0.35) * 0.30 * m2.w;
@@ -181,7 +192,7 @@ const SPIEGEL = `
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 {
   vec3 rv = reflect(-geometryViewDir, geometryNormal); rv = normalize(mix(rv, geometryNormal, material.roughness * material.roughness)); vec3 rb = vec3(dot(rv, vX), dot(rv, vY), dot(rv, vZ)); rb += vec3(lessThan(abs(rb), vec3(1e-4))) * 1e-4;
-  vec3 P = clamp(vP, H3MIN + 0.01, H3MAX - 0.01), t3 = max((H3MAX - P) / rb, (H3MIN - P) / rb); vec3 g = P + rb * min(t3.x, min(t3.y, t3.z)) - H3PROBE; g = normalize(vX * g.x + vY * g.y + vZ * g.z);
+  vec3 P = clamp(vP, h3Min + 0.01, h3Max - 0.01), t3 = max((h3Max - P) / rb, (h3Min - P) / rb); vec3 g = P + rb * min(t3.x, min(t3.y, t3.z)) - h3Probe; g = normalize(vX * g.x + vY * g.y + vZ * g.z);
   radiance += textureCubeUV(envMap, envMapRotation * inverseTransformDirection(g, viewMatrix), material.roughness).rgb * envMapIntensity;
 }
 #endif`;
@@ -220,24 +231,26 @@ function schirmMat(D: H3Dep, t: THREE.Texture) {
 // ---------- Laden ----------
 export async function loadHangar3(dj: string, mus: string[], D: H3Dep): Promise<{ rooms: H3Room[]; bloecke: number[][] }> {
   const ld = new THREE.TextureLoader(), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), data = await fetch(dj).then(r => r.json()) as H3Json;
-  const S = await stapelLaden(D, data.fein, data.tafel), gltfs = []; for (const u of mus) gltfs.push(await gl.loadAsync(u));      // nacheinander: nie zwei große Modelle zugleich auspacken
+  const S = await stapelHolen(D, data.fein, data.tafel), gltfs = []; for (const u of mus) gltfs.push(await gl.loadAsync(u));      // nacheinander: nie zwei große Modelle zugleich auspacken
   const zahl = new Float32Array(5 * 4 * data.liste.length);
   data.liste.forEach((n, i) => { const p = data.mats[n], g = p.art === 'glow'; zahl.set([...p.col, p.metal, p.rough, p.rk, p.wear, p.dirt, p.fein, 1 / p.fm, p.nrm, g ? p.fern || 0 : p.var, p.tafel, p.tn, p.tp[0], p.tp[1], ...(p.emit || [0, 0, 0]), p.es || 0], i * 20); });
   const ZT = new THREE.DataTexture(zahl, 5, data.liste.length, THREE.RGBAFormat, THREE.FloatType); ZT.needsUpdate = true;
-  const [dec, sch] = await Promise.all(['h3_decals', 'h3_schirme'].map(k => ld.loadAsync(tex(k)))); for (const t of [dec, sch]) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; }
-  const SM = schirmMat(D, sch), glas = D.glass.clone(); glas.userData.env = [D.env, glas.envMapIntensity, 2.2]; const rooms: H3Room[] = [], by: Record<string, { set: Record<string, THREE.Material>; R: H3Room }> = {};
+  const [dec, sch] = await Promise.all(['h3_decals', 'h3_schirme'].map(k => ld.loadAsync(tex(k)))), [dec2, sch2] = await Promise.all((data.blatt2 || []).map(k => ld.loadAsync(tex(k)))), deck = !!data.blatt2; for (const t of [dec, sch, dec2, sch2]) if (t) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; }
+  const SM = schirmMat(D, sch), SM2 = sch2 ? schirmMat(D, sch2) : SM, neuGlas = () => { const g = D.glass.clone(); g.userData.env = [D.env, g.envMapIntensity, 2.2]; return g; }, glasH = deck ? null : neuGlas(); const rooms: H3Room[] = [], by: Record<string, { set: Record<string, THREE.Material>; R: H3Room }> = {};
   for (const T of data.teile) {
     const [lit, dir] = await Promise.all([T.lit, T.dir].map(k => ld.loadAsync(tex(k))));
     for (const t of [lit, dir]) { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; if ((t.image as { width: number }).width > 2048) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; }
-    const U = { h3FA: { value: S.FA }, h3FB: { value: S.FB }, h3TA: { value: S.TA }, h3TB: { value: S.TB }, h3Mat: { value: ZT }, h3Dec: { value: dec }, h3Lit: { value: lit }, h3Dir: { value: dir }, h3Boden: { value: V4(data.boden[0], data.boden[1], data.boden[2], data.boden[3]) } }, bo = T.name === 'boden';
+    const U = { h3FA: { value: S.FA }, h3FB: { value: S.FB }, h3TA: { value: S.TA }, h3TB: { value: S.TB }, h3Mat: { value: ZT }, h3Dec: { value: dec }, h3Lit: { value: lit }, h3Dir: { value: dir }, h3Boden: { value: V4(data.boden[0], data.boden[1], data.boden[2], data.boden[3]) }, h3Min: { value: V3(T.kasten?.[0] || [-92, -112, 0]) }, h3Max: { value: V3(T.kasten?.[1] || [92, 50, 42]) }, h3Probe: { value: V3(T.probe || [0, -31, 6]) } }, bo = T.name === 'boden', glas = glasH || neuGlas();
     const set: Record<string, THREE.Material> = { lit: litMat(D, U, 'lit', bo), farbe: litMat(D, U, 'farbe', bo), decal: litMat(D, U, 'decal', bo), glow: glowMat(D, U), glass: glas, schirm: SM };
-    const R: H3Room = { name: 'hangar_' + T.name, cells: [], meshes: [], env: null, keep: true, tex: [lit, dir], mats: [set.lit, set.farbe, set.decal, glas] as THREE.MeshStandardMaterial[] }; rooms.push(R); by[T.name] = { set, R };
+    if (dec2) { set.decal2 = litMat(D, { ...U, h3Dec: { value: dec2 } }, 'decal', bo); set.schirm2 = SM2; } if (D.ausblick) set.ausblick = D.ausblick();
+    if (deck) for (const m of [set.lit, set.farbe, set.decal, set.decal2]) if (m) m.userData.env[2] = 0.8;
+    const R: H3Room = { name: (deck ? '' : 'hangar_') + T.name, cells: [], meshes: [], env: null, keep: true, tex: [lit, dir], mats: [set.lit, set.farbe, set.decal, set.decal2, glas].filter(Boolean) as THREE.MeshStandardMaterial[] }; rooms.push(R); by[T.name] = { set, R };
   }
   for (const g of gltfs) {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o: any) => {
       if (!o.isMesh) return;
-      const own = (n: string) => by[n.replace(/__(dec|sch)$/, '')]; let a: THREE.Object3D | null = o; while (a && !own(a.name)) a = a.parent; if (!a) return;
+      const own = (n: string) => by[n.replace(/__(dec|sch)2?$/, '')]; let a: THREE.Object3D | null = o; while (a && !own(a.name)) a = a.parent; if (!a) return;
       const q = own(a.name), k = String(o.material?.name || '').replace(/^ext_l3_/, ''), geo = o.geometry as THREE.BufferGeometry; geo.computeBoundingSphere();
       q.R.meshes.push({ geo, mat: q.set[k] || q.set.lit, mw: o.matrixWorld.clone(), tris: (geo.index ? geo.index.count : geo.attributes.position.count) / 3 });
     });

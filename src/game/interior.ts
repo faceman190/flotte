@@ -668,7 +668,7 @@ function build(st: Station) {
     if (dk.quartier) quartierAufbau(dk.quartier, g);      // Aufzug auf Deck 3 und das Quartier (game/quartier.ts)
     // eigener Aufzug zu den Hangarbuchten (seit 2026-11-26, vorher hing die Buchtenwahl am Aufzug „Quartiere“)
     // Zwei Ebenen (seit 2026-11-27): Auf der Hangarebene heißt derselbe Aufzug DECK 3 und fährt ohne Auswahl hinauf zum Forum
-    if (dk.bucht) inters.push({ x: dk.bucht.aufzug[0], z: dk.bucht.aufzug[1], r: 2.4, label: () => (dk.ebenen && EBENE.e === 'h' ? 'Aufzug · Deck 3 (Forum, Läden, Treffpunkt)' : 'Aufzug · Hangarbuchten'),
+    if (dk.bucht) inters.push({ x: dk.bucht.aufzug[0], z: dk.bucht.aufzug[1], r: 2.4, label: () => (dk.ebenen && EBENE.e === 'h' ? 'Aufzug · Deck 3 (Läden, Einsatzzentrale, Kantine)' : 'Aufzug · Hangarbuchten'),
       // Hinunter ohne Umweg (seit 2026-12-01): Ist kein anderer Pilot an der Station und keine Einladung offen, fährt der Aufzug gleich in die eigene
       // Bucht; die Auswahlseite (Einladungen, Mitfliegen) erscheint nur, wenn es etwas zu wählen gibt (neuling-lauf.md Nr. 7)
       act: () => { if (dk.ebenen && EBENE.e === 'h') ebeneFahrt('d'); else if (!buchtEinladungen().length && !buchtHooks.piloten().length) buchtHooks.fahren('', 0); else { QS.mode = 'bucht'; interiorHooks.openTab('quartier', ''); } } });
@@ -1230,7 +1230,7 @@ export function ebeneFahrt(e: Ebene) {
     HB.zone = e === 'h';
     [IN.x, IN.z, IN.yaw] = B.ankunft; IN.pitch = 0; walkV.x = walkV.z = 0;
     deck?.update(IN.x, IN.z); deck?.prime();
-  }).then(() => say('SYSTEM', e === 'd' ? 'Deck 3. Rechts liegt das Forum mit Läden und Treffpunkt.' : 'Hangarebene. Durch den Korridor geht es zu deinem Schiff.'));
+  }).then(() => say('SYSTEM', e === 'd' ? 'Deck 3. Geradeaus liegt die Halle mit den Läden, am Ende die Kantine.' : 'Hangarebene. Durch den Korridor geht es zu deinem Schiff.'));
 }
 /** für den Spielstand: 'd', wenn der Pilot auf Deck 3 steht (Station mit zwei Ebenen) */
 export const stationEbene = () => (IN.active && deck?.ebenen && !room ? EBENE.e : '');

@@ -42,17 +42,20 @@ interface DeckJson {
 // Plankoordinaten (Hallenmitte im Ursprung, x nach Osten, y nach Norden, Hangartor bei x = kx0)
 interface RundJson {
   typ: 'rund'; name: string; kx0: number; walk: number[][][]; blocks: number[][][]; orte: { name: string; poly: number[][]; decke: number }[];
-  personal: DeckJson['personal']; wege: DeckJson['wege']; gruppen: number[][]; karte_xy: number[]; licht2: [string, string];
+  personal: DeckJson['personal']; wege: DeckJson['wege']; gruppen: number[][]; karte_xy: number[]; licht2: [string, string] | null;
   mund: number[]; tor: number[];      // mund: Mündung des Korridors in die Halle (x, y, halbe Breite); tor: Hangartor (x, halbe Breite)
   // Deck 3 der Bastion in der dritten Fassung (seit 2026-11-26, asset-src/neu/bastion/pd_spiel.py, docs/deck3.md): kein Kreis mehr, sondern mehrere
   // verbundene Bereiche. Sichtzonen als Vielecke (der erste Treffer gilt), je Zone die Zonen, die man von dort sieht, die Tore zwischen den Zonen
   // (Wegweiser), Zone und Lampenmaß (Höhe, Reichweite) je Lichtraum-Teil, Tiefe des Decks ab dem Hangartor, Sichtweite, die beiden Aufzüge
   // (x, y, Blick in Grad), die Schaupuppen des Ausrüsters und der Abgang der Figuren der Geschichte (quer, Tiefe ab dem Tor).
   tiefe?: number; weit?: number; zonen?: { id: string; poly: number[][] }[]; sicht?: Record<string, string[]>; tore?: [string, string, number[]][];
-  teilzone?: Record<string, string>; lampen?: Record<string, [number, number]>; aufzug?: { quartier: number[]; bucht: number[] };
+  teilzone?: Record<string, string>; lampen?: Record<string, [number, number]>; aufzug?: { quartier: number[]; bucht: number[]; kabine?: boolean };
   puppen?: { x: number; y: number; z: number; face: number; teile: Record<string, string>; titel: string }[]; abgang?: number[][];
   // Zwei Ebenen (seit 2026-11-27): Ebene je Lichtraum-Teil ('h' Hangarebene, 'd' Deck 3; fehlt = beide), Ebene je Weg der Läufer, Sperre je Ebene
-  ebenen?: { teile: Record<string, string>; wege: string[]; sperre: Record<string, number[][][]> };
+  ebenen?: { teile: Record<string, string>; wege: string[]; sperre: Record<string, number[][][]>; zonen?: Record<string, string> };      // zonen: Ebene je Sichtzone ('' = beide)
+  // Vierte Fassung (seit 2026-12-23, asset-src/neu/bastion/d4): Räume im Material der Halle (data/deck4, base/Deck4); punkte: je Raum der Ort der
+  // Aufnahme und die Plätze der Schlüssellampen. aufzug.kabine: Die Punkte liegen in den Kabinen, durch die man hindurchgeht
+  d4?: boolean; punkte?: Record<string, number[][]>;
 }
 // Anbau eines Decks (seit 2026-11-24): das Quartier der Bastion, weit abseits der Rundhalle im selben Plan (asset-src/neu/bastion/qu_spiel.py)
 interface AnbauJson {
@@ -119,11 +122,11 @@ const LMCAP = { value: 1 }, LMSHADE = { value: 0 }, LMSPEC = { value: 1 };      
 // in die dessen Modell nicht passt, nimmt das alte Hüttendeck aus dem Bastion-Baukasten.
 // Bastion seit 2026-11-19: Rundhalle (nur Daten, ganz im Lichtraum 2); ohne deren Dateien (Artifact-Fassung) das alte Deck 3 nach Plan D
 // Pumpwerk Reifschleier seit 2026-11-24: Deck aus dem Eiswerk-Baukasten (asset-src/neu/eiswerk, docs/eiswerk-baukasten.md), ganz im Lichtraum 2
-const DECKS: Record<string, [string, string][]> = { bastion: [['deck_bastion3', ''], ['deck_rund', ''], ['deck_bastion', 'BastionDeck']], eisenkrone: [['deck_huette_ek', ''], ['deck_eisenkrone', 'EisenkroneDeck']], pumpwerk: [['deck_pumpwerk', '']] };
+const DECKS: Record<string, [string, string][]> = { bastion: [['deck_bastion4', ''], ['deck_rund', ''], ['deck_bastion', 'BastionDeck']], eisenkrone: [['deck_huette_ek', ''], ['deck_eisenkrone', 'EisenkroneDeck']], pumpwerk: [['deck_pumpwerk', '']] };
 const LOADED: Record<string, { data: DeckJson; parts: Record<string, Part[]>; neu: boolean; anbau?: AnbauJson }> = {}, LOADING: Record<string, Promise<boolean>> = {};
 function pickDeck(id: string): [string, string, boolean] | null {
   const W = window as any;
-  for (const [d, m] of DECKS[id] || []) { const dj = W.DATAFILES?.[d] as string | undefined, mu = m ? W.BASEDATA?.[m] as string | undefined : ''; if (dj && (mu || !m)) return [dj, mu || '', !m]; }
+  for (const [d, m] of DECKS[id] || []) { if (d === 'deck_bastion4' && !(W.BASEDATA?.Deck4 && W.DATAFILES?.deck4)) continue; const dj = W.DATAFILES?.[d] as string | undefined, mu = m ? W.BASEDATA?.[m] as string | undefined : ''; if (dj && (mu || !m)) return [dj, mu || '', !m]; }
   return null;
 }
 export const hasDeck = (id: string) => id in DECKS;
@@ -167,7 +170,7 @@ const LM_SIDE: Record<string, Record<string, number[][]>> = { eisenkrone: { leit
 const SPOTS_MAX = 9;     // so viele Schlüssellampen höchstens (jeder Strahler wird in jedem beleuchteten Material der Szene mitgerechnet)
 const KEYS_MAX = 6;      // so viele Strahler werfen Schatten (je Strahler eine Schattenkarte in jedem beleuchteten Material der Szene)
 interface LmMesh { geo: THREE.BufferGeometry; mat: THREE.Material; mw: THREE.Matrix4; tris: number }
-interface LmRoom { name: string; cells: number[][]; meshes: LmMesh[]; mats: THREE.MeshStandardMaterial[]; tex: THREE.Texture[]; env: THREE.Texture | null; keep?: boolean }      // keep: nie freigeben (Lichtraum 2: Lichtkarte und Spiegelung sind klein)
+interface LmRoom { name: string; cells: number[][]; meshes: LmMesh[]; mats: THREE.MeshStandardMaterial[]; tex: THREE.Texture[]; env: THREE.Texture | null; keep?: boolean; welt?: boolean }      // keep: nie freigeben (Lichtraum 2: Lichtkarte und Spiegelung sind klein)
 const LM: Record<string, { rooms: LmRoom[]; rooms2: LmRoom[] }> = {}, LMLOADING: Record<string, Promise<boolean>> = {};
 async function loadLichtSet(dj: string, mu: string): Promise<LmRoom[]> {
   const [data, gltf] = await Promise.all([fetch(dj).then(r => r.json()) as Promise<LmJson>, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(mu)]);
@@ -191,14 +194,16 @@ function loadLicht(id: string): Promise<boolean> {
   const W = window as any, pick = (L: [string, string][] | undefined) => (L || []).map(([j, m]) => [W.DATAFILES?.[j], W.BASEDATA?.[m]]).filter(q => q[0] && q[1]) as [string, string][];
   const own = LOADED[id]?.data?.licht2;      // das Deck nennt seinen Lichtraum selbst (Rundhalle); sonst die Liste je Station
   const ab = LOADED[id]?.anbau?.licht2;
-  const sets2 = pick(own ? (ab ? [own, ab] : [own]) : LICHT2[id]), sets = sets2.length || LOADED[id]?.neu ? [] : pick(LICHT[id]);      // die neue Art ersetzt die alte ganz; ein Deck ohne Bausteinmodell hat nur die neue
-  if (!sets.length && !sets2.length) return Promise.resolve(false);
+  const sets2 = pick(LOADED[id]?.data && 'd4' in LOADED[id].data ? (ab ? [ab] : []) : own ? (ab ? [own, ab] : [own]) : LICHT2[id]), sets = sets2.length || LOADED[id]?.neu ? [] : pick(LICHT[id]);      // die neue Art ersetzt die alte ganz; ein Deck ohne Bausteinmodell hat nur die neue
+  const d4 = !!(LOADED[id]?.data as unknown as RundJson | undefined)?.d4;
+  if (!sets.length && !sets2.length && !d4) return Promise.resolve(false);
   return (LMLOADING[id] = (async () => {
     // jeder Satz für sich: Fehlt einer (Datei nicht geladen), bleiben seine Räume Bausteine
     const got = await Promise.all(sets.map(([dj, mu]) => loadLichtSet(dj, mu).catch(e => { console.warn('Lichtraum nicht geladen:', id, e); return [] as LmRoom[]; })));
     // Lichtraum 2: Räume und Gänge in der neuen Art; gibt es einen Raum in beiden Arten, nimmt buildDeck die neue, solange deckTune.scharf an ist
     const got2 = await Promise.all(sets2.map(([dj, mu]) => loadLicht2Set(dj, mu).catch(e => { console.warn('Lichtraum 2 nicht geladen:', id, e); return [] as LmRoom[]; })));
     const rooms = got.flat(), rooms2 = got2.flat();
+    if (d4) rooms2.unshift(...await loadDeck4((LOADED[id].data as unknown as RundJson).punkte || {}).catch(e => { console.warn('Deck 3 (vierte Fassung) nicht geladen:', e); return [] as LmRoom[]; }));
     if (!rooms.length && !rooms2.length) { delete LMLOADING[id]; return false; }
     LM[id] = { rooms, rooms2 };
     return true;
@@ -398,16 +403,17 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
 // ihrer Lage. So liegen Sterne und Planet unendlich weit weg und verschieben sich nicht, wenn man durchs Zimmer geht (die Sternfelder der
 // Rundhalle kleben dagegen als Muster auf der Fläche). Richtungen im Modellraum des Decks (glTF: x = Fenster, y = oben).
 // Der Planet ist eine Kugel in Blickrichtungen: Tag- und Nachtseite, Kontinente und Wolken aus dem Rauschbild (dreht sich langsam), Lufthülle am Rand.
-let AUSBLICK: THREE.ShaderMaterial | null = null;
-function ausblickMat() {
-  if (AUSBLICK) return AUSBLICK;
+// deck: Fassung für Deck 3 (Lage im Innenraum: x quer, −z vom Hangar weg); der Planet steht vor den Fenstern der Kantine
+const AUSBLICKE: Record<string, THREE.ShaderMaterial> = {};
+function ausblickMat(deck = false) {
+  if (AUSBLICKE[+deck]) return AUSBLICKE[+deck];
   const [nA] = l2Noise(), T = { value: 0 };
   const m = new THREE.ShaderMaterial({
-    uniforms: { uN: { value: nA }, uT: T, uGlow: GLOW },
+    uniforms: { uN: { value: nA }, uT: T, uGlow: GLOW, uP: { value: deck ? new THREE.Vector3(0.42, -0.16, -1) : new THREE.Vector3(1, -0.4, 0.3) }, uL: { value: deck ? new THREE.Vector3(-0.75, 0.5, 0.25) : new THREE.Vector3(0.45, 0.55, -0.7) } },
     side: THREE.DoubleSide,
     vertexShader: `varying vec3 vD;
       void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vD = transpose(mat3(modelMatrix)) * (wp.xyz - cameraPosition); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `uniform sampler2D uN; uniform float uT; uniform float uGlow; varying vec3 vD;
+    fragmentShader: `uniform vec3 uP; uniform vec3 uL; uniform sampler2D uN; uniform float uT; uniform float uGlow; varying vec3 vD;
       float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       vec4 tri(vec3 n, float k) { vec3 w = abs(n); w /= (w.x + w.y + w.z); return texture2D(uN, n.yz * k) * w.x + texture2D(uN, n.xz * k + 0.31) * w.y + texture2D(uN, n.xy * k + 0.67) * w.z; }
       vec3 stars(vec3 d) {
@@ -428,8 +434,8 @@ function ausblickMat() {
         vec3 col = vec3(0.004, 0.005, 0.009) + vec3(0.05, 0.055, 0.08) * band * (0.25 + nb * 1.6) + vec3(0.05, 0.025, 0.035) * band * nb * nb * 2.0;
         col += stars(d) * (1.0 - 0.6 * band);
         // Planet: Kugel mit dem Halbmesser 1 im Abstand D (Winkelhalbmesser a) in Richtung pc
-        vec3 pc = normalize(vec3(1.0, -0.4, 0.3)); float a = 0.36, Dd = 1.0 / sin(a);
-        vec3 C = pc * Dd, L = normalize(vec3(0.45, 0.55, -0.7));
+        vec3 pc = normalize(uP); float a = 0.36, Dd = 1.0 / sin(a);
+        vec3 C = pc * Dd, L = normalize(uL);
         float b = dot(d, C), disc = b * b - (Dd * Dd - 1.0);
         float ang = acos(clamp(dot(d, pc), -1.0, 1.0));
         if (disc > 0.0) {
@@ -457,7 +463,7 @@ function ausblickMat() {
       }`,
   });
   m.onBeforeRender = () => { T.value = performance.now() / 1000; };
-  return (AUSBLICK = m);
+  return (AUSBLICKE[+deck] = m);
 }
 // Kein MeshoptDecoder.useWorkers: Sein Hilfsfaden wird aus dem Quelltext zweier Funktionen gebaut und sucht sie unter ihrem
 // ursprünglichen Namen. Der Verkleinerer der gebauten Fassung benennt sie um, der Faden antwortet dann nie, und danach hängt jedes
@@ -503,6 +509,13 @@ function lmDrop(rooms: LmRoom[]) {
 // ---------- Vorwärmen (seit Alpha 1.31): keine Standbilder beim ersten Anblick eines Bereichs ----------
 // Die Raumspiegelung wird ohne Lampen aufgenommen, das sind eigene Shader-Fassungen: nach dem Laden je Shader einmal nebenläufig übersetzen
 // (engine.ts, compileFor). Aufgenommen wird erst, wenn das fertig ist. Die Fassungen für das Bild übersetzt warmScene beim Betreten.
+// Deck 3 der Bastion, vierte Fassung: Räume im Material der Halle (hangar3.ts). Lage der Netze schon im Innenraum (welt), keine Drehung wie bei den anderen
+const h3Dep = () => ({ renderer, env: interiorEnv(), glass: materials().glass as THREE.MeshStandardMaterial, low: settings.quality === 'low', lights: LM_LIGHTS, glowMax: GLOW_MAX, u: { bkLight: LIGHT, bkGlow: GLOW, lmCap: LMCAP, lmShadeK: LMSHADE, lmSpec: LMSPEC, l2Dbg: L2DBG } });
+async function loadDeck4(punkte: Record<string, number[][]>): Promise<LmRoom[]> {
+  const W = window as any, h = await loadHangar3(W.DATAFILES.deck4, [W.BASEDATA.Deck4], { ...h3Dep(), ausblick: () => ausblickMat(true) }), rooms = h.rooms as LmRoom[];
+  for (const R of rooms) { R.cells = punkte[R.name] || [[0, 0]]; R.welt = true; }
+  lmPrecompile(rooms); lmDrop(rooms); return rooms;
+}
 function lmPrecompile(rooms: LmRoom[]) {
   const uniq = new Map<string, LmMesh>();
   for (const R of rooms) for (const q of R.meshes) {
@@ -714,8 +727,7 @@ export function loadHangar2(): Promise<boolean> {
   if (h2loading) return h2loading;
   const W = window as any, dj = W.DATAFILES?.hangar3 as string | undefined, mu = ['Hangar3A', 'Hangar3B'].map(k => W.BASEDATA?.[k] as string | undefined).filter(Boolean) as string[];
   if (!dj || mu.length !== 2) return Promise.resolve(false);
-  const u = { bkLight: LIGHT, bkGlow: GLOW, lmCap: LMCAP, lmShadeK: LMSHADE, lmSpec: LMSPEC, l2Dbg: L2DBG };
-  return (h2loading = loadHangar3(dj, mu, { renderer, env: interiorEnv(), glass: materials().glass as THREE.MeshStandardMaterial, low: settings.quality === 'low', lights: LM_LIGHTS, glowMax: GLOW_MAX, u })
+  return (h2loading = loadHangar3(dj, mu, h3Dep())
     .then(h => { lmPrecompile(h.rooms); lmDrop(h.rooms); H2 = h.rooms; H2BLOCKS = h.bloecke; return true; }, e => { console.warn('Hangar (dritte Runde) nicht geladen:', e); h2loading = null; return false; }));
 }
 export const hangar2Ready = () => !!H2;
@@ -1129,8 +1141,8 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
   const parts: { R: LmRoom; pts: [number, number][]; x: number; z: number; spot: [number, number]; gpu: boolean; eb: string }[] = [];
   if (lm) for (const R of lm.rooms2) {
     for (const q of R.meshes) {
-      const m = new THREE.Mesh(q.geo, q.mat); m.matrixAutoUpdate = false; m.matrix.multiplyMatrices(lmT, q.mw); m.userData.shared = true;
-      if (q.mat.transparent) m.renderOrder = 3;
+      const m = new THREE.Mesh(q.geo, q.mat); m.matrixAutoUpdate = false; if (R.welt) m.matrix.copy(q.mw); else m.matrix.multiplyMatrices(lmT, q.mw); m.userData.shared = true;
+      if (q.mat.transparent) m.renderOrder = q.mat.name === 'h3_farbe' ? 1 : q.mat.name === 'h3_decal' ? 2 : 3;
       m.userData.sh = false; m.castShadow = false; m.receiveShadow = !q.mat.transparent;
       group.add(m); meshes.push({ m, c: q.geo.boundingSphere!.center.clone().applyMatrix4(m.matrix), r: q.geo.boundingSphere!.radius, eb: EB?.teile[R.name] || '' }); tris += q.tris;
     }
@@ -1146,7 +1158,7 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
     group.add(sp, sp.target); (i < KEYS_MAX ? keys : more).push(sp);
   }
   const capture = (w: (typeof parts)[number]) => {
-    try { group.updateWorldMatrix(true, false); w.R.env = lmProbe(w.R.meshes, new THREE.Matrix4().multiplyMatrices(group.matrixWorld, lmT), new THREE.Vector3(w.x, 1.7, w.z).applyMatrix4(group.matrixWorld), 120); w.gpu = true; }
+    try { group.updateWorldMatrix(true, false); w.R.env = lmProbe(w.R.meshes, w.R.welt ? group.matrixWorld : new THREE.Matrix4().multiplyMatrices(group.matrixWorld, lmT), new THREE.Vector3(w.x, w.R.welt ? 2.2 : 1.7, w.z).applyMatrix4(group.matrixWorld), 120); w.gpu = true; }
     catch (e) { console.warn('Raumspiegelung nicht aufgenommen:', w.R.name, e); w.R.env = (w.R.mats[0]?.userData.env?.[0] as THREE.Texture) || null; }
   };
   let state = '', live = false, tick = 0, queue = 0;
@@ -1222,8 +1234,9 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
     return false;
   };
   // Zwei Ebenen: welche Ebene an einem Ort gilt ('' = beide: die Vorhalle, das Quartier; ohne Ebenen immer '')
-  const ebOrt = (px: number, py: number): '' | Ebene => { if (!EB || inQ(px, py)) return ''; if (px < K0 + 0.2) return 'h'; const z = zoneOf(px, py); return z === 'k' ? 'h' : z === 'v' ? '' : 'd'; };
+  const ebOrt = (px: number, py: number): '' | Ebene => { if (!EB || inQ(px, py)) return ''; if (px < K0 + 0.2) return 'h'; const z = zoneOf(px, py); if (EB.zonen) return (EB.zonen[z] ?? 'd') as '' | Ebene; return z === 'k' ? 'h' : z === 'v' ? '' : 'd'; };
   const ebSicht = (x: number, z: number, eb?: string) => { if (!EB) return true; const [px, py] = toPlan(x, z), e = ebOrt(px, py) || (eb ?? 'd'); return e === '*' || e === EBENE.e || inQ(px, py); };
+  const kabinenBlick = () => (EBENE.e === 'd' ? 0 : Math.PI);      // Kabinen zum Durchgehen: Blick zur offenen Tür (Deck: vom Hangar weg, Hangarebene: zurück)
   // Quartier in Innenraum-Koordinaten: Punkte (Plan x, y) → (x, z); Blick in Grad (0 = Osten) → Gierwinkel der Figur (IN.yaw = Winkel)
   let quartier: DeckQuartier | undefined;
   if (A) {
@@ -1235,7 +1248,7 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
       karte: Q.karte ? { x: gx(Q.karte[1]), y: Q.karte[2], z: gz(Q.karte[0]), nx: -Q.karte[4], nz: -Q.karte[3], w: Q.karte[5], h: Q.karte[6], tilt: Q.karte[7] } : null,
       monitor: Q.monitor ? { x: gx(Q.monitor[1]), y: Q.monitor[2], z: gz(Q.monitor[0]), nx: -Q.monitor[4], nz: -Q.monitor[3], w: Q.monitor[5], h: Q.monitor[6], tilt: Q.monitor[7] } : null,
       schiffe: Q.schiffe.map(p => [gx(p[1]), p[2], gz(p[0])] as [number, number, number]), funde: Q.funde.map(p => [gx(p[1]), p[2], gz(p[0])] as [number, number, number]),
-      halle: { aufzug: pt(hz), ankunft: [...pt([hz[0] + Math.cos(fw) * 0.6, hz[1] + Math.sin(fw) * 0.6]), fw] },
+      halle: D.aufzug?.kabine ? { aufzug: pt(hz), get ankunft(): [number, number, number] { return [...pt(hz), kabinenBlick()]; } } : { aufzug: pt(hz), ankunft: [...pt([hz[0] + Math.cos(fw) * 0.6, hz[1] + Math.sin(fw) * 0.6]), fw] },
       drin: (x, z) => { const [px, py] = toPlan(x, z); return inQ(px, py); },
     };
   }
@@ -1265,7 +1278,7 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
   };
   const yawOf = (deg: number) => { const f = deg * Math.PI / 180; return Math.atan2(-Math.sin(f), -Math.cos(f)); };
   const bz = D.aufzug?.bucht, bw = bz ? bz[2] * Math.PI / 180 : 0, TIEFE = D.tiefe ?? 90;
-  const LIFT = bz ? [gx(bz[1] + Math.sin(bw) * 1.1), gz(bz[0] + Math.cos(bw) * 1.1)] : null;      // vor dem Aufzug zwischen den Ebenen
+  const LIFT = bz ? D.aufzug?.kabine ? [gx(bz[1]), gz(bz[0])] : [gx(bz[1] + Math.sin(bw) * 1.1), gz(bz[0] + Math.cos(bw) * 1.1)] : null;      // vor dem Aufzug zwischen den Ebenen
   const route = (x: number, z: number, tx: number, tz: number) => {
     if (EB && LIFT) {      // Ziel auf der anderen Ebene: erst zum Südaufzug, die Länge zählt den Weg dahinter mit
       const [px, py] = toPlan(tx, tz), te = ebOrt(px, py);
@@ -1297,7 +1310,7 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
   return {
     route,
     quartier,
-    bucht: bz ? { aufzug: [gx(bz[1]), gz(bz[0])], ankunft: [gx(bz[1] + Math.sin(bw) * 0.6), gz(bz[0] + Math.cos(bw) * 0.6), bw] } : undefined,
+    bucht: bz ? D.aufzug?.kabine ? { aufzug: [gx(bz[1]), gz(bz[0])], get ankunft(): [number, number, number] { return [gx(bz[1]), gz(bz[0]), kabinenBlick()]; } } : { aufzug: [gx(bz[1]), gz(bz[0])], ankunft: [gx(bz[1] + Math.sin(bw) * 0.6), gz(bz[0] + Math.cos(bw) * 0.6), bw] } : undefined,
     puppen: D.puppen?.map(q => ({ x: gx(q.y), y: q.z, z: gz(q.x), yaw: yawOf(q.face), bx: -Math.sin(q.face * Math.PI / 180), bz: -Math.cos(q.face * Math.PI / 180), teile: q.teile, titel: q.titel })),
     group, rects, blocks, spots, routes, chats, tris, map: { x: gx(D.karte_xy[1]), z: gz(D.karte_xy[0]) }, name: D.name,
     inside: (z: number) => z < hz0 - 0.2 && z > hz0 - TIEFE,
