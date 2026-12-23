@@ -39,22 +39,37 @@ async function registerSW() {
     return !!navigator.serviceWorker.controller;
   } catch { return false; }
 }
-async function storedUrls(): Promise<Set<string>> {
-  try { if (!('caches' in window)) return new Set(); const c = await caches.open(CACHE); return new Set((await c.keys()).map(r => r.url)); }
-  catch { return new Set(); }
+// Was liegt schon auf dem Gerät? Unvollständige Dateien fliegen dabei raus und werden neu geladen: Bis 23.12.2026 speicherte der Service Worker
+// auch abgebrochene Downloads, und die blieben für immer liegen. Verglichen wird nur die Länge, das geht ohne den Inhalt zu lesen.
+async function storedUrls(m: Manifest): Promise<Set<string>> {
+  const have = new Set<string>();
+  try {
+    if (!('caches' in window)) return have;
+    const c = await caches.open(CACHE), soll = new Map(Object.values(m.files).map(f => [abs(f.url), f.size]));
+    let weg = 0;
+    await pool([...await c.keys()], 16, async q => {
+      const size = soll.get(q.url); if (size === undefined) return;      // frühere Version: räumt cleanup weg
+      let ist = -1; try { ist = (await (await c.match(q, { ignoreVary: true }))!.blob()).size; } catch { /* nicht lesbar: neu laden */ }
+      if (ist === size) have.add(q.url); else { weg++; await c.delete(q, { ignoreVary: true }); }
+    });
+    if (weg) console.info(`${weg} unvollständige Spieldateien aus dem Speicher entfernt, sie werden neu geladen.`);
+  } catch { /* ohne Speicher weiter */ }
+  return have;
 }
 
 // ---------- Laden mit Fortschritt ----------
 async function fetchFile(f: AssetFile, onBytes: (n: number) => void) {
   for (let tries = 0; ; tries++) {
+    let n = 0; const plus = (b: number) => { n += b; onBytes(b); };
     try {
-      const r = await fetch(f.url);
+      // X-LC-Strom: Der Service Worker reicht die Datei gleich durch (Ladebalken) und legt sie nur ab, wenn sie vollständig ist
+      const r = await fetch(f.url, { headers: { 'X-LC-Strom': '1' }, cache: tries ? 'reload' : 'default' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      if (!r.body) { onBytes((await r.arrayBuffer()).byteLength); return; }
-      const rd = r.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; onBytes(value.byteLength); }
+      if (!r.body) plus((await r.arrayBuffer()).byteLength);
+      else { const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; plus(value.byteLength); } }
+      if (ASSET_STATE.sw && n < f.size) throw new Error(`nur ${n} von ${f.size} Byte`);      // Abbruch ohne Fehlermeldung
       return;
-    } catch (e) { if (tries >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (tries + 1))); }
+    } catch (e) { onBytes(-n); if (tries >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (tries + 1))); }
   }
 }
 async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
@@ -88,7 +103,7 @@ export async function loadAssets() {
   const t0 = performance.now();
   ASSET_STATE.sw = await registerSW();
   const m = (MANIFEST = await loadManifest());
-  const have = ASSET_STATE.sw ? await storedUrls() : new Set<string>();
+  const have = ASSET_STATE.sw ? await storedUrls(m) : new Set<string>();
   const all = Object.values(m.files), core = all.filter(f => f.pack === 'core' && !f.url.startsWith('embed:'));
   const missing = core.filter(f => !have.has(abs(f.url)));
   const total = missing.reduce((a, f) => a + f.size, 0) + (m.embed ? m.embed.size : 0);
