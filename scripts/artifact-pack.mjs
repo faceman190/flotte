@@ -28,8 +28,9 @@ for (const [dj, mo] of SKIP_SETS) {
   const drop = ['data/' + dj, 'base/' + mo, ...Object.keys(man.files).filter(k => teile.some(p => k.startsWith('tex/' + p + '_')) || karten.includes(k.slice(4)))];
   for (const k of drop) { const e = man.files[k]; if (!e) continue; fs.rmSync(path.join(OUT, e.url), { force: true }); delete man.files[k]; skipped++; }
 }
-// Hangar der dritten Runde (hangar3.ts): Daten, zwei Modelle und alle Bilder h3_… Ohne ihn nimmt das Spiel die Bausteine der ersten Runde
-for (const k of Object.keys(man.files).filter(k => k === 'data/hangar3' || /^base\/Hangar3/.test(k) || /^tex\/h3_/.test(k))) { fs.rmSync(path.join(OUT, man.files[k].url), { force: true }); delete man.files[k]; skipped++; }
+// Hangar der dritten Runde (hangar3.ts) und Deck 3 der vierten Fassung im selben Material: Daten, Modelle und alle Bilder h3_… und d4_…
+// Ohne sie nimmt das Spiel den Hangar aus den Bausteinen der ersten Runde, dahinter Korridor und Promenade wie an den anderen Stationen
+for (const k of Object.keys(man.files).filter(k => /^data\/(hangar3|deck4|deck_bastion4)$/.test(k) || /^base\/(Hangar3|Deck4)/.test(k) || /^tex\/(h3|d4)_/.test(k))) { fs.rmSync(path.join(OUT, man.files[k].url), { force: true }); delete man.files[k]; skipped++; }
 for (const dj of SKIP_DATA) { const e = man.files['data/' + dj]; if (!e) continue; fs.rmSync(path.join(OUT, e.url), { force: true }); delete man.files['data/' + dj]; skipped++; }
 if (skipped) console.log(`Artifact-Fassung: ${skipped} Dateien der Lichtraum-Sätze ${SKIP_SETS.map(q => q[0]).join(', ')} ausgelassen (Größengrenze)`);
 for (const [k, f] of Object.entries(man.files)) {

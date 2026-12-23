@@ -19,7 +19,7 @@ Seit dem 26.11.2026. Der Nutzer: „wenn man zum Beispiel sich in der Bastion tr
 | Wo | Was |
 |---|---|
 | Buchtenwahl an der Rückwand jedes Hangars | Gäste in die eigene Bucht einladen, Einladungen annehmen, zurück in die eigene Bucht |
-| Aufzug „Hangarbuchten“ auf Deck 3 der Bastion (Südwand der Vorhalle, seit dem neuen Deck 3 vom 26.11.2026, `docs/deck3.md`) | dieselbe Auswahl; der Aufzug „Quartiere“ gegenüber führt nur noch zu den Quartieren |
+| Aufzug „Hangarbuchten“ auf Deck 3 der Bastion (Südwand der Vorhalle, seit dem neuen Deck 3 vom 26.11.2026, `docs/deck3-forum.md`) | dieselbe Auswahl; der Aufzug „Quartiere“ gegenüber führt nur noch zu den Quartieren |
 | Schiff des Gastgebers | [E] an Bord gehen, an der Luke [E] wieder von Bord |
 
 Der Wechsel in eine Bucht ist eine kurze Fahrt mit Blende (wie beim Quartier). Wer an der Buchtenwahl im Hangar wechselt, kommt an der Rückwand des Hangars an; wer auf Deck 3 der Bastion in den Aufzug steigt, am Aufzug der Hangarebene.

@@ -81,7 +81,7 @@ Einen Teil neu backen: seine Datei `roh/<teil>.npz` weglegen. Ändert sich die F
 
 ## Zweite Runde (27.11.2026)
 
-Freigegeben in Alpha 1.68 (27.11.2026), zusammen mit den zwei Ebenen (`docs/deck3.md`). Vor der Freigabe in der gebauten Fassung gestartet
+Freigegeben in Alpha 1.68 (27.11.2026), zusammen mit den zwei Ebenen (`docs/deck3-forum.md`). Vor der Freigabe in der gebauten Fassung gestartet
 („Weiterspielen“ mit einem Spielstand zu Fuß im Hangar): Menü, Laden, neuer Hangar, keine Fehler.
 
 Der Nutzer nach dem neuen Deck 3: „Das Deck ist gut geworden. Hangar auch nochmal überarbeiten mit mehr Details und dann mit möglichst guter
