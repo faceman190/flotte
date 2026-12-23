@@ -1,8 +1,8 @@
-// Prüft die Standflächen des Bastion-Hangars (asset-src/data/hangar_bastion2.json, aus lm2_hangar_lauf.py) gegen die Wege und Plätze,
+// Prüft die Standflächen des Bastion-Hangars (asset-src/data/hangar3.json, aus h3_backen.py) gegen die Wege und Plätze,
 // die im Spiel frei bleiben müssen (src/game/interior.ts):  node scripts/hangarwege.cjs
 // Blender-Lage: x wie im Spiel, y = −z des Spiels. Ein Läufer braucht 0,35 m Abstand, ein Standplatz 0,6 m.
 const fs = require('fs'), path = require('path');
-const B = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'asset-src', 'data', 'hangar_bastion2.json'), 'utf8')).bloecke;
+const B = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'asset-src', 'data', 'hangar3.json'), 'utf8')).bloecke;
 const seg = (ax, ay, bx, by, r, name) => {      // Strecke gegen alle Rechtecke (um r erweitert)
   const hits = [];
   for (const [x0, x1, y0, y1] of B) {

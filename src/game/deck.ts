@@ -4,6 +4,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { interiorEnv } from './meshRoom';
 import { l2Noise } from '../core/rauschen';
 import { renderer, compileFor, warm } from '../core/engine';
+import { loadHangar3 } from './hangar3';
+import { settings } from './state';
 
 // =====================================================================================
 // Deck 3 der Bastion (Plan D): ersetzt dort Korridor und Promenade. Das Deck kommt aus dem Bastion-Baukasten in Blender
@@ -482,7 +484,10 @@ async function loadLicht2Set(dj: string, mu: string): Promise<LmRoom[]> {
     const g = o.geometry as THREE.BufferGeometry; g.computeBoundingSphere();
     rooms[q.i].meshes.push({ geo: g, mat: q.set[key] || Object.values(q.set)[0], mw: o.matrixWorld.clone(), tris: (g.index ? g.index.count : g.attributes.position.count) / 3 });
   });
-  lmPrecompile(rooms);
+  lmPrecompile(rooms); lmDrop(rooms);
+  return rooms;
+}
+function lmDrop(rooms: LmRoom[]) {
   // Arbeitsspeicher: Liegen die Netze auf der Grafikkarte, braucht das Spiel ihre Daten nicht mehr (Deck der Bastion rund 190 MB, Hangar 250 MB).
   // Sie gehören dem geladenen Modell, werden nie entsorgt und also nie ein zweites Mal hochgeladen. Hochgeladen wird spätestens beim
   // Vorwärmen hinter der Blende (engine.ts, primeFrame). Danach lässt sich nicht mehr mit einem Strahl auf diese Netze zielen.
@@ -491,7 +496,6 @@ async function loadLicht2Set(dj: string, mu: string): Promise<LmRoom[]> {
     for (const a of Object.values(q.geo.attributes) as any[]) (a.isInterleavedBufferAttribute ? a.data : a).onUpload(drop);
     if (q.geo.index) q.geo.index.onUpload(drop);
   }
-  return rooms;
 }
 
 // Raumspiegelung: einmal von der Raummitte aus aufnehmen (nur die Flächen des Lichtraums, mit ihrem gebackenen Licht) und für den Glanz
@@ -512,7 +516,7 @@ function lmPrecompile(rooms: LmRoom[]) {
 let LM_BUSY = 0;             // so viele Sätze übersetzen noch die Shader für die Aufnahme der Raumspiegelung
 let LM_PM: THREE.PMREMGenerator | null = null;      // ein Filter für alle Raumspiegelungen (jeder neue müsste seine Shader neu übersetzen)
 const lmFree = (R: LmRoom) => { for (const t of R.tex) t.dispose(); if (R.env) { R.env.userData.rt?.dispose(); R.env = null; } };      // Grafikspeicher eines Raums freigeben: Bilder und Raumspiegelung
-function lmProbe(ms: LmMesh[], T: THREE.Matrix4, at: THREE.Vector3, far = 90) {      // T: Lage der Netze in der Welt, at: Raummitte in der Welt
+function lmProbe(ms: LmMesh[], T: THREE.Matrix4, at: THREE.Vector3, far = 90, kante = 256) {      // T: Lage der Netze in der Welt, at: Raummitte in der Welt
   const sc = new THREE.Scene();
   for (const q of ms) {
     if (q.mat.transparent) continue;
@@ -521,7 +525,7 @@ function lmProbe(ms: LmMesh[], T: THREE.Matrix4, at: THREE.Vector3, far = 90) { 
   // 256 je Seite: vorgefiltert 6 MB je Raum (512 wären 25 MB). Das Format der Spiegelung steht im Shader: Ein Material, das von der
   // Umgebung der Station (interiorEnv, kleiner) auf die Raumspiegelung wechselt, braucht eine neue Fassung. Deshalb bekommen die
   // Materialien ihre Spiegelung beim Betreten, bevor die Shader übersetzt werden (prime).
-  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLCubeRenderTarget(kante, { type: THREE.HalfFloatType });
   const cc = new THREE.CubeCamera(0.15, far, rt); cc.position.copy(at);
   const g0 = GLOW.value; GLOW.value = g0 * 4; LMCAP.value = 4;
   try { cc.update(renderer, sc); } finally { GLOW.value = g0; LMCAP.value = 1; }
@@ -699,21 +703,20 @@ export function loadHangar(): Promise<boolean> {
     } catch (e) { console.warn('Hangar der Bastion nicht geladen:', e); hloading = null; return false; }
   })());
 }
-// ---------- Hangar der Bastion als Lichtraum 2 (seit Alpha 1.33; asset-src/neu/bastion/lm2_hangar_lauf.py, docs/lichtraum2.md) ----------
-// Material im Spiel gerechnet, gebacken nur das Licht, wie im Deck. Teile: hangar_h<i><j> (Halle in 3 × 3 Feldern), hangar_k<i><j>
-// (Wandfüllungen und Kleinteile, in der Ferne ausgeblendet), hangar_dach. Die Standflächen kommen weiter aus den Daten des alten Hangars.
-const H2SET: [string, string] = ['lichtraum2_hangar', 'Lichtraum2Hangar'];
-let H2: LmRoom[] | null = null, h2loading: Promise<boolean> | null = null, H2ENV: THREE.Texture | null = null;
-// Standflächen der zweiten Runde (seit 2026-11-27, data/hangar_bastion2 aus lm2_hangar_lauf.py): Blender-Lage [x0, x1, y0, y1] je gesetztem Baustein
+// ---------- Hangar der Bastion, dritte Runde (seit 23.12.2026; hangar3.ts, asset-src/neu/bastion/h3, docs/hangar.md) ----------
+// Eigenes Material mit Bilderstapeln und gerichtetem Licht. Teile: hangar_boden, _dach, die Wände (lu, lo, ru, ro, bu, bo, tor) und
+// hangar_k<i><j> (Gerät und Kleinteile, in der Ferne ausgeblendet). Fehlen die Dateien (Artifact-Fassung), bleibt es bei den Bausteinen der ersten Runde.
+let H2: LmRoom[] | null = null, h2loading: Promise<boolean> | null = null, H2ENV: THREE.Texture | null = null, H2ENVS: { h: number; t: THREE.Texture } | null = null;
+// Standflächen: Blender-Lage [x0, x1, y0, y1] je gesetztem Baustein (h3_halle.py bloecke)
 let H2BLOCKS: number[][] | null = null;
 export function loadHangar2(): Promise<boolean> {
   if (H2) return Promise.resolve(true);
   if (h2loading) return h2loading;
-  const W = window as any, dj = W.DATAFILES?.[H2SET[0]] as string | undefined, mu = W.BASEDATA?.[H2SET[1]] as string | undefined;
-  if (!dj || !mu) return Promise.resolve(false);      // Artifact-Fassung: Der Satz passt nicht hinein, es bleibt beim alten Hangar
-  const bj = W.DATAFILES?.hangar_bastion2 as string | undefined;
-  return (h2loading = Promise.all([loadLicht2Set(dj, mu), bj ? fetch(bj).then(r => r.json()).catch(() => null) : null])
-    .then(([r, b]) => { H2 = r; H2BLOCKS = Array.isArray(b?.bloecke) ? b.bloecke : null; return true; }, e => { console.warn('Hangar (Lichtraum 2) nicht geladen:', e); h2loading = null; return false; }));
+  const W = window as any, dj = W.DATAFILES?.hangar3 as string | undefined, mu = ['Hangar3A', 'Hangar3B'].map(k => W.BASEDATA?.[k] as string | undefined).filter(Boolean) as string[];
+  if (!dj || mu.length !== 2) return Promise.resolve(false);
+  const u = { bkLight: LIGHT, bkGlow: GLOW, lmCap: LMCAP, lmShadeK: LMSHADE, lmSpec: LMSPEC, l2Dbg: L2DBG };
+  return (h2loading = loadHangar3(dj, mu, { renderer, env: interiorEnv(), glass: materials().glass as THREE.MeshStandardMaterial, low: settings.quality === 'low', lights: LM_LIGHTS, glowMax: GLOW_MAX, u })
+    .then(h => { lmPrecompile(h.rooms); lmDrop(h.rooms); H2 = h.rooms; H2BLOCKS = h.bloecke; return true; }, e => { console.warn('Hangar (dritte Runde) nicht geladen:', e); h2loading = null; return false; }));
 }
 export const hangar2Ready = () => !!H2;
 // Für den Start (main.ts): wartet, bis die Lichträume des Decks und danach der Hangar der neuen Art ausgepackt sind (dieselbe Reihenfolge wie
@@ -722,7 +725,7 @@ export function hangarBgLoad(): Promise<boolean> {
   const deckLicht = LMLOADING.bastion ?? (LM.bastion ? Promise.resolve(true) : loadDeck('bastion').then(() => LMLOADING.bastion ?? false));
   return Promise.resolve(deckLicht).catch(() => false).then(() => loadHangar2());
 }      // Hangar der neuen Art geladen (Tests)
-export interface HangarBuild { group: THREE.Group; blocks: Rect[]; tris: number; update: (x: number, z: number) => void; stale: () => boolean; prime: () => void }
+export interface HangarBuild { group: THREE.Group; blocks: Rect[]; tris: number; update: (x: number, z: number) => void; stale: () => boolean; prime: () => void; env: (hoehe: number) => THREE.Texture | null }      // env: Raumspiegelung der Halle, gilt auch für Schiffe und Figuren darin
 export function buildHangar(): HangarBuild | null {
   if (!HDATA || !HPARTS) return null;
   const blocks: Rect[] = [];
@@ -735,7 +738,7 @@ export function buildHangar(): HangarBuild | null {
       const sm = /_k\d\d$/.test(R.name);
       for (const q of R.meshes) {
         const m = new THREE.Mesh(q.geo, q.mat); m.matrixAutoUpdate = false; m.matrix.copy(q.mw); m.userData.shared = true; m.userData.sh = false;
-        m.castShadow = false; m.receiveShadow = false; if (q.mat.transparent) m.renderOrder = 3;
+        m.castShadow = false; m.receiveShadow = R.name === 'hangar_boden'; if (q.mat.transparent) m.renderOrder = q.mat.name === 'h3_farbe' ? 1 : q.mat.name === 'h3_decal' ? 2 : 3;
         group.add(m); all.push(q); tris += q.tris;
         if (sm) small.push({ m, c: q.geo.boundingSphere!.center.clone().applyMatrix4(q.mw), r: q.geo.boundingSphere!.radius });
       }
@@ -751,7 +754,13 @@ export function buildHangar(): HangarBuild | null {
         m.envMapIntensity = (m.userData.env as [THREE.Texture, number, number])[2] * deckTune.envK * 0.5;
       }
     };
-    return { group, blocks, tris, update: (x, z) => { for (const q of small) q.m.visible = Math.hypot(q.c.x - x, q.c.z - z) - q.r < FAR_SMALL; }, stale: () => false, prime };
+    return { group, blocks, tris, update: (x, z) => { for (const q of small) q.m.visible = Math.hypot(q.c.x - x, q.c.z - z) - q.r < FAR_SMALL; }, stale: () => false, prime, env: h => {
+      // Fassung für Schiffe und Figuren, so groß wie die Umgebung des Sektors (h = Bildhöhe): Die Größe steht im Shader, sonst müsste beim Start alles neu übersetzt werden
+      if (!H2ENV) return null;
+      if (H2ENVS && H2ENVS.h !== h) { H2ENVS.t.userData.rt?.dispose(); H2ENVS = null; }
+      if (!H2ENVS) { try { H2ENVS = { h, t: lmProbe(all, group.matrixWorld, new THREE.Vector3(0, 6, 31).applyMatrix4(group.matrixWorld), 260, h / 4) }; } catch (e) { console.warn('Spiegelung der Halle für Schiffe nicht aufgenommen:', e); return null; } }
+      return H2ENVS.t;
+    } };
   }
   // Bereiche: Dach, alles Ganze (Boden, Stellplätze) und ein Raster aus 3 × 3 Feldern; three zeichnet nur, was im Bild liegt
   // Wandfüllungen und Kleinteile des Gang-Baukastens liegen in feineren Feldern (36 m) und fallen in der Ferne weg: Von ihnen stehen über 200 an den Wänden
@@ -760,7 +769,7 @@ export function buildHangar(): HangarBuild | null {
   const { group, meshes, tris } = assemble(HDATA, HPARTS, (x, y, a) => [x, -y, a], zone, hrect, blocks);
   const small = meshes.filter(q => q.zn[0] === 'w');
   // stale: Der Hangar der neuen Art ist inzwischen geladen; der Innenraum tauscht ihn dann aus (interior.ts)
-  return { group, blocks, tris, update: (x, z) => { for (const q of small) q.m.visible = Math.hypot(q.c.x - x, q.c.z - z) - q.r < FAR_SMALL; }, stale: () => !!H2 && deckTune.lichtraum && deckTune.scharf, prime: () => {} };
+  return { group, blocks, tris, update: (x, z) => { for (const q of small) q.m.visible = Math.hypot(q.c.x - x, q.c.z - z) - q.r < FAR_SMALL; }, stale: () => !!H2 && deckTune.lichtraum && deckTune.scharf, prime: () => {}, env: () => null };
 }
 
 // ---------- Deck für den aktuellen Innenraum bauen (hz0 = Hangarrückwand, z des Tors) ----------

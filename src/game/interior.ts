@@ -301,6 +301,19 @@ const outPath = (off: number): number[][] => (deck ? deck.way(off) : [[off, HZ0 
 // In Korridor und Promenade trägt das vorberechnete Licht: Grundlicht und Gegenlicht des Spiels werden dort zurückgenommen (0 = Hangar, 1 = Halle)
 const RIM_IN = new THREE.Color(0x4a4640), rimOut = new THREE.Color();
 let ambIn = 0, sunIn = 0, zoneT = -1, ambSet = -1;
+// Schiffe und Figuren spiegeln im Hangar der Bastion die Halle selbst (Lampen, Wände, Tor) statt des Nebels draußen (seit 23.12.2026)
+let vorHalle: THREE.Texture | null = null, halleEnv: THREE.Texture | null = null;
+function hallenEnv(H: HangarBuild | null) {
+  if (!H || vorHalle || !scene.environment || room) return;
+  const e = H.env((scene.environment.image as { height: number }).height || 512); if (!e) return;
+  vorHalle = scene.environment; scene.environment = halleEnv = e;
+}
+/** Mitte der Halle, solange dort Schiffe und Figuren Schatten von oben werfen (main.ts, vor jedem Bild); sonst null. An Bord bleibt der Schatten auf dem Boden, das Hallenlicht aber draußen */
+const _hm = new THREE.Vector3();
+export function hallenSonne(): THREE.Vector3 | null {
+  if (!vorHalle || !IN.active || !hangarBody || !hangarBody.visible || (!room && deck && deck.inside(IN.z) && SEQ.t < 0)) return null;
+  return hangarBody.localToWorld(_hm.set(0, 0, (HZ0 + HZ1) / 2));
+}
 function zoneLight() {
   if (!(hasProm || kitHangar || deck) || room) return;
   if (ambSet >= 0 && Math.abs(ambient.intensity - ambSet) > 1e-5) { ambIn = ambient.intensity; sunIn = sun.intensity; zoneT = -1; }   // die Belichtung wurde von außen neu gesetzt
@@ -934,7 +947,7 @@ export function enterInterior(st: Station, mode: boolean | 'city' = false) {
   // Shader des Innenraums im Hintergrund übersetzen, so lange steht das Spiel hinter einer kurzen Blende (statt eines Standbilds mitten in der Landung)
   // Hinter der Blende: Spiegelungen und alle Bilder und Formen des Innenraums (auch gerade unsichtbare). Den Zustand „an Bord“ wärmt
   // prewarmShipRoom erst nach der Landung vor (updateWalk): Hinter der Blende passt die Szene noch nicht dazu (gemessen: 14 Shader beim Einsteigen).
-  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); if (group) uploadAll(group); meVorbereiten(); });
+  warmScene(onFoot || fromCity ? 'Eintreten' : 'Andocken', () => { deck?.prime(); hangarBuild?.prime(); hallenEnv(hangarBuild); if (group) uploadAll(group); meVorbereiten(); });
 }
 // Eigene Figur (Körper, Ausrüstung, Waffe) schon hinter der Blende unsichtbar in die Szene hängen (seit 2026-11-30): Sonst kam sie erst im
 // ersten Laufbild dazu, und ihre Shader für das Licht des Innenraums wurden dann übersetzt – nach dem Weiterspielen auf einem Rechner ohne
@@ -1019,6 +1032,7 @@ export function leaveInterior() {
   if (room) leaveShip();
   if (!IN.active) return;
   if ((hasProm || kitHangar) && zoneT >= 0) rim.color.copy(rimOut);
+  if (vorHalle) { if (scene.environment === halleEnv) scene.environment = vorHalle; vorHalle = null; }
   if (document.pointerLockElement === gl && !keepLockForFlight()) document.exitPointerLock();
   disposeParked();
   clearOthers();
@@ -1730,7 +1744,7 @@ export function updateWalk(dt: number) {
       par.remove(old); par.add(nh.group);
       old.traverse((c: any) => { if (c.geometry && !c.userData.shared) c.geometry.dispose(); });
       hangarBuild = nh; hangarUpdate = nh.update; hangarBody = nh.group;
-      warmScene('Hangar wird geladen', () => { deck?.prime(); nh.prime(); });
+      warmScene('Hangar wird geladen', () => { deck?.prime(); nh.prime(); hallenEnv(nh); });
     }
   }
   if (hangarUpdate && !room) hangarUpdate(IN.x, IN.z);      // Hangar der Bastion: ferne Kleinteile ausblenden
@@ -1743,7 +1757,7 @@ export function updateWalk(dt: number) {
         par.remove(deck.group); par.add(neu.group);
         deck.group.traverse((c: any) => { if (c.geometry && !c.userData.shared) c.geometry.dispose(); if (c.isLight && c.dispose) c.dispose(); });
         deck = neu;
-        warmScene('Deck wird geladen', () => { deck?.prime(); hangarBuild?.prime(); });      // neue Lichtlage (Strahler des Decks): alle Shader brauchen eine neue Fassung
+        warmScene('Deck wird geladen', () => { deck?.prime(); hangarBuild?.prime(); hallenEnv(hangarBuild); });      // neue Lichtlage (Strahler des Decks): alle Shader brauchen eine neue Fassung
       }
     }
     deck.update(IN.x, IN.z);
