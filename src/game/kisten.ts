@@ -128,7 +128,7 @@ export const hatKlappe = () => !!KLAPPE[P.cls];
 /** Ladepunkt in der Welt: Spitze der Heckrampe (Kormoran, Wisent), eigene Frachtklappe (Milan), sonst die Frachtklappe unter dem Heck */
 export function ladePunkt(out = _v) {
   const R = raum(), r = stats().radius, k = KLAPPE[P.cls];
-  if (R) out.set(0, R.rampe.y1 + 0.5, R.rampe.z1 + 1); else if (k) out.set(k[0], k[1], k[2]); else out.set(0, -r * 0.25, r * 0.45);
+  if (R) out.set(R.rampe.x || 0, R.rampe.y1 + 0.5, R.rampe.z1 + 1); else if (k) out.set(k[0], k[1], k[2]); else out.set(0, -r * 0.25, r * 0.45);
   SHIP.g.updateMatrixWorld(); return SHIP.g.localToWorld(out);
 }
 /** Kiste in den Frachtraum: passt sie (Art und Platz)? Gibt den Grund zurück, wenn nicht */

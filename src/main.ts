@@ -34,7 +34,7 @@ import { START, leaveToBlack, startBusy, bootLog, bootReady, openCover, settled,
 import type { IntroEnd } from './game/intro';
 import { radio, clearRadio } from './ui/radio';
 import { openDock, undock, dockHooks, refreshDock, showMenu, closeMenu, dockTabs } from './ui/dock';
-import { quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
+import { quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
 import { hasMeshRoom, meshRoomReady } from './game/meshRoom';
 import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
@@ -74,7 +74,7 @@ import { modulBild } from './game/modulplatz';
 import { invHooks } from './game/inventory';
 import type { ShipSlot } from './data/gear';
 import type { ShipId } from './data/ships';
-import { anBordStellen } from './game/fahrzeuge';
+import { anBordStellen, stellplaetze } from './game/fahrzeuge';
 import { hasInterior, SHIPS } from './data/ships';
 import { loadRockModel } from './game/world';
 import { updateFarView } from './game/farview';
@@ -680,6 +680,7 @@ onKey(code => {
   if (code === 'KeyF' && G.mode === 'rover' && !G.dead) { if (FOOT.active) { if (footNearRover()) enterRover(); } else leaveRover(); return; }
   if (code === 'KeyK' && G.mode === 'play' && !G.dead) { cockpitUmschalten(); return; }      // Cockpit-Sicht ↔ Verfolgersicht
   if (code === 'KeyV' && G.mode === 'play') { CAM.lock = !CAM.lock; if (CAM.lock) radio('SYSTEM', 'Freie Kamera: Maus schaut um das Schiff, Pfeiltasten lenken. V beendet sie.'); return; }
+  if (G.mode === 'walk' && aufzugTaste(code)) return;      // auf der Aufzugsbühne der Krake: 1 bis 3 wählen das Deck
   if (G.mode === 'walk' && code === 'Space') { jump(); return; }
   if (code === 'KeyE') {
     if (G.mode === 'walk') interact();
@@ -689,7 +690,7 @@ onKey(code => {
       if (bodenE(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z, !FOOT.active && ROVER.active)) return;      // Bodenaufgaben: Außenstelle, vermisster Rover
       if (!FOOT.active && ROVER.model) { const t = fzInHalle(); if (t) { radio('SYSTEM', t); if (!ROVER.model) footAt(ROVER.x + 3, ROVER.z, ROVER.yaw); return; } }      // an der Basis: in die Fahrzeughalle
       // Kormoran und Wisent: im Laderaum abgestellt, das Fahrzeug steht an Bord (Standbild im Laderaum)
-      if (!FOOT.active && ROVER.model && !ROVER.leih && hatLaderaum() && nearShip()) { if (Math.abs(ROVER.speed) > 3) { radio('SYSTEM', 'Erst anhalten.'); return; } if (!anBordStellen(ROVER.kind)) { radio('SYSTEM', 'Kein freier Stellplatz, oder das Fahrzeug passt nicht durchs Tor.'); return; } unloadRover(); fzWeg(); laderaumUpdate(null); }
+      if (!FOOT.active && ROVER.model && !ROVER.leih && hatLaderaum() && stellplaetze(P.cls) > 0 && nearShip()) { if (Math.abs(ROVER.speed) > 3) { radio('SYSTEM', 'Erst anhalten.'); return; } if (!anBordStellen(ROVER.kind)) { radio('SYSTEM', 'Kein freier Stellplatz, oder das Fahrzeug passt nicht durchs Tor.'); return; } unloadRover(); fzWeg(); laderaumUpdate(null); }
       const atShip = FOOT.active ? footNearShip() : (nearShip() || (!ROVER.model && ROVER.active));
       const mine = atShip ? null : nearEntrance(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z);
       const door = FOOT.active ? nearDoor(FOOT.x, FOOT.z) : null;
@@ -1089,7 +1090,7 @@ function loop(now: number, manual = false) {
     laderaumUpdate(ROVER.model?.g.parent && !ROVER.leih ? ROVER.kind : null);      // draußen = Modell steht in der Szene (auch während man an Bord ist)      // Kisten und Fahrzeug im Laderaum (laderaum.ts)
     if (ROVER.active && !(G.mode === 'rover' && !FOOT.active && !G.dead)) roverStehen();      // abgestelltes Fahrzeug an seinem Platz (surface.ts)
     if (IN.active && BORD.aktiv) { syncShip(); folgeSchiff(); setGear(SHIP.g, false, dt); setDoors(SHIP.g, false, dt); setKanzel(SHIP.g, false, dt); leiterZeigen(false); }      // im Flug an Bord: Schiff fliegt, Innenraum folgt
-    else if (IN.active) { syncParkedShip(); setGear(SHIP.g, hangarGearDown(), dt); setDoors(SHIP.g, hangarGearDown() && RAMP.want, dt); setKanzel(SHIP.g, false, dt); leiterZeigen(false); }
+    else if (IN.active) { syncParkedShip(); setGear(SHIP.g, hangarGearDown(), dt); setDoors(SHIP.g, hangarRampeFrei() && RAMP.want, dt); setKanzel(SHIP.g, false, dt); leiterZeigen(false); }
     else if (ROVER.active) { syncLandedShip(); setGear(SHIP.g, true, dt); setDoors(SHIP.g, true, dt); setKanzel(SHIP.g, true, dt); leiterZeigen((kanzelInfo(SHIP.g)?.p || 0) > 0.6 && !eigeneLeiter(SHIP.g), ROVER.ship); }
     else {
       SHIP.g.visible = (G.mode === 'play' || G.mode === 'jump' || G.mode === 'pause' || G.mode === 'entry' || G.mode === 'eva') && !G.dead;

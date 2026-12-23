@@ -165,7 +165,7 @@ export const overlay: { scene: THREE.Scene | null; camera: THREE.Camera | null }
 // So ragen Arme und Waffe nie in Wände (wie Unreals „First Person Rendering“), die Figur steht trotzdem im Licht der Szene, und die
 // Nahgrenze des Hauptbilds (0,5 m auf Planeten) schneidet die Hände nicht ab. on setzt die Figur in jedem Bild neu.
 export const BODY_LAYER = 7;
-export const bodyPass = { on: false, was: false, near: 0.03, far: 30 };
+export const bodyPass = { on: false, was: false, near: 0.03, far: 30, aussen: 1 };      // aussen: Anteil von Sonne und Gegenlicht im Nahdurchgang (Brückensicht: das meiste hält der Rumpf ab)
 // Was im Körperbild gezeichnet werden kann (mannyAvatar.ts trägt das Modell der eigenen Figur ein): Das Körperbild zeichnet direkt auf den
 // Bildschirm, nicht ins Zwischenbild – three braucht dafür eine eigene Shader-Fassung (Filmkurve, Farbraum). warmScene übersetzt sie mit
 // (seit 2026-11-30; vorher stand nach dem Weiterspielen in der Ich-Sicht das erste Bild 6 s auf einem Rechner ohne gespeicherte Shader).
@@ -183,8 +183,10 @@ function renderBody() {
   camera.near = bodyPass.near; camera.far = bodyPass.far; camera.layers.set(BODY_LAYER); camera.updateProjectionMatrix(); padLights(camera);
   scene.background = null; renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false;      // Himmel nicht noch einmal, Schatten und Lagen vom Hauptbild
   renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
+  const li = sun.intensity, lr = rim.intensity; sun.intensity *= bodyPass.aussen; rim.intensity *= bodyPass.aussen;
   try { renderer.render(scene, camera); }
   finally {
+    sun.intensity = li; rim.intensity = lr;
     renderer.autoClear = true; scene.background = bg; renderer.shadowMap.autoUpdate = au; scene.matrixWorldAutoUpdate = mw;
     camera.near = n; camera.far = f; camera.layers.mask = mask; camera.updateProjectionMatrix();
   }

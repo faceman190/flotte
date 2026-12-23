@@ -102,6 +102,13 @@ export const SHIPS = {
     hull: 560, shield: 240, speed: 210, acc: 290, turn: 0.5, cargo: 340, ammo: 900, rockets: 20, dmg: 1.8,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 1900, charges: 0, drones: 0, radius: 34, camUp: 38, camBack: 140, upMul: 2.1, col: 0xc0302a, model: 'Wisent', len: 83.3,
   },
+  // Entwurf des Nutzers (krake.glb, Ausbau in expedition-tern/krake, docs/krake.md): 125 × 70 × 21 m, drei Decks mit Aufzug, Bodenrampe im Backbord-Laderaum,
+  // Brücke, Quartiere, zwei Maschinenräume, Minenlager und Minenleitstände. Minen legt sie im Spiel noch nicht. Spielwerte vorläufig.
+  krake: {
+    n: 'Krake', role: 'Minenleger', price: 118000, desc: 'Schwerer Minenleger, 125 m lang: vier Minenwerfer, Doppelkanone unter dem Bug, zwei Seitentürme und ein Bauchturm. Drei Decks mit Aufzug: unten zwei Laderäume mit Bodenrampe, in der Mitte Brücke, Mannschaftsquartiere, Kapitänskabine und zwei Maschinenräume, oben Minenlager und Leitstände. Ganz begehbar.',
+    hull: 820, shield: 340, speed: 185, acc: 230, turn: 0.4, cargo: 300, ammo: 1000, rockets: 24, dmg: 1.9,
+    laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 2200, charges: 0, drones: 0, radius: 42, camUp: 48, camBack: 200, upMul: 2.4, col: 0xc23a2e, model: 'Krake', len: 125,
+  },
 } satisfies Record<string, ShipClass>;
 export type ShipId = keyof typeof SHIPS;
 // Seit 2026-11-18 entfernt (Fremdmodelle aus dem alten Gratis-Paket), seit 2026-11-25 auch die Venom (gekauftes Modell, ersetzt durch den Milan):

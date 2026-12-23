@@ -93,7 +93,7 @@ export function schiffGitter(cls: string): TriGitter | null {
   const c = SHIPS[cls as ShipId]; if (!c || !hasModel(c.model)) return null;
   let g = schiffe.get(c.model);
   if (g === undefined) {
-    const inst = modelInstance(c.model, c.len).obj;      // frische Kopie: Ruhelage (Fahrwerk aus, Rampe und Kanzel zu)
+    const inst = modelInstance(c.model, c.len, 'Orange', true).obj;      // frische Kopie: Ruhelage (Fahrwerk aus, Rampe und Kanzel zu)
     inst.updateMatrixWorld(true);
     g = new TriGitter(netze(inst), new THREE.Matrix4());
     schiffe.set(c.model, g);
@@ -115,7 +115,7 @@ export function schiffSperrt(cls: string, s: Lage, ox: number, oz: number, nx: n
     if (g.strecke(p.x, p.y, p.z, q.x, q.y, q.z)) return true;
   }
   if (rampeOffen) for (const e of rampenVon(SHIPS[cls as ShipId]?.model || '')) {      // Heck- und Bugrampe (Möwe): Richtung e.s
-    const drin = (p: { x: number; z: number }) => Math.abs(p.x) < e.hw + LEIB && e.s * p.z > e.s * e.door && e.s * p.z < e.s * e.foot + LEIB; if (drin(b) && !drin(a)) return true;
+    const drin = (p: { x: number; z: number }) => Math.abs(p.x - (e.x || 0)) < e.hw + LEIB && e.s * p.z > e.s * e.door && e.s * p.z < e.s * e.foot + LEIB; if (drin(b) && !drin(a)) return true;
   }
   return false;
 }
@@ -132,7 +132,7 @@ export function fussPunkte(cls: string): Fuss[] | null {
   const c = SHIPS[cls as ShipId]; if (!c || !hasModel(c.model)) return null;
   let F = fuesse.get(c.model);
   if (F !== undefined) return F;
-  const inst = modelInstance(c.model, c.len).obj; inst.updateMatrixWorld(true);
+  const inst = modelInstance(c.model, c.len, 'Orange', true).obj; inst.updateMatrixWorld(true);
   const alle = netze(inst), fw = alle.filter(m => { const n = String((m.material as THREE.Material)?.name || ''); return n === 'gear' || /\|fw/.test(n); });
   const v = new THREE.Vector3(), pts: number[] = [];
   let minY = Infinity;

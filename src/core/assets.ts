@@ -66,6 +66,7 @@ function setGlobals(m: Manifest) {
   window.TEXDATA = g('tex/'); window.NEBDATA = g('neb/');
   window.PLANETDATA = { map: g('planet/map/'), ground: g('planet/ground/'), groundn: g('planet/groundn/'), groundr: g('planet/groundr/') };
   window.SHIPDATA = { models: g('ship/'), paints: g('paint/') };
+  (window as any).NAHDATA = g('nah/');   // sehr große Schiffsmodelle (Krake), erst geladen, wenn das Schiff gebraucht wird (gltfShips.ts nahLaden)
   window.STATIONDATA = g('station/'); window.CHARDATA = g('char/'); window.SOUNDDATA = g('sound/');
   (window as any).CITYDATA = g('city/');   // Städte (src/game/city.ts)
   (window as any).BASEDATA = g('base/');   // Planetenbasen mit eigenem Modell (stationModels.ts, loadBase)

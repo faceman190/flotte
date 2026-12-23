@@ -16,6 +16,27 @@ const TPL: Record<string, Template> = {};
 const PAINT_TEX: Record<string, THREE.Texture> = {};
 let loaded = false;
 
+// Werkstoffe eines Schiffsmodells auf das Spiel einstellen (Nah- und Fernmodell)
+function werkstoffe(inner: THREE.Object3D) {
+  inner.traverse((o: any) => {
+    if (!o.isMesh) return;
+    const m = o.material as THREE.MeshStandardMaterial;
+    // Texturierte Modelle (Lackierungen) bekommen einheitliche Werte; Modelle mit eigenen Materialien behalten ihre.
+    // Gebackene Muster (Vesper, seit 2026-12-02: Holz, Leder, Stein mit Reliefbild, Bildschirme mit Leuchtbild) behalten ihre Werte.
+    if (m.map) {
+      m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.needsUpdate = true;
+      const eigen = /\(Spiel\)/.test(m.name) || !!(m.normalMap || m.emissiveMap || m.roughnessMap || m.metalnessMap);      // „(Spiel)“: Materialien aus v_spiel.py
+      if (!eigen) { m.metalness = 0.35; m.roughness = 0.55; }
+    }
+    m.envMapIntensity = 0.8;
+    // Scheiben der Krake (im Blender-Modell lichtbrechendes Glas, das kennt der Export nicht): nah durchsichtig, im Fernmodell dunkel spiegelnd
+    if (m.name.startsWith('M_glass')) { m.color.setHex(0x0a1218); m.roughness = 0.06; if (m.name.includes(' ~')) { m.transparent = true; m.opacity = 0.2; m.depthWrite = false; m.envMapIntensity = 0.5; } }
+    if (m.emissive && m.emissive.getHex() !== 0) { m.userData.em0 = m.emissiveIntensity; SCHIFFSLICHT.mats.add(m); }
+    if (m.name.startsWith('ext_pan')) panelShader(m);
+    const art = innenArt(m.name); if (art) innenFlaeche(m, art);      // Innenräume (Kormoran, Wisent): Oberfläche im Shader
+  });
+}
+
 export async function loadShipModels() {
   const data = window.SHIPDATA;
   if (!data) return false;
@@ -24,21 +45,7 @@ export async function loadShipModels() {
     try {
       const g = await loader.loadAsync(url);
       const inner = g.scene;
-      inner.traverse((o: any) => {
-        if (!o.isMesh) return;
-        const m = o.material as THREE.MeshStandardMaterial;
-        // Texturierte Modelle (Lackierungen) bekommen einheitliche Werte; Modelle mit eigenen Materialien behalten ihre.
-        // Gebackene Muster (Vesper, seit 2026-12-02: Holz, Leder, Stein mit Reliefbild, Bildschirme mit Leuchtbild) behalten ihre Werte.
-        if (m.map) {
-          m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.needsUpdate = true;
-          const eigen = /\(Spiel\)/.test(m.name) || !!(m.normalMap || m.emissiveMap || m.roughnessMap || m.metalnessMap);      // „(Spiel)“: Materialien aus v_spiel.py
-          if (!eigen) { m.metalness = 0.35; m.roughness = 0.55; }
-        }
-        m.envMapIntensity = 0.8;
-        if (m.emissive && m.emissive.getHex() !== 0) { m.userData.em0 = m.emissiveIntensity; SCHIFFSLICHT.mats.add(m); }
-        if (m.name.startsWith('ext_pan')) panelShader(m);
-        const art = innenArt(m.name); if (art) innenFlaeche(m, art);      // Innenräume (Kormoran, Wisent): Oberfläche im Shader
-      });
+      werkstoffe(inner);
       inner.rotation.y = Math.PI;                 // Nase von +Z nach −Z
       inner.userData.glbRoot = true;              // Koordinaten der GLB-Datei (Gelenke beweglicher Teile, setDoors)
       const wrap = new THREE.Group(); wrap.add(inner);
@@ -122,7 +129,8 @@ export function schiffslicht(k: number) {
 export const hasPaint = (name: string, p: Paint) => p === 'Orange' || !!PAINT_TEX[`${name}_${p}`];
 
 // Kopie eines Modells in gewünschter Länge (Meter) und Lackierung
-export function modelInstance(name: string, length: number, paint: Paint = 'Orange') {
+// nurFern: große Schiffe (NAH) ohne Nahmodell, z. B. für das Kollisionsraster
+export function modelInstance(name: string, length: number, paint: Paint = 'Orange', nurFern = false) {
   const t = TPL[name];
   const obj = t.group.clone(true);
   const tex = paint !== 'Orange' ? PAINT_TEX[`${name}_${paint}`] : null;
@@ -130,6 +138,11 @@ export function modelInstance(name: string, length: number, paint: Paint = 'Oran
   const holder = new THREE.Group();
   holder.userData.model = name;      // für setDoors: welche beweglichen Teile das Modell hat
   obj.scale.multiplyScalar(length);
+  if (!nurFern && NAH[name] && (window as any).NAHDATA?.[name]) {      // Krake: das geladene Modell ist nur das Fernmodell, das große kommt auf Abruf dazu
+    const lod = new THREE.LOD(); obj.userData.fern = true; lod.addLevel(obj, 0); holder.add(lod); lod.userData.nah = { name, length };
+    if (nahTpl[name]) nahEinsetzen(lod); else { let l = nahWartet.get(name); if (!l) nahWartet.set(name, (l = new Set())); l.add(lod); }
+    return { obj: holder, w: t.w * length, h: t.h * length, l: length };
+  }
   const far = TPL[name + 'Fern'];
   if (far) {      // Fernmodell (z. B. ElsterFern.glb): ab sechs Schiffslängen die stark vereinfachte Fassung zeigen
     const lod = new THREE.LOD(), fo = far.group.clone(true); fo.scale.multiplyScalar(length);
@@ -138,14 +151,103 @@ export function modelInstance(name: string, length: number, paint: Paint = 'Oran
   return { obj: holder, w: t.w * length, h: t.h * length, l: length };
 }
 
+// ---------- Große Schiffe: Nahmodell auf Abruf (seit 2026-12-23, Krake, rund 45 MB) ----------
+// Beim Start lädt nur das Fernmodell. Das Nahmodell (assets nah/<Name>, Paket „lazy“) kommt, sobald jemand ein solches Schiff in der Nähe sieht oder
+// fliegt; bis dahin steht das Fernmodell da. Es trägt den Bereich im Materialnamen („T_ifloor ~haupt|lift“): Von innen zeichnet das Spiel nur die
+// Räume, die man sehen kann, von außen nur die Außenhaut, die Brücke hinter dem Glas und den Laderaum über der offenen Rampe.
+// Kästen in den Koordinaten der GLB-Datei. fern: ab so vielen Schiffslängen das Fernmodell. laden: Abstand der Kamera (m), ab dem geladen wird.
+interface NahCfg { fern: number; laden: number; bereiche: Record<string, { box: number[]; sieht: string[] }>; aussen: (d: number, rampe: boolean) => string[]; tor?: string }
+const NAH: Record<string, NahCfg> = {
+  Krake: {
+    fern: 3, laden: 900, tor: 'rampe',
+    bereiche: {
+      lift: { box: [-2.9, 2.9, -5.2, 4.6, 2.6, 8.3], sieht: [] },      // je nach Höhe, siehe sichtbar()
+      unten: { box: [-9.3, 9.3, -10.6, -1.7, -17, 7], sieht: ['lift'] },
+      bruecke: { box: [-6.5, 6.5, -2.4, 2.6, 43.6, 56], sieht: ['haupt'] },
+      haupt: { box: [-11.7, 11.7, -1.9, 1.6, 1, 43.95], sieht: ['lift', 'bruecke', 'seite'] },
+      seite: { box: [-19.6, 19.6, -1.9, 1.6, -1.95, 29], sieht: ['haupt', 'maschine'] },
+      maschine: { box: [-20, 20, -1.9, 1.9, -32.4, -1.7], sieht: ['seite'] },
+      minen: { box: [-8.6, 8.6, 1.5, 4.9, -14.6, 14.3], sieht: ['lift', 'leit'] },
+      leit: { box: [-13, 13, 1.4, 5.3, -46.5, -14.6], sieht: ['minen'] },
+    },
+    aussen: (d, rampe) => [...(d < 400 ? ['bruecke'] : []), ...(rampe && d < 90 ? ['unten'] : [])],
+  },
+};
+const nahTpl: Record<string, THREE.Group> = {}, nahLauf: Record<string, Promise<boolean>> = {}, nahWartet = new Map<string, Set<THREE.LOD>>();
+export const nahBereit = (name: string) => !NAH[name] || !!nahTpl[name] || !(window as any).NAHDATA?.[name];
+/** Vor dem Einsetzen: Bilder und Formen in kleinen Portionen auf die Grafikkarte laden (gesetzt von interior.ts, engine.teilVorwaermen) */
+export const nahHaken = { vorbereiten: null as null | ((o: THREE.Object3D) => Promise<void>) };
+export function nahLaden(name: string): Promise<boolean> {
+  const url = (window as any).NAHDATA?.[name]; if (!NAH[name] || !url || !TPL[name]) return Promise.resolve(false);
+  return (nahLauf[name] = nahLauf[name] || (async () => {
+    for (let i = 0; i < 3; i++) try {
+      const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), inner = g.scene, fr = TPL[name].frame;
+      werkstoffe(inner);
+      inner.traverse((o: any) => { if (o.isMesh) o.userData.bereich = / ~(\w+)/.exec(o.material.name)?.[1] || 'aussen'; });
+      inner.rotation.y = Math.PI; inner.userData.glbRoot = true; inner.position.copy(fr.innerPos);
+      const wrap = new THREE.Group(); wrap.add(inner); const norm = new THREE.Group(); norm.scale.setScalar(fr.s); norm.add(wrap); norm.updateMatrixWorld(true);
+      try { await nahHaken.vorbereiten?.(norm); } catch (e) { console.warn('Nahmodell vorwärmen:', name, e); }
+      nahTpl[name] = norm;
+      for (const l of nahWartet.get(name) || []) nahEinsetzen(l);
+      nahWartet.delete(name); return true;
+    } catch (e) { console.warn('Nahmodell nicht geladen:', name, e); await new Promise(r => setTimeout(r, 2500)); }
+    delete nahLauf[name]; return false;
+  })());
+}
+function nahEinsetzen(lod: THREE.LOD) {
+  const { name, length } = lod.userData.nah as { name: string; length: number }, near = nahTpl[name].clone(true), fo = lod.levels[0].object;
+  near.scale.multiplyScalar(length); lod.levels.length = 0; lod.add(near); lod.levels.push({ object: near, distance: 0, hysteresis: 0 }, { object: fo, distance: length * NAH[name].fern, hysteresis: 0 });
+  lod.userData.nahTeile = undefined; const teile: THREE.Mesh[] = []; near.traverse((o: any) => { if (o.isMesh) teile.push(o); }); lod.userData.nahTeile = teile;
+  let gr: THREE.Object3D | null = null; near.traverse(o => { if (!gr && o.userData.glbRoot) gr = o; }); lod.userData.glb = gr;
+  // Gelenke des Nahmodells an die schon laufenden Antriebe hängen (Fahrwerk, Rampe, Aufzug)
+  for (let p: THREE.Object3D | null = lod; p; p = p.parent) {
+    for (const k of ['doors', 'gearRig'] as const) { const r = p.userData[k] as DoorRig | null | undefined; if (r) { r.parts.push(...rigParts(near, r.cfg.parts.filter(d => (d.grp === 'fw') === (k === 'gearRig')))); posieren(r); } }
+    if (p.userData.aufzug !== undefined) p.userData.aufzug = undefined;
+  }
+}
+const _nk = new THREE.Vector3();
+const inBox = (b: number[], p: THREE.Vector3, r = 0.3) => p.x > b[0] - r && p.x < b[1] + r && p.y > b[2] - r && p.y < b[3] + r && p.z > b[4] - r && p.z < b[5] + r;
+function sichtbar(c: NahCfg, p: THREE.Vector3, d: number, rampe: boolean): Set<string> {
+  const out = new Set<string>(['aussen']);
+  let innen = false;
+  for (const [k, b] of Object.entries(c.bereiche)) if (inBox(b.box, p, k === 'lift' ? 0 : 0.3)) { innen = true; out.add(k); for (const s of b.sieht) out.add(s); if (k === 'lift') out.add(p.y < -1.9 ? 'unten' : p.y < 1.6 ? 'haupt' : 'minen'); }
+  if (!innen) for (const s of c.aussen(d, rampe)) out.add(s);
+  return out;
+}
+// Bei jedem Zeichnen (LOD.update ruft der Renderer mit seiner Kamera): Nahmodell anfordern und die Bereiche schalten
+const lodUpdate = THREE.LOD.prototype.update;
+THREE.LOD.prototype.update = function (this: THREE.LOD, camera: THREE.Camera) {
+  lodUpdate.call(this, camera);
+  const n = this.userData.nah as { name: string; length: number } | undefined; if (!n) return;
+  const c = NAH[n.name];
+  if (!nahTpl[n.name]) { if (!nahLauf[n.name] && _nk.setFromMatrixPosition(this.matrixWorld).distanceTo(_pc.setFromMatrixPosition(camera.matrixWorld)) < c.laden) void nahLaden(n.name); return; }
+  const gr = this.userData.glb as THREE.Object3D | null, teile = this.userData.nahTeile as THREE.Mesh[] | undefined; if (!gr || !teile || !this.levels[0].object.visible) return;
+  const d = _nk.setFromMatrixPosition(this.matrixWorld).distanceTo(_pc.setFromMatrixPosition(camera.matrixWorld)); gr.worldToLocal(_pc);
+  let offen = false; if (c.tor) for (let p: THREE.Object3D | null = this; p; p = p.parent) if (p.userData.doors) { offen = (p.userData.doors.p?.[c.tor] ?? 0) > 0.02; break; }
+  const s = sichtbar(c, _pc, d, offen);
+  for (const m of teile) m.visible = s.has(m.userData.bereich);
+};
+const _pc = new THREE.Vector3();
+// ---------- Aufzug (Krake): Bühne „|lift“ und Schiebetüren „|lt<Deck><a|b>“ (Decks u unten, h Haupt, m Minen; Gelenke im Bild der GLB-Datei) ----------
+const AUFZUG_TUER = [{ tag: 'ltua', s: [0, 0, 0.8] }, { tag: 'ltub', s: [0, 0, -0.8] }, { tag: 'ltha', s: [0.8, 0, 0] }, { tag: 'lthb', s: [-0.8, 0, 0] }, { tag: 'ltma', s: [0, 0, 0.8] }, { tag: 'ltmb', s: [0, 0, -0.8] }];
+/** Bühne auf die Höhe dy (m gegen die gebaute Lage) und die Türen der drei Decks stellen (0 zu … 1 offen) */
+export function setAufzug(root: THREE.Object3D, dy: number, tuer: number[]) {
+  let rig = root.userData.aufzug as { d: DoorPart; pivot: THREE.Object3D }[] | undefined;
+  if (!rig) rig = root.userData.aufzug = rigParts(root, [{ tag: 'lift', grp: 'lift', t0: 0, t1: 1 }, ...AUFZUG_TUER.map(t => ({ tag: t.tag, grp: 'lift', t0: 0, t1: 1 }))]);
+  for (const { d, pivot } of rig!) {
+    if (d.tag === 'lift') { pivot.position.y = dy; continue; }
+    const t = AUFZUG_TUER.find(q => q.tag === d.tag)!, k = ease(tuer['uhm'.indexOf(d.tag[2])]); pivot.position.set(t.s[0] * k, 0, t.s[2] * k);
+  }
+}
+
 // ---------- Bewegliche Teile: Fahrwerk, Heckrampe, Klappen, Leiter ----------
 // Im Modell erkennbar am Materialnamen („… |rampe“ usw., Export asset-src/neu/kormoran/kor_export.py, milan/mil_export.py). Gelenke und Wege
 // in den Koordinaten der GLB-Datei (dort haben die Meshes keine eigene Lage). Gemessen am Fortschritt der Gruppe von 0 bis 1: t0–t1 ist der
 // Abschnitt, in dem sich das Teil bewegt. Klappen und Rampen: 0 zu … 1 offen (setDoors). Fahrwerk (Gruppe fw): 0 ausgefahren … 1 eingefahren
 // (setGear). axis: Drehachse in der Datei (Standard x = quer). inv: gebaut offen, der Winkel schließt (wirkt bei 0). retract: gebaut
-// ausgefahren, slide ist der Weg beim Einfahren. boden: Gruppen, die sich nur bei ausgefahrenem Fahrwerk öffnen (Bordleiter).
+// ausgefahren, slide ist der Weg beim Einfahren. ax: schräge Drehachse als Einheitsvektor (Krake: Klappen an der schrägen Unterseite). boden: Gruppen, die sich nur bei ausgefahrenem Fahrwerk öffnen (Bordleiter).
 // Modelle mit Fernmodell (LOD) bekommen je Fassung eigene Gelenke, sonst hingen die Teile des Fernmodells im Nahmodell.
-interface DoorPart { tag: string; grp: string; t0: number; t1: number; hinge?: number[]; angle?: number; axis?: 'x' | 'y' | 'z'; inv?: boolean; slide?: number[]; under?: string; retract?: boolean }
+interface DoorPart { tag: string; grp: string; t0: number; t1: number; hinge?: number[]; angle?: number; axis?: 'x' | 'y' | 'z'; inv?: boolean; slide?: number[]; under?: string; retract?: boolean; ax?: number[] }
 interface DoorCfg { dur: Record<string, number>; parts: DoorPart[]; boden?: string[] }
 const DOORS: Record<string, DoorCfg> = {
   // Wisent (asset-src/neu/wisent/wis_rampe.py): Tor oben klappt 97° hoch, Rampe schwenkt von senkrecht bis zum Boden, drei Auszüge fahren nacheinander aus
@@ -281,6 +383,39 @@ const DOORS: Record<string, DoorCfg> = {
       { tag: 'rampe2', grp: 'rampe', t0: 0.6, t1: 1, hinge: [0, 1.0907, -8.7329], axis: 'x', angle: 3.14159, under: 'rampe' },
     ],
   },
+  // Krake (expedition-tern/krake, krake-gelenke.json): zwei Bauchklappen schwenken auf, dann senkt sich ein Stück Laderaumboden als Rampe (20°) und
+  // der Auszug gleitet bis zum Boden; „fw“: Bugbein und vier Hauptbeine klappen nach hinten, danach schließen die Schachtklappen, und die beiden
+  // Minenwerfer (gelandet angelegt) richten sich samt Hydraulikzylindern auf
+  Krake: {
+    dur: { rampe: 6.5, fw: 4.5 },
+    parts: [
+      { tag: 'rampe', grp: 'rampe', t0: 0.26, t1: 0.74, hinge: [0, -4.62, -1.8], angle: -0.34907 },
+      { tag: 'rampe2', grp: 'rampe', t0: 0.7, t1: 1, slide: [0, 0, -5.5], under: 'rampe' },
+      { tag: 'klappe0', grp: 'rampe', t0: 0, t1: 0.3, hinge: [4.1, -6.0962, -1.6], ax: [0, 0.0582, 0.9983], angle: -1.67552 },
+      { tag: 'klappe1', grp: 'rampe', t0: 0, t1: 0.3, hinge: [8.5, -5.6058, -1.6], ax: [0, 0.0497, 0.9988], angle: 1.67552 },
+      { tag: 'rzg', grp: 'rampe', t0: 0.26, t1: 0.74, hinge: [0, -5.35, -10.6], angle: 0.52359 },
+      { tag: 'rzs', grp: 'rampe', t0: 0.26, t1: 0.74, hinge: [0, -4.86, -7.4], angle: 0.87265, under: 'rampe' },
+      { tag: 'arm1', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, 7, 2.1], angle: 0.33161 },
+      { tag: 'm1ag', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, 3.4, -2.5], angle: 0.26139 },
+      { tag: 'm1as', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, 6.4586, -4.6939], angle: -0.07022, under: 'arm1' },
+      { tag: 'm1bg', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, 3.4, -6.5], angle: 0.48951 },
+      { tag: 'm1bs', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, 6.3017, -10.9856], angle: 0.15789, under: 'arm1' },
+      { tag: 'arm2', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, -5.5, 3.1], angle: -0.3002 },
+      { tag: 'm2ag', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, -5.6, -6], angle: -0.90158 },
+      { tag: 'm2as', grp: 'fw', t0: 0.3, t1: 1, hinge: [0, -5.022, -9.9419], angle: -0.60138, under: 'arm2' },
+      { tag: 'fwn', grp: 'fw', t0: 0, t1: 0.68, hinge: [0, -2.76, 35], angle: 1.5708 },
+      { tag: 'fwra', grp: 'fw', t0: 0, t1: 0.68, hinge: [-11.95, -4.12, -12.75], angle: 1.5708 },
+      { tag: 'fwrb', grp: 'fw', t0: 0, t1: 0.68, hinge: [-14.85, -4, -12.75], angle: 1.5708 },
+      { tag: 'fwla', grp: 'fw', t0: 0, t1: 0.68, hinge: [11.95, -4.12, -12.75], angle: 1.5708 },
+      { tag: 'fwlb', grp: 'fw', t0: 0, t1: 0.68, hinge: [14.85, -4, -12.75], angle: 1.5708 },
+      { tag: 'gk0', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [-2.66, -3.3016, 35.75], ax: [0, 0.0865, 0.9963], angle: -1.64061, inv: true },
+      { tag: 'gk1', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [2.66, -3.3016, 35.75], ax: [0, 0.0865, 0.9963], angle: 1.64061, inv: true },
+      { tag: 'gk2', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [-10.45, -6.0735, -12.3], ax: [0, -0.0357, 0.9994], angle: 1.64061, inv: true },
+      { tag: 'gk3', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [-16.35, -5.1885, -12.2725], ax: [0.0001, -0.0446, 0.999], angle: -1.64061, inv: true },
+      { tag: 'gk4', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [10.45, -6.0735, -12.3], ax: [0, -0.0357, 0.9994], angle: -1.64061, inv: true },
+      { tag: 'gk5', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [16.35, -5.1885, -12.2725], ax: [-0.0001, -0.0446, 0.999], angle: 1.64061, inv: true },
+    ],
+  },
   // Dohle (asset-src/neu/dohle, doh-gelenke.json): Heckrampe bis zum Boden, Tür mit Treppe (nur bei ausgefahrenem Fahrwerk), Fahrwerk
   Dohle: {
     dur: { rampe: 3.5, tuer: 2.4, fw: 3.6 }, boden: ['tuer'],
@@ -360,10 +495,11 @@ function stellen(rig: DoorRig, target: (grp: string) => number, dt: number) {
   }
   posieren(rig);
 }
+const _ax = new THREE.Vector3();
 function posieren(rig: DoorRig) {
   for (const { d, pivot } of rig.parts) {
     const k = ease(((rig.p[d.grp] ?? 0) - d.t0) / (d.t1 - d.t0));
-    if (d.angle !== undefined) { const a = d.angle * (d.inv ? 1 - k : k); pivot.rotation.set(0, 0, 0); pivot.rotation[d.axis || 'x'] = a; }
+    if (d.angle !== undefined) { const a = d.angle * (d.inv ? 1 - k : k); if (d.ax) pivot.quaternion.setFromAxisAngle(_ax.set(d.ax[0], d.ax[1], d.ax[2]), a); else { pivot.rotation.set(0, 0, 0); pivot.rotation[d.axis || 'x'] = a; } }
     if (d.slide) {
       const f = d.retract ? 1 - k : k; pivot.position.set(d.slide[0] * f, d.slide[1] * f, d.slide[2] * f);      // unter einem Gelenk: im Rahmen des Gelenks
       if (d.retract) pivot.visible = (rig.p[d.grp] ?? 0) > d.t0;      // eingezogene Leiter steckt im Schacht hinter dem Deckel
@@ -404,8 +540,9 @@ export function doorProgress(root: THREE.Object3D, grp: string) { const rig = ro
 // Heckrampe zum Betreten ohne Taste (Schiffskoordinaten wie die Laufkarte: Nase −Z): Türebene, Fuß der offenen Rampe, halbe Breite.
 // RAMP.want schaltet der Rampenschalter (innen am Laderaum, außen am Rampenfuß); im Hangar öffnet die Rampe, solange want gilt.
 // Heckrampen, über die man zu Fuß hinein- und hinausgeht (Hangar und gelandet auf Planeten, interior.ts rampTransit): door Innenkante, foot Rampenspitze (z, Schiffskoordinaten), hw halbe Breite
-export interface RampeEintritt { door: number; foot: number; hw: number }
-export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 }, Neuntoeter: { door: 7.495, foot: 10.977, hw: 1 } };
+// x: Mitte der Rampe quer (Krake: im Backbord-Laderaum). boden: geschlossen ist die Rampe ein Stück Laderaumboden, auf dem man läuft
+export interface RampeEintritt { door: number; foot: number; hw: number; x?: number; boden?: boolean }
+export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 }, Neuntoeter: { door: 7.495, foot: 10.977, hw: 1 }, Krake: { door: 1.3, foot: 15.665, hw: 1.75, x: -6.3, boden: true } };
 // Bugrampen (seit 2026-11-26, Möwe): zweite begehbare Rampe nach vorn. door (Scharnier) und foot (Spitze) liegen bei −Z, foot < door.
 // Die Möwe öffnet Haube, Bugrampe und Heckrampe zusammen (Gruppe „rampe“); hinein und hinaus geht es über beide.
 export const RAMP_BUG: Record<string, RampeEintritt> = { Moewe: { door: -17.56, foot: -25.1, hw: 2.8 } };
