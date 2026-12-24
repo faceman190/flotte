@@ -11,6 +11,7 @@ export const KLACK: Record<string, KLack> = {
   Neonpink: { n: 'Neonpink', c: '#d0166e', haupt: [0.56, 0.012, 0.18], dunkel: [0.032, 0.012, 0.062], zier: [0.02, 0.52, 0.5] },
   Nachtblau: { n: 'Nachtschicht', c: '#33208c', haupt: [0.045, 0.024, 0.26], dunkel: [0.012, 0.012, 0.04], zier: [0.78, 0.03, 0.26] },
 };
+KLACK.Salonrot = KLACK.Neonpink;      // Name der ersten Fassung (Testserver): Schiffe, die ihn noch tragen, bekommen den neuen Lack
 export const istKLack = (p: string) => Object.prototype.hasOwnProperty.call(KLACK, p);
 /** Die Krake trägt ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
 export const kLackPasst = (cls: string) => cls !== 'krake';
