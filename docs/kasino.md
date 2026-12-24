@@ -234,7 +234,7 @@ Deck ändern: `fe_deck.py` anpassen, `blender.exe -b --python fe_lauf.py -- alle
 
 **Zweite Fassung (Neon-Look, 24.12.2026):** im Entwicklungsfenster alle Räume angesehen, alle Schalter, Tische und Automaten zu Fuß erreichbar
 (Flächensuche ab der Schleuse), Marken gekauft, verloren und gewonnen (mit `KT.probe()`), Schiff von außen aus der Nähe und aus 500 m. Regeln und
-Server sind dieselben wie in der ersten Fassung. Mit dem echten Spielserver und zu zweit wurde der neue Look noch nicht gespielt.
+Server sind dieselben wie in der ersten Fassung. Danach auf dem Zweig `feierabend-test` mit dem echten Spielserver und zwei Konten: Marken, Automat, ein Tisch zu zweit, Tausch, Neustart des Servers, dazu die gebaute Fassung. Noch nicht geprüft: mit Menschen auf zwei Rechnern.
 
 **Erste Fassung.** Im Entwicklungsfenster gespielt: ein- und aussteigen, alle Orte zu Fuß erreichbar, Automat und Kartentisch im Übungsspiel, Kasse, Tageslimit, alle
 Schaustücke, Lack am Schiff, Overall an der Figur, Stücke im Quartier. Für die echten Marken lief dabei dieselbe Serverlogik im Fenster
