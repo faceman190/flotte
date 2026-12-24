@@ -1,0 +1,34 @@
+<!doctype html><html lang="de"><meta charset="utf8"><title>Handwaffen-Schau</title>
+<style>body{margin:0;background:#14171b;color:#dfe5ea;font:14px system-ui}#b{position:fixed;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}select,button{background:#242a31;color:inherit;border:1px solid #3a434d;border-radius:4px;padding:6px 9px;font:inherit}#i{position:fixed;left:12px;bottom:10px;opacity:.75}canvas{display:block}</style>
+<div id="b"><select id="w"></select><select id="f"></select><button id="s">Schuss</button><button id="n">Nachladen</button></div><div id="i"></div>
+<script type="module">
+// Schau aller Handwaffen mit dem Ladecode des Spiels. Nur auf dem Entwicklungsserver: npm run dev, dann /handwaffen-schau.html
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HW, HW_MODELLE, HW_FARBEN } from '/src/data/handwaffen.ts';
+import { hwVorlage, HW_QUELLE } from '/src/game/handwaffen.ts';
+import { makeLyraGun, driveLyraGun } from '/src/game/lyraGuns.ts';
+const $ = id => document.getElementById(id), r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x1a1e23); sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20), oc = new OrbitControls(cam, r.domElement), L = new THREE.DirectionalLight(0xffffff, 2.2); L.position.set(1, 2, 1.5); sc.add(L);
+const halt = new THREE.Group(); halt.rotation.x = -Math.PI / 2; sc.add(halt);      // z oben → y oben
+let gun = null, id = '', shots = 0, reload = -1, farbe = '';
+for (const k in HW) $('w').add(new Option(HW[k].name, k));
+export function zeig(k, f, blick = [0.55, 0.28, 1]) {
+  id = k; farbe = f || HW[k].farbe; $('w').value = k; $('f').replaceChildren(...HW_FARBEN[HW_MODELLE[HW[k].modell].satz].map(x => new Option(x, x))); $('f').value = farbe; blickZu = blick; gun?.g.removeFromParent(); gun = null; shots = 0; reload = -1;
+}
+let blickZu = [0.55, 0.28, 1];
+function setzen() {
+  if (gun || !id || !hwVorlage(id, farbe)) return false;
+  const eig = HW[id].farbe; HW[id].farbe = farbe; gun = makeLyraGun(id); HW[id].farbe = eig; if (!gun) return false;
+  halt.add(gun.g); gun.g.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(gun.g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  oc.target.copy(c); cam.position.copy(c).add(new THREE.Vector3(...blickZu).normalize().multiplyScalar(Math.max(s.x, s.y * 1.6, s.z) * 2.15 / Math.min(1.35, cam.aspect) * 1.1)); cam.lookAt(c); return true;
+}
+export function bild(dt = 0) { const w = innerWidth, h = innerHeight; if (r.domElement.width !== w || r.domElement.height !== h) { r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } setzen(); if (gun) driveLyraGun(gun, shots, reload, dt); oc.update(); r.render(sc, cam); const I = r.info.render; $('i').textContent = gun ? `${HW[id].name} · ${I.triangles.toLocaleString('de')} Dreiecke · ${I.calls} Zeichenaufrufe` : 'lädt …'; return !!gun; }
+$('w').onchange = e => zeig(e.target.value); $('f').onchange = e => zeig(id, e.target.value); $('s').onclick = () => shots++; $('n').onclick = () => { reload = 0; };
+const liste = await (await fetch('/assets/manifest.json')).json(); HW_QUELLE.von = k => liste.files[k] && '/' + liste.files[k].url;
+let last = performance.now(); const lauf = t => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (reload >= 0) { reload += dt / HW[id].laden; if (reload >= 1) reload = -1; } if (!window.__halt) bild(dt); requestAnimationFrame(lauf); };
+zeig(location.hash.slice(1) || 'ka68'); requestAnimationFrame(lauf);
+Object.assign(window, { SCHAU: { zeig, bild, HW, HW_FARBEN, HW_MODELLE, r, sc, cam, oc, THREE, gun: () => gun, setz: (a, b) => { shots = a; reload = b; } } });
+</script></html>

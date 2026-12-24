@@ -1,9 +1,10 @@
+import { HW } from '../data/handwaffen';
 import { ux, view } from '../core/engine';
 import { clamp } from '../core/util';
 import { settings, G } from '../game/state';
 import { weapon } from '../game/dungeon';
 import { GUN, gunSync, gunMode, aimK, gunSpread, KILL } from '../game/footgun';
-import { LYRA_ITEM } from '../game/lyraGuns';
+import { LYRA_ITEM, LYRA_HALT } from '../game/lyraGuns';
 import { P } from '../game/state';
 import { grenadeCount } from '../game/granate';
 
@@ -125,7 +126,7 @@ export function drawFootRing(hp: number, max: number, hurt = 0) {
   ux.textAlign = 'right';
   ux.font = FONT(500, 12); ux.fillStyle = DIM; ux.fillText(w.name, x, -26);
   // Umriss der Waffe links daneben (die drei Waffen aus dem Lyra-Paket)
-  const ly = LYRA_ITEM[P.gear?.waffe || '']; if (ly) drawIcon('hud_ly_' + ly, x - 92, -40, 30, 0.8);
+  const ly = LYRA_ITEM[P.gear?.waffe || '']; if (ly) drawIcon('hud_ly_' + (HW[ly] ? LYRA_HALT[ly] : ly), x - 92, -40, 30, 0.8);
   if (GUN.reload > 0) {
     ux.font = FONT(600, 17); ux.fillStyle = AMBER; ux.fillText('Nachladen', x, -9);
     const p = 1 - GUN.reload / GUN.reloadT; ux.fillStyle = TRACK; ux.fillRect(x - 60, -4, 60, 2); ux.fillStyle = AMBER; ux.fillRect(x - 60, -4, 60 * clamp(p, 0, 1), 2);

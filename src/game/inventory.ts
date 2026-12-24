@@ -1,7 +1,7 @@
 import { P, stats, cargoUsed } from './state';
 import type { ShipMods } from '../data/ships';
 import { hashStr } from '../core/util';
-import { GEAR_IDS, GEAR_SLOTS, SHIP_SLOTS, HANDEL_MAX, gearDef, slotKind, shipSlotKind, isShipKind, type GearSlot, type ShipSlot, type StatId } from '../data/gear';
+import { GEAR_IDS, GEAR_VARIANTEN, GEAR_SLOTS, SHIP_SLOTS, HANDEL_MAX, gearDef, slotKind, shipSlotKind, isShipKind, type GearSlot, type ShipSlot, type StatId } from '../data/gear';
 import { serviceFactor } from './reputation';
 
 // =====================================================================================
@@ -156,7 +156,7 @@ export function gearStock(stationId: string, danger: number): string[] {
     if (d.shop === 2 && danger < 3) return false;
     const h = hashStr(stationId + ':' + id) % 100;
     return h < (d.shop === 0 ? 85 : d.shop === 1 ? 55 : 60);
-  });
+  }).concat(GEAR_VARIANTEN.filter(id => hashStr(stationId + ':' + id) % 100 < 13));      // rund vier Ausführungen der Handwaffen je Station
 }
 export const gearBuyPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * serviceFactor());
 export const gearSellPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);

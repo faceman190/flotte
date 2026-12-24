@@ -5,6 +5,7 @@ import { clamp } from '../core/util';
 import { warmFlips } from './footfx';
 import { LYRA_ITEM, lyraGunReady } from './lyraGuns';
 import { P } from './state';
+import { HW } from '../data/handwaffen';
 
 // Magazin der Handwaffe zu Fuß (seit Alpha 1.54, mit der neuen Ringanzeige): Planeten und Minen teilen sich denselben Stand.
 // Der Vorrat ist unbegrenzt, nur das Magazin zählt. Leer lädt die Waffe von selbst nach, R lädt früher nach. Der Schneidbrenner (ohne Waffe)
@@ -26,6 +27,7 @@ const HEAT: Record<string, HeatDef> = {
   waffe_sp12: { curve: [[0, 2.5], [8, 12]], per: [[0, 12]], cool: 10, delay: 0.2, first: true, mult: [0.65, 0.9, 0.65, 1.25], fall: [[0, 1], [20, 1], [20.01, 0.5]] },
   waffe_tf8: { curve: [[0, 6], [6, 9.5], [18, 20]], per: [[1, 6]], cool: 6, delay: 0.5, first: false, mult: [0.8, 0.9, 0.8, 1.75], fall: [[0, 1], [6, 1], [6.4, 0.7], [20, 0.7], [20.01, 0.5]] },
 };
+for (const [k, w] of Object.entries(HW)) { const id = 'waffe_' + k; MAG[id] = w.mag; RELOAD[id] = w.laden; if (w.schuss.kind) KIND[id] = w.schuss.kind; }      // Kolbrück, Voltmark
 const HS = { h: 0, since: 9 };
 const BODY = { still: true, crouch: false, air: false };
 const curve = (c: [number, number][], x: number) => {

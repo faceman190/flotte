@@ -4,6 +4,7 @@ import { BODY_LAYER, bodyPass, koerperWurzeln } from '../core/engine';
 // @ts-ignore – reines JavaScript (aus der Manny-Demo übernommen), ohne Typen
 import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
+import { hwDurchblick } from './handwaffen';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
@@ -122,7 +123,13 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
     gun.g?.removeFromParent();
     gun.id = key; gun.g = lg.g; gun.lyra = lg; gun.muzzle.set(...LYRA_SPEC[lyra!].muzzle); lg.shots = -1;
     gun.sight.set(0, 0, -LYRA_SPEC[lyra!].ads[1]); gun.fwd.set(1, 0, 0);      // Rahmen der Waffe: x = Lauf, z = oben
-    an.weapon.mount.add(lg.g); an.weapon.grip = null;      // die Haltungen sind für diese Waffen gemacht: beide Hände wie im Clip
+    an.weapon.mount.add(lg.g);
+    // Ebene der Figur übernehmen: Wer eine Waffe in der Ich-Sicht trug, sie wechselte und in der Außensicht wieder nahm, sah sie sonst nicht
+    const ebene = an.weapon.mount.layers.mask; lg.g.traverse((o: THREE.Object3D) => { o.layers.mask = ebene; });
+    // Lyras Haltungen sind für Lyras Waffen gemacht: beide Hände wie im Clip. Kolbrück und Voltmark nennen einen eigenen Griffpunkt
+    // (Rahmen der Waffe: x Lauf, z oben), hier in den Rahmen von socket umgerechnet (x rechts, y oben, −z Lauf)
+    const gr = LYRA_SPEC[lyra!].griff;
+    an.weapon.grip = gr ? new THREE.Vector3(-GRIP_LEFT, gr[2], -gr[0]) : null;
     gun.fit = fitHolder(an, lg.g);
     return;
   }
@@ -250,6 +257,7 @@ export function mannyFirstPerson(cam: THREE.Camera, aim = 0): boolean {
   fpShift.copy(_m);
   model.getWorldPosition(_h).add(_m); holder.worldToLocal(_h); model.position.copy(_h);
   model.updateMatrixWorld(true);
+  hwDurchblick(ads && gun.id.startsWith('lyra:') ? gun.id.slice(5) : null, gun.g, cam, aim);      // Zielfernrohr: durch die Optik sehen
   if (gun.g && st.layer === BODY_LAYER && gun.g.layers.mask !== (1 << BODY_LAYER)) st.layer = 0;      // neue Waffe in der Hand: Ebene neu setzen
   setLayer(BODY_LAYER);
   bodyPass.on = true;
@@ -318,6 +326,7 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
     gait = gaitOf(spd);
   }
   st.fp = !!d.fp && !d.dead;
+  hwDurchblick(null);
   if (!st.fp) setLayer(0);                                      // Außensicht: wieder im Hauptbild
   const wp = d.dead ? null : d.weapon || MANNY.test;
   if (wp) setGun(wp.id, wp.lyra);

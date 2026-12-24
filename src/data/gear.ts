@@ -4,6 +4,7 @@
 // stapelbare liegen bis zur Stapelgröße auf einem Platz.
 // =====================================================================================
 
+import { HW_GEAR } from './handwaffen';
 // Art des Gegenstands: alles bis 'modul' lässt sich anlegen, 'verbrauch' wird benutzt, 'fund' nur verkauft
 export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
 // Plätze am Körper (zwei Module)
@@ -65,6 +66,7 @@ export interface GearDef {
   bolt?: string;                                   // Waffenmodul: eigenes Geschoss der Bordkanonen (game/bolts.ts, BOLTS)
   immer?: boolean;                                 // im Laden jeder Station (sonst entscheidet ein Würfel je Station)
   img?: string;                                    // eigenes Bild statt des Bildbogens (Schlüssel in den Texturen: aus_…, gerendert aus dem echten Modell von scripts/build-itembilder.mjs)
+  variante?: boolean;                              // Ausführung einer Handwaffe (Kolbrück, Voltmark): nicht in der Beute, im Laden je Station nur eine Handvoll
   ton?: [number, number, number];                  // Farbton des Teils an der Figur: Faktoren auf sein Bild (Kleidung der „Feierabend“)
   kasino?: boolean;                                // nur am Preisschalter der „Feierabend“ (docs/kasino.md)
   teil?: string;                                   // Modell an der Spielerfigur: Ausrüstungsteil aus dem Paket „Spielcharakter“ (game/figur.ts, z. B. helm_01)
@@ -120,6 +122,8 @@ export const GEAR = {
   // Aus Epics ShooterGame (seit 2026-11-27, game/granatwerfer.ts): Geschoss mit Bogen, zündet beim Aufschlag; schaden = Mitte der Explosion
   waffe_gw40: { n: 'Granatwerfer GW-40', kind: 'waffe', rar: 2, val: 4200, desc: 'Vier 40-mm-Granaten in der Trommel. Zündet beim Aufschlag, reißt im Umkreis von gut vier Metern alles mit – auch dich, wenn das Ziel zu nah steht. Langsam nachzuladen.', st: { schaden: 90 }, shop: 0, immer: true },
   waffe_splitter: { n: 'Splitterwerfer', kind: 'waffe', rar: 3, val: 9000, desc: 'Ferrox-Technik. Niemand weiß genau, wie er arbeitet.', st: { schaden: 44 }, img: 'aus_sw' },
+  // Waffenlinien Kolbrück und Voltmark (data/handwaffen.ts, docs/handwaffen.md)
+  ...HW_GEAR,
   // ----- Werkzeuge -----
   // Bergbau mit der Hand (seit 2026-11-24, dungeon.ts): Kristalladern in den Minen; ohne Handbohrer geht es nicht
   werk_handbohrer: { n: 'Handbohrer HB-1', kind: 'werkzeug', rar: 0, val: 650, desc: 'Akkubohrer mit Hartmetallkrone. Löst Kristalle aus den Adern der Minen (E halten an einer Ader).', st: { abbau: 3 }, shop: 0, immer: true },
@@ -192,6 +196,7 @@ export const GEAR = {
   sy_herz: { n: 'Herz der Flotte', kind: 'schiffssystem', rar: 3, val: 20000, desc: 'Der Reaktor des Flaggschiffs. Alles an Bord läuft damit besser.', st: { s_cargo: 30, s_laser: 30, s_scan: 30 } },
 } satisfies Record<string, GearDef>;
 export type GearId = keyof typeof GEAR;
-export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
+export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino && !(GEAR[id] as GearDef).variante);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
+export const GEAR_VARIANTEN = (Object.keys(GEAR) as GearId[]).filter(id => (GEAR[id] as GearDef).variante);      // Ausführungen der Handwaffen
 export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id];
 export const slotKind = (s: GearSlot): GearKind => (s === 'modul1' || s === 'modul2' ? 'modul' : s);

@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MANIFEST } from '../core/assets';
+import { HW } from '../data/handwaffen';
+import { hwVorlage, hwSchuss, hwLauf } from './handwaffen';
 
 // =====================================================================================
 // Die drei Handwaffen aus dem Lyra-Paket (seit 2026-11-24 eigene Waffen beim Ausrüster, docs/lyra.md):
@@ -14,7 +16,8 @@ import { MANIFEST } from '../core/assets';
 // =====================================================================================
 // Seit 27.11.2026 läuft der Granatwerfer GW-40 aus Epics ShooterGame (waffe_gw40, lazy/Granatwerfer, scripts/ue/granatwerfer-glb.mjs) auf demselben
 // Weg mit: gleiche Achsen, aber ohne Knochen und Clips; die Figur hält ihn wie ein Gewehr (LYRA_HALT).
-export type LyraKind = 'rifle' | 'pistol' | 'shotgun' | 'launcher';
+// Dazu die Waffenlinien Kolbrück und Voltmark (data/handwaffen.ts, docs/handwaffen.md): Art = Kennung der Ausführung, z. B. 'ka68_g'.
+export type LyraKind = 'rifle' | 'pistol' | 'shotgun' | 'launcher' | (string & {});
 /** Haltung der Figur (Art der Clips) je Waffe */
 export const LYRA_HALT: Record<LyraKind, 'rifle' | 'pistol' | 'shotgun'> = { rifle: 'rifle', pistol: 'pistol', shotgun: 'shotgun', launcher: 'rifle' };
 /** Gegenstand → Waffe des Pakets */
@@ -24,7 +27,7 @@ export const LYRA_VM: Record<LyraKind, string> = { rifle: 'lyg', pistol: 'lyp', 
 export const LYRA_OF_VM: Record<string, LyraKind> = { lyg: 'rifle', lyp: 'pistol', lyf: 'shotgun', gw40: 'launcher' };
 // muzzle: Mündung im Rahmen der Waffe (lyra.json, sockets.Muzzle) · view: Lage vor der Kamera in der Ich-Sicht (rechts, unten, vorn) ·
 // ads: Lage beim Zielen – Visier in der Bildmitte, so weit vorn, dass der Schaft nicht ins Bild ragt
-export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number, number]; view: [number, number, number]; ads: [number, number, number] }> = {
+export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number, number]; view: [number, number, number]; ads: [number, number, number]; griff?: [number, number, number] | null }> = {
   rifle: { file: 'lazy/LyraGewehr', muzzle: [0.6981, 0, 0.0893], view: [0.13, -0.22, -0.42], ads: [0, -0.1545, -0.5] },
   pistol: { file: 'lazy/LyraPistole', muzzle: [0.1913, 0, 0.0837], view: [0.105, -0.165, -0.4], ads: [0, -0.121, -0.42] },
   shotgun: { file: 'lazy/LyraFlinte', muzzle: [0.4374, 0, 0.0995], view: [0.135, -0.235, -0.44], ads: [0, -0.145, -0.52] },
@@ -32,10 +35,16 @@ export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number
   launcher: { file: 'lazy/Granatwerfer', muzzle: [0.729, 0, 0.151], view: [0.14, -0.27, -0.5], ads: [0, -0.215, -0.62] },
 };
 
-export interface LyraGun { g: THREE.Object3D; mixer: THREE.AnimationMixer; fire: THREE.AnimationAction | null; reload: THREE.AnimationAction | null; shots: number; reloading: boolean }
+for (const [k, w] of Object.entries(HW)) {
+  LYRA_HALT[k] = w.halt; LYRA_ITEM['waffe_' + k] = k; LYRA_VM[k] = k; LYRA_OF_VM[k] = k;
+  LYRA_SPEC[k] = { file: '', muzzle: w.muendung as [number, number, number], view: w.halt === 'pistol' ? [0.105, -0.165, -0.4] : [0.135, -0.235, -0.44], ads: [0, -w.visier, -w.ads], griff: w.griff as [number, number, number] | null };
+}
+
+export interface LyraGun { g: THREE.Object3D; mixer: THREE.AnimationMixer; fire: THREE.AnimationAction | null; reload: THREE.AnimationAction | null; shots: number; reloading: boolean; ab?: number; tempo?: number; lauf?: (schuss: boolean, dt: number) => void }
 const tpl: Partial<Record<LyraKind, { scene: THREE.Object3D; clips: THREE.AnimationClip[] } | 'lädt' | 'fehlt'>> = {};
 /** ist das Modell geladen? Stößt das Laden an. */
 export function lyraGunReady(kind: LyraKind): boolean {
+  if (HW[kind]) return !!hwVorlage(kind);
   const have = tpl[kind];
   if (have) return typeof have !== 'string';
   const url = MANIFEST?.files[LYRA_SPEC[kind].file]?.url;
@@ -55,14 +64,17 @@ export function lyraGunReady(kind: LyraKind): boolean {
 /** eine eigene Kopie der Waffe (null, solange sie lädt oder wenn sie fehlt) */
 export function makeLyraGun(kind: LyraKind): LyraGun | null {
   if (!lyraGunReady(kind)) return null;
-  const T = tpl[kind] as { scene: THREE.Object3D; clips: THREE.AnimationClip[] };
+  const hw = HW[kind] ? hwVorlage(kind) : null;
+  const T = hw || tpl[kind] as { scene: THREE.Object3D; clips: THREE.AnimationClip[] };
   const g = skClone(T.scene), mixer = new THREE.AnimationMixer(g);
   const act = (end: string) => { const c = T.clips.find(a => a.name.endsWith(end)); if (!c) return null; const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); return a; };
-  return { g, mixer, fire: act('_fire'), reload: act('_reload'), shots: -1, reloading: false };
+  return { g, mixer, fire: act('_fire'), reload: act('_reload'), shots: -1, reloading: false, ...(hw ? { ...hwSchuss(kind), lauf: hwLauf(kind, g) } : {}) };
 }
 /** je Bild: Verschluss bei jedem Schuss (shots zählt hoch), Magazin im Takt des Nachladens (reload 0..1, sonst −1) */
 export function driveLyraGun(L: LyraGun, shots: number, reload: number, dt: number) {
-  if (L.shots >= 0 && shots !== L.shots && L.fire && !L.reloading) L.fire.reset().play();
+  const schuss = L.shots >= 0 && shots !== L.shots;
+  if (schuss && L.fire && !L.reloading) { L.fire.reset().play(); if (L.ab) L.fire.time = L.ab; if (L.tempo) L.fire.timeScale = L.tempo; }
+  L.lauf?.(schuss, dt);
   L.shots = shots;
   if (L.reload) {
     if (reload >= 0) {

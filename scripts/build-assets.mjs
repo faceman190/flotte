@@ -155,6 +155,8 @@ for (const [dir, art, ext] of [['tex', 'tex', 'webp'], ['base', 'base', 'glb']])
   const D = path.join(ROOT, 'asset-src', 'fertig', dir);
   if (fs.existsSync(D)) for (const n of fs.readdirSync(D).filter(x => x.endsWith('.' + ext))) { const b = fs.readFileSync(path.join(D, n)); put(art + '/' + path.basename(n, '.' + ext), ext, b, 'world', b.length); }
 }
+// Farbwelten der Handwaffen (asset-src/lazy/<Satz>_<Farbe>.webp → lazy/<Satz>_<Farbe>), schon in Zielgröße; einzeln: node scripts/build-handwaffen.mjs
+if (fs.existsSync(LCA)) for (const n of fs.readdirSync(LCA).filter(x => x.endsWith('.webp'))) { const b = fs.readFileSync(path.join(LCA, n)); put('lazy/' + path.basename(n, '.webp'), 'webp', b, 'lazy', b.length); }
 // Wegfindung der Gegner (recast-navigation-js, src/game/ki/navi.ts): ein ES-Modul, erst bei Bedarf geladen. Einzeln: node scripts/build-recast.mjs
 { const b = await packRecast(); put('lazy/Recast', 'js', b, 'lazy', b.length); }
 // ---- Begehbare Schiffsinnenräume: Innenmodell (asset-src/glb/interior/<Name>.glb) und Laufkarte (asset-src/walk/<Name>.json) ----

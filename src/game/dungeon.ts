@@ -1,3 +1,4 @@
+import { HW } from '../data/handwaffen';
 import { schritt } from './schritte';
 import { updateLehnen, lehnKopf, lehnPunkt, lehnKamera, lehnFigur } from './lehnen';
 import * as THREE from 'three';
@@ -743,6 +744,7 @@ const WEAP: Record<string, { iv: number; n: number; spread: number; auto: boolea
   waffe_tf8: { iv: 0.5, n: 9, spread: 0.052, auto: false, col: '#ffc080', snd: 0.8, kind: 'shotgun' },
   waffe_gw40: { iv: 0.8, n: 1, spread: 0.006, auto: false, col: '#ffc080', snd: 0.7, gw: true },      // ShooterGame: Feuerpause 0,8 s
 };
+for (const [k, w] of Object.entries(HW)) WEAP['waffe_' + k] = w.schuss;      // Kolbrück, Voltmark (data/handwaffen.ts)
 export const weapon = () => {
   const id = P.gear?.waffe || '', d = gearDef(id), w = WEAP[id];
   return w && d ? { ...w, dmg: (d.st?.schaden || 6) / (w.n > 1 ? w.n * 0.45 : 1), name: d.n } : { iv: 0.42, n: 1, spread: 0.012, auto: false, col: '#ffb060', snd: 2.6, dmg: 5, name: 'Schneidbrenner', sfx: undefined as string | undefined, kind: undefined as GunKind | undefined, gw: undefined as boolean | undefined };

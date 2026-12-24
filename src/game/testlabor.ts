@@ -3,7 +3,7 @@ import { P, G, stats, saveGame } from './state';
 import { SECTOR } from '../data/galaxy';
 import { PLANETS, planetBaseId } from '../data/planets';
 import { SHIPS, SHIP_IDS, type ShipId } from '../data/ships';
-import { GEAR_IDS, gearDef, KIND_N, RARITY, type GearKind } from '../data/gear';
+import { GEAR_IDS, GEAR_VARIANTEN, gearDef, KIND_N, RARITY, type GearKind } from '../data/gear';
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { FIGUREN, Figur, neuesSkelett } from './figur';
 import { figTracht } from './avatar';
@@ -97,7 +97,7 @@ function html(): string {
       <p class="h">Wie „Weiterspielen“ an diesem Ort: Stationen zu Fuß im Hangar, Planeten mit gelandetem Schiff daneben. Der Wiesel wird dafür freigeschaltet.</p>`;
   } else if (tab === 'aus') {
     const kinds = Object.keys(KIND_N) as GearKind[], k = (el?.querySelector('#tlKind') as HTMLSelectElement | null)?.value || 'waffe';
-    const items = GEAR_IDS.filter(id => gearDef(id)!.kind === k);
+    const items = [...GEAR_IDS, ...GEAR_VARIANTEN].filter(id => gearDef(id)!.kind === k);
     h += `<h3>Konto und Schiff</h3><div class="row"><button class="b" data-a="geld">+100.000 Cr</button><button class="b" data-a="voll">Alles auffüllen</button></div>
       <p class="h">Kontostand ${fmtN(P.credits)} Cr</p>
       <h3>Schiff wechseln</h3><select id="tlSchiff">${SHIP_IDS.map(id => opt(id, `${SHIPS[id].n} · ${SHIPS[id].role}`, id === P.cls)).join('')}</select>
