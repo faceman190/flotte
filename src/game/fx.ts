@@ -38,14 +38,14 @@ sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
 const sLines = new THREE.LineSegments(sGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 sLines.frustumCulled = false;
 scene.add(sLines);
-interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; len: number; r: number; g: number; b: number }
+interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; len: number; r: number; g: number; b: number; ux: number; uy: number; uz: number }
 let sparkList: Spark[] = [];
-// Funken um die Richtung (nx, ny, nz) gestreut; spread 0 = gebündelt, 1 = Halbkugel
-export function sparks(x: number, y: number, z: number, nx: number, ny: number, nz: number, col: string, n: number, sp: number, life: number, spread = 0.8, len = 0.04) {
+// Funken um die Richtung (nx, ny, nz) gestreut; spread 0 = gebündelt, 1 = Halbkugel; v: Fahrt des getroffenen Schiffs (die Funken fliegen mit)
+export function sparks(x: number, y: number, z: number, nx: number, ny: number, nz: number, col: string, n: number, sp: number, life: number, spread = 0.8, len = 0.04, v?: { x: number; y: number; z: number }) {
   _c.set(col);
   for (let i = 0; i < n && sparkList.length < SMAX; i++) {
     _v.set(nx + rand(-1, 1) * spread, ny + rand(-1, 1) * spread, nz + rand(-1, 1) * spread).normalize().multiplyScalar(rand(sp * 0.35, sp));
-    sparkList.push({ x, y, z, vx: _v.x, vy: _v.y, vz: _v.z, life: rand(life * 0.45, life), max: life, len, r: _c.r, g: _c.g, b: _c.b });
+    sparkList.push({ x, y, z, vx: _v.x, vy: _v.y, vz: _v.z, life: rand(life * 0.45, life), max: life, len, r: _c.r, g: _c.g, b: _c.b, ux: v ? v.x : 0, uy: v ? v.y : 0, uz: v ? v.z : 0 });
   }
 }
 
@@ -62,34 +62,47 @@ export function flash(x: number, y: number, z: number, col: string, size: number
   f.life = f.max = life; f.size = size; f.sp.visible = true;
 }
 
-// ---------- Schildwelle: Ring, der sich vom Einschlag über die Schildblase ausbreitet ----------
-const RIPPLE_GEO = new THREE.PlaneGeometry(2, 2);
+// ---------- Schildwelle: Ein Stück der Schildblase leuchtet am Einschlag als Wabennetz auf, eine Welle läuft darüber nach außen ----------
+const RIPPLE_GEO = new THREE.SphereGeometry(1, 48, 22, 0, Math.PI * 2, 0, 1.15);      // Kappe um +Y
 function rippleMat() {
   return new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uCol: { value: new THREE.Color(0x7cc4ff) } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT; uniform vec3 uCol; varying vec2 vUv;
+    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uN: { value: 8 }, uCol: { value: new THREE.Color(0x7cc4ff) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT, uK, uN; uniform vec3 uCol; varying vec3 vP;
+      float hz(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        float r = length(vUv); if (r > 1.0) discard;
-        float k = 1.0 - uT;
-        float ring = smoothstep(0.09, 0.0, abs(r - (0.12 + uT * 0.88))) * k * 0.8;      // wandernder, dünner Ring
-        float core = pow(max(0.0, 1.0 - r * 3.0), 2.0) * k * k * 1.8;                   // heller Kern am Einschlag
-        float a = (ring + core) * smoothstep(1.0, 0.75, r);
-        gl_FragColor = vec4(uCol * a, a);
+        float th = acos(clamp(vP.y, -1.0, 1.0)), k = 1.0 - uT, vorn = uT * 1.15;
+        vec2 q = vP.xz / (0.5 + 0.5 * vP.y) * uN, s = vec2(1.0, 1.7320508);                     // Waben auf der Kappe
+        vec4 c = floor(vec4(q, q - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+        vec4 h = vec4(q - c.xy * s, q - (c.zw + 0.5) * s);
+        vec3 z = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec3(h.xy, hz(c.xy)) : vec3(h.zw, hz(c.zw + 7.3));
+        vec2 a = abs(z.xy); float kante = smoothstep(0.40, 0.49, max(dot(a, s * 0.5), a.x));
+        float welle = exp(-pow((th - vorn) / 0.10, 2.0)) * k;
+        float netz = kante * exp(-th * 2.6) * step(th, vorn + 0.06) * k;
+        float kern = exp(-th * th * 26.0) * k * k;
+        float hell = welle * (0.14 + 0.6 * kante + 0.35 * z.z * z.z) + netz * 0.5 + kern * (0.9 + 0.8 * kante);
+        hell *= smoothstep(1.15, 0.8, th) * uK;
+        gl_FragColor = vec4(mix(uCol, vec3(0.85, 0.95, 1.0), clamp(kern + welle * kante * 0.4, 0.0, 1.0)) * hell, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   });
 }
 const ripples = Array.from({ length: 10 }, () => {
-  const m = new THREE.Mesh(RIPPLE_GEO, rippleMat()); m.visible = false; m.frustumCulled = false; scene.add(m);
-  return { m, life: 0, max: 1, size: 1, nx: 0, ny: 0, nz: 1, cx: 0, cy: 0, cz: 0, R: 1 };
+  const m = new THREE.Mesh(RIPPLE_GEO, rippleMat()); m.visible = false; m.frustumCulled = false; m.renderOrder = 4; m.userData.sh = false; scene.add(m);
+  return { m, life: 0, max: 1, nx: 0, ny: 0, nz: 1, cx: 0, cy: 0, cz: 0, R: 1 };
 });
 let rippleI = 0;
-// (cx, cy, cz) = Mitte der Schildblase, n = Richtung zum Einschlag, R = Halbmesser der Blase
-export function shieldRipple(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, R: number, col = '#7cc4ff') {
+/** für das Vorwärmen (kanonen.ts) */
+export const welle = ripples[0].m;
+const _oben = new THREE.Vector3(0, 1, 0);
+// (cx, cy, cz) = Mitte der Schildblase, n = Richtung zum Einschlag, R = Halbmesser der Blase, k = Stärke
+export function shieldRipple(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, R: number, k = 1, col = '#58aaff') {
   const r = ripples[rippleI = (rippleI + 1) % ripples.length];
-  Object.assign(r, { life: 0.38, max: 0.38, size: R * 0.5, nx, ny, nz, cx, cy, cz, R });
-  ((r.m.material as THREE.ShaderMaterial).uniforms.uCol.value as THREE.Color).set(col);
+  Object.assign(r, { life: 0.6, max: 0.6, nx, ny, nz, cx, cy, cz, R });
+  const u = (r.m.material as THREE.ShaderMaterial).uniforms; (u.uCol.value as THREE.Color).set(col); u.uK.value = k; u.uN.value = Math.max(6, R * 0.95);      // Waben etwa gleich groß, ob kleines oder großes Schiff
+  r.m.quaternion.setFromUnitVectors(_oben, _v.set(nx, ny, nz)); r.m.scale.setScalar(R);
   r.m.visible = true;
 }
 // Die Welle folgt dem Schiff (sonst bliebe sie beim Weiterfliegen zurück)
@@ -122,7 +135,7 @@ export function updateParticles(dt: number) {
   const ks = Math.pow(0.18, dt);
   for (let i = sparkList.length - 1; i >= 0; i--) {
     const s = sparkList[i];
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    s.x += (s.vx + s.ux) * dt; s.y += (s.vy + s.uy) * dt; s.z += (s.vz + s.uz) * dt;
     s.vx *= ks; s.vy *= ks; s.vz *= ks;
     s.life -= dt;
     if (s.life <= 0) sparkList.splice(i, 1);
@@ -137,11 +150,8 @@ export function updateParticles(dt: number) {
   for (const r of ripples) if (r.life > 0) {
     r.life -= dt;
     const t = 1 - Math.max(0, r.life / r.max);
-    (r.m.material as THREE.ShaderMaterial).uniforms.uT.value = t;
-    // an der Blase anliegend: etwas hinter der Oberfläche, damit der Ring über die Wölbung wandert
-    r.m.position.set(r.cx + r.nx * r.R * 0.97, r.cy + r.ny * r.R * 0.97, r.cz + r.nz * r.R * 0.97);
-    r.m.lookAt(r.m.position.x + r.nx, r.m.position.y + r.ny, r.m.position.z + r.nz);
-    r.m.scale.setScalar(r.size * (0.6 + 0.6 * t));
+    (r.m.material as THREE.ShaderMaterial).uniforms.uT.value = 1 - (1 - t) * (1 - t);      // läuft schnell los, wird langsamer
+    r.m.position.set(r.cx, r.cy, r.cz);
     if (r.life <= 0) r.m.visible = false;
   }
   for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += dt; if (floats[i].t > 1.3) floats.splice(i, 1); }

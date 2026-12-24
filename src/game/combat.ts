@@ -1,15 +1,17 @@
 import * as THREE from 'three';
+import { machJet, stellJet, type Jet } from './strahl';
 import { crewAngriff } from './crewStimmen';
 import { ZIELE } from './orte';
-import { scene, camera, basicAdd, glowMat, compileFor } from '../core/engine';
+import { scene, camera, glowMat, compileFor } from '../core/engine';
 import { rand, ri, pick, d3, clamp, rng, hashStr } from '../core/util';
 import { sndOut as snd, sfxOut as sfx, boomOut as boom, outVol } from '../core/audio';   // im Inneren einer Station stumm (siehe audio.ts)
 import { ferroxDrone, BOMBER_T, buildMother } from '../models/ferrox';
 import { MK } from '../models/ships';
 import { world, dropPick, breakAst, SECTOR_RADIUS } from './world';
 import { beuteKisten } from './kisten';
-import { burst, puff, sparks, flash, floatText } from './fx';
+import { burst, puff, floatText } from './fx';
 import { NO_MESH, boltStyle } from './bolts';
+import { muendung, einschlag, netzTreffer, rumpfTreffer, kanonenWarm, type Stoff } from './kanonen';
 import { P, G, stats } from './state';
 import { hurtPlayer, playerTargetable, playerVisible, impactFx } from './player';
 import { damageTraffic, damageAlly } from './npc';
@@ -24,7 +26,6 @@ const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 // ---------------- Geschosse ----------------
 // Triebwerksspur der Ferrox: Kegel nach hinten (−Z), 28 m lang
-const TRAIL_GEO = (() => { const c = new THREE.ConeGeometry(1.3, 28, 8, 1, true); c.rotateX(-Math.PI / 2); c.translate(0, 0, -14); return c; })();
 let lastScreech = -99;   // Spielzeit des letzten Angriffslauts
 const TORP_GEO = new THREE.SphereGeometry(1.6, 10, 8), TORP_M = new THREE.MeshBasicMaterial({ color: 0xc070ff });
 export const ROCKET_GEO = new THREE.CylinderGeometry(0.2, 0.2, 1.8, 6);
@@ -38,6 +39,8 @@ export function fireBullet(list: any[], x: number, y: number, z: number, dx: num
   if (list === world.ebullets && SHARED.online && !SHARED.client && !(extra && extra.remote)) SHARED.shots.push([Math.round(x), Math.round(y), Math.round(z), Math.round(b.vx), Math.round(b.vy), Math.round(b.vz), life, (b as any).dmgP || 0, 0]);
   if (list === world.bullets && kind === 'w' && SHARED.online && !SHARED.client && !(extra && extra.remote)) SHARED.ashots.push([Math.round(x), Math.round(y), Math.round(z), Math.round(b.vx), Math.round(b.vy), Math.round(b.vz), life]);
   list.push(b);
+  const mv = extra?.mv as number[] | undefined;      // Fahrt des Schützen: Das Mündungsfeuer fliegt mit
+  muendung(b, { x: dx, y: dy, z: dz }, boltStyle(b.bolt), mv ? { x: mv[0], y: mv[1], z: mv[2] } : undefined, !!extra?.eigen);
   return b;
 }
 export function segHit(b: any, cx: number, cy: number, cz: number, r: number) {
@@ -68,11 +71,18 @@ function enemyStats(type: string, d: number) {
   if (type === 'bomber') return { hp: 180 + 55 * d, spd: 70 + 4 * d, dmgP: 6 + d, dmgS: 110 + 20 * d };
   return { hp: 3500 + 900 * d, spd: 0, dmgP: 10 + 2 * d, dmgS: 25 };
 }
-// Treffer lassen die Panzerung kurz glühen (seit Alpha 1.40): Jeder Jäger und Bomber bekommt eigene Kopien seiner Materialien mit einem
+// Treffer lassen die Panzerung am Einschlag glühen (seit Alpha 1.40, seit 2026-12-24 nur noch um den Einschlag): Jeder Jäger und Bomber bekommt eigene Kopien seiner Materialien mit einem
 // Glühwert. Alle Kopien teilen sich einen Shader (gleicher Schlüssel), nur der Wert ist je Feind verschieden.
-const HIT_GLOW = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.45, 0.18) * uHit;';
+const HIT_GLOW = `#include <emissivemap_fragment>
+{
+  vec3 hp = cameraPosition - vViewPosition * mat3(viewMatrix);      // Weltpunkt; glühende Flecke nur um die letzten Einschläge, sie kühlen aus
+  for (int i = 0; i < 4; i++) {
+    float hw = uHit[i].w; if (hw <= 0.0) continue; float hd = distance(hp, uHit[i].xyz), hg = exp(-hd * hd * 1.3) * hw;
+    totalEmissiveRadiance += mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.72, 0.38), hg) * hg * 3.2 + vec3(1.0, 0.42, 0.14) * exp(-hd * hd * 0.1) * hw * hw * hw * 0.35;
+  }
+}`;
 function hitFlashable(root: THREE.Object3D) {
-  const u = { value: 0 }, done = new Map<THREE.Material, THREE.Material>();
+  const u = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }, done = new Map<THREE.Material, THREE.Material>();
   root.traverse((o: any) => {
     if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return;
     const src = o.material as THREE.MeshStandardMaterial;
@@ -82,9 +92,9 @@ function hitFlashable(root: THREE.Object3D) {
       cm.onBeforeCompile = (sh, r) => {
         base.call(src, sh, r);
         sh.uniforms.uHit = u;
-        sh.fragmentShader = 'uniform float uHit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', HIT_GLOW);
+        sh.fragmentShader = 'uniform vec4 uHit[4];\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', HIT_GLOW);
       };
-      cm.customProgramCacheKey = () => key + '|hit';
+      cm.customProgramCacheKey = () => key + '|hit2';
       done.set(src, c = cm);
     }
     o.material = c;
@@ -118,6 +128,7 @@ function dropFlashMats(e: any) {
 }
 // Shader der glühenden Feinde vorab übersetzen (beim Betreten eines Sektors), damit der erste Ferrox kein Standbild auslöst
 export function warmFerrox() {
+  kanonenWarm();
   try {
     const g = new THREE.Group();
     for (const m of [ferroxDrone(), BOMBER_T.clone()]) { hitFlashable(m); g.add(m); }
@@ -129,24 +140,25 @@ export function spawnEnemy(type: 'drone' | 'bomber' | 'mother', x: number, y: nu
   const d = world.def?.danger ?? 2, es = enemyStats(type, d);
   const m = type === 'drone' ? ferroxDrone() : type === 'bomber' ? BOMBER_T.clone() : buildMother();
   // Jäger und Bomber größer als maßstabsgetreu, damit man sie im Kampf sieht; dazu Triebwerksspur und Glühpunkt
-  let glow: THREE.Sprite | null = null;
+  let glow: THREE.Sprite | null = null; const jets: Jet[] = [];
   const big = type === 'drone' ? (m.userData.big ?? 1.6) : type === 'bomber' ? 1.4 : 1;
   if (type !== 'mother') {
     m.scale.multiplyScalar(big);
-    const gk = 1 / m.scale.x;   // Kinder in Metern angeben
-    glow = new THREE.Sprite(glowMat(0xc0b0ff, 0.6));      // blass violett-weiß (Entwurf: weniger Leuchten) glow.position.set(0, 0, -5 * gk * big); glow.scale.setScalar(9 * gk); m.add(glow);
-    const tm = basicAdd(0xa890ff); tm.opacity = 0.28; tm.side = THREE.DoubleSide;
-    const trail = new THREE.Mesh(TRAIL_GEO, tm); trail.scale.setScalar(gk * big * (type === 'bomber' ? 1.5 : 1)); trail.position.set(0, 0, m.userData.trailZ ?? -4 * gk * big); m.add(trail);      // Jäger 2: Schweif an den Düsen
+    glow = new THREE.Sprite(glowMat(0xb79cff, 0.45)); glow.position.set(0, 0, (type === 'bomber' ? -9 : m.userData.trailZ ?? -4) - 0.6); m.add(glow);      // Glühpunkt am Heck, aus der Ferne ein Lichtpunkt
+    // Strahl aus den Düsen (strahl.ts), violett; Maße in Metern, der Maßstab des Modells wird herausgerechnet
+    for (const [x, y, z, r] of type === 'bomber' ? [[6, -0.5, -9, 1.5], [-6, -0.5, -9, 1.5]] : [[0, 0, m.userData.trailZ ?? -4, 0.75]]) {
+      const j = machJet(r, r, 'ferrox'); j.m.position.set(x, y, z); j.m.rotation.y = Math.PI; m.add(j.m); jets.push(j);
+    }
   }
   m.position.set(x, y, z);
   scene.add(m);
   burst(x, y, z, '#b070ff', type === 'mother' ? 160 : 24, type === 'mother' ? 120 : 40, 1);
   const e = {
     type, x, y, z, vx: 0, vy: 0, vz: 0, hp: es.hp, maxhp: es.hp, es, cool: rand(1, 2.5), strafe: Math.random() < 0.5 ? 1 : -1, bob: rand(0, 6),
-    target: null as any, rt: 0, launch: 8, mesh: m, home: home || { x, y, z }, wp: null as any, hive: -1, glow, big,
+    target: null as any, rt: 0, launch: 8, mesh: m, home: home || { x, y, z }, wp: null as any, hive: -1, glow, jets, big,
     arms: (type === 'drone' ? [m.getObjectByName('arm_r'), m.getObjectByName('arm_l')] : null) as (THREE.Object3D | undefined)[] | null, armK: 0,
     run: null as null | 'in' | 'out', runT: 0, brk: null as null | { x: number; y: number; z: number }, brkD: 0, burst: 0,
-    hitT: 0, hitU: type === 'mother' ? null : hitFlashable(m),
+    hitT: 0, hitU: type === 'mother' ? null : hitFlashable(m), hits: [] as { p: THREE.Vector3; k: number }[], hitI: 0,
   };
   world.enemies.push(e);
   return e;
@@ -423,7 +435,7 @@ export function updateEnemies(dt: number) {
     // im Abdrehen in Flugrichtung schauen, im Anflug aufs Ziel
     if (e.run === 'out' && attacking && v > 5) e.mesh.lookAt(e.x + e.vx, e.y + e.vy, e.z + e.vz);
     else e.mesh.lookAt(tx, ty, tz);
-    if (e.hitT > 0) { e.hitT = Math.max(0, e.hitT - dt * 7); if (e.hitU) e.hitU.value = e.hitT * e.hitT * 1.8; }
+    if (e.hitT > 0) { e.hitT = Math.max(0, e.hitT - dt * 1.4); if (e.hitU) { e.mesh.updateMatrixWorld(); e.hits.forEach((h: { p: THREE.Vector3; k: number }, i: number) => { h.k = Math.max(0, h.k - dt * (0.8 + 3 * h.k)); const q = e.hitU.value[i]; if (h.k > 0) _v2.copy(h.p).applyMatrix4(e.mesh.matrixWorld); q.set(_v2.x, _v2.y, _v2.z, h.k); }); } }
     if (e.arms && e.arms[0]) {      // Greifer: im Angriff weit offen und schnappend, sonst fast geschlossen und träge pendelnd
       e.armK += ((attacking ? 1 : 0) - e.armK) * Math.min(1, dt * 2.5);
       const snap = attacking ? Math.max(0, Math.sin(e.bob * 5.5)) * 0.16 : 0, sway = Math.sin(e.bob * 0.9) * 0.05;
@@ -432,7 +444,8 @@ export function updateEnemies(dt: number) {
       a0.rotation.y = (Math.sign(a0.position.x) || 1) * (0.06 + e.armK * 0.3 - snap) + sway;
       if (a1) a1.rotation.y = (Math.sign(a1.position.x) || -1) * (0.08 + e.armK * 0.26 - snap * 0.8) + sway;
     }
-    if (e.glow) e.glow.scale.setScalar(Math.max(10, d3(e.x, e.y, e.z, camera.position.x, camera.position.y, camera.position.z) * 0.02) / e.mesh.scale.x);
+    if (e.glow) e.glow.scale.setScalar(Math.max(3, d3(e.x, e.y, e.z, camera.position.x, camera.position.y, camera.position.z) * 0.012) / e.mesh.scale.x);
+    if (e.jets.length) { const k = Math.min(1, 0.35 + Math.hypot(e.vx, e.vy, e.vz) / 160), z = 1 + 0.05 * Math.sin(e.bob * 40); for (const j of e.jets) stellJet(j, k, j.r * (e.type === 'bomber' ? 0.65 : 1) * (4 + 10 * k) * z * e.big, 0, 0.85, e.mesh.scale.x / e.big); }
     e.cool -= dt;
     if (!attacking) continue;
     if (e.type === 'bomber') {
@@ -444,14 +457,14 @@ export function updateEnemies(dt: number) {
         // genauer als im Nahkreis früher (±10 m auf 190 m): auf große Entfernung sonst kaum ein Treffer. Seitlich ausweichen (A/D) hilft.
         _v.set(tx - e.x + rand(-6, 6), ty - e.y + rand(-6, 6), tz - e.z + rand(-6, 6)).normalize();
         const mz = muzzle(e);
-        fireBullet(world.ebullets, mz ? mz.x : e.x + _v.x * 8, mz ? mz.y : e.y + _v.y * 8, mz ? mz.z : e.z + _v.z * 8, _v.x, _v.y, _v.z, 750, 1.2, 0, 'e', { dmgP: e.es.dmgP, dmgS: e.es.dmgS });
+        fireBullet(world.ebullets, mz ? mz.x : e.x + _v.x * 8, mz ? mz.y : e.y + _v.y * 8, mz ? mz.z : e.z + _v.z * 8, _v.x, _v.y, _v.z, 750, 1.2, 0, 'e', { dmgP: e.es.dmgP, dmgS: e.es.dmgS, mv: [e.vx, e.vy, e.vz] });
         if (d3(e.x, e.y, e.z, P.x, P.y, P.z) < 800) snd(320, 0.06, 'square', 0.015, -150);
       }
     } else if (d < (isShip ? e.target.ship.R + 500 : 650) && e.cool <= 0) {
       e.cool = isShip ? rand(0.6, 1) : rand(0.8, 1.5);
       _v.set(tx - e.x + rand(-10, 10), ty - e.y + rand(-10, 10), tz - e.z + rand(-10, 10)).normalize();
       const mz = e.type === 'drone' ? muzzle(e) : null;
-      fireBullet(world.ebullets, mz ? mz.x : e.x + _v.x * 8, mz ? mz.y : e.y + _v.y * 8, mz ? mz.z : e.z + _v.z * 8, _v.x, _v.y, _v.z, 750, 1.4, 0, 'e', { dmgP: e.es.dmgP, dmgS: e.es.dmgS });
+      fireBullet(world.ebullets, mz ? mz.x : e.x + _v.x * 8, mz ? mz.y : e.y + _v.y * 8, mz ? mz.z : e.z + _v.z * 8, _v.x, _v.y, _v.z, 750, 1.4, 0, 'e', { dmgP: e.es.dmgP, dmgS: e.es.dmgS, mv: [e.vx, e.vy, e.vz] });
       if (d3(e.x, e.y, e.z, P.x, P.y, P.z) < 800) { snd(320, 0.06, 'square', 0.015, -150); if (G.time - lastScreech > 4.5) { lastScreech = G.time; sfx('ferrox_attack', 0.45, 0.9 + Math.random() * 0.2); } }
     }
   }
@@ -460,19 +473,22 @@ export function updateEnemies(dt: number) {
 // Einschlag am Ferrox (seit Alpha 1.40): Einschlagpunkt auf der Trefferkugel, heller Blitz, Funken vom Panzer weg, die Panzerung glüht kurz,
 // dazu ein leiser metallischer Ton (gedrosselt, sonst rattert das Dauerfeuer)
 let hitSnd = 0;
+const _to = new THREE.Vector3(), _hn = new THREE.Vector3();
+// Einschlag an allem anderen: z = getroffenes Ziel (für seine Fahrt), netz = Modell mit wenigen Dreiecken für den genauen Punkt
+function aufprall(stoff: Stoff, b: any, z?: any, netz?: THREE.Object3D, weite = 0) {
+  if (!(netz && netzTreffer(netz, b, weite + 40, _to, _hn))) { _to.set(b.px, b.py, b.pz); _hn.set(-b.vx, -b.vy, -b.vz).normalize(); if (z) _to.lerp(_v2.set(z.x, z.y, z.z).addScaledVector(_hn, 3), 0.85); }
+  einschlag(stoff, _to, _hn, boltStyle(b.bolt), z ? { x: z.vx || 0, y: z.vy || 0, z: z.vz || 0 } : undefined, 1, b.kind === 'p');
+}
 function hitFx(e: any, b: any, r: number, c: { x: number; y: number; z: number } = e) {
-  let nx = b.px - c.x, ny = b.py - c.y, nz = b.pz - c.z;
-  const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-  const k = e.type === 'mother' ? 0.85 : 0.6, x = c.x + nx * r * k, y = c.y + ny * r * k, z = c.z + nz * r * k;
-  // Stärke und Farbe nach der Waffe (Stufe des Laserbolzens): schwere Laser schlagen größer ein
-  const st = boltStyle(b.bolt), im = st.impact, hc = '#' + st.halo.toString(16).padStart(6, '0');
-  flash(x, y, z, '#ffe8c8', (e.type === 'mother' ? 16 : 7) * (0.7 + 0.3 * im), 0.08 + 0.02 * im);
-  if (im > 1.5) flash(x, y, z, hc, 6 * im, 0.16);
-  sparks(x, y, z, nx, ny, nz, im > 2 ? '#bfe0ff' : '#ffb060', Math.round(6 * im), 120 + 30 * im, 0.3 + 0.04 * im, 0.85);
-  sparks(x, y, z, nx, ny, nz, '#d8b0ff', 3, 90, 0.25, 1);
-  burst(x, y, z, '#c070ff', 3, 20, 0.3);
+  // Einschlagpunkt auf dem Netz, sonst auf der Trefferkugel (Jäger: gemerkte Hüllenpunkte, großes Netz)
+  if (e.type === 'drone' && e.hitU) rumpfTreffer(e.mesh, b, _to, _hn, 'jaeger' + (e.mesh.userData.big ?? 0));
+  else if (!(b.kind === 'p' && e.type !== 'mother' && netzTreffer(e.mesh, b, r * 2 + 45, _to, _hn))) {
+    _hn.set(b.px - c.x, b.py - c.y, b.pz - c.z).normalize(); _to.set(c.x, c.y, c.z).addScaledVector(_hn, r * (e.type === 'mother' ? 0.85 : 0.6));
+  }
+  const st = boltStyle(b.bolt), eigen = b.kind === 'p'; einschlag('ferrox', _to, _hn, st, { x: e.vx || 0, y: e.vy || 0, z: e.vz || 0 }, e.type === 'mother' ? 1.8 : 1, eigen);
+  if (e.hitU) { const h = e.hits[e.hitI] || (e.hits[e.hitI] = { p: new THREE.Vector3(), k: 0 }); e.hitI = (e.hitI + 1) % 4; e.mesh.updateMatrixWorld(); e.mesh.worldToLocal(h.p.copy(_to)); h.k = Math.min(1, 0.7 + 0.2 * st.impact); }
   e.hitT = 1;
-  if (G.time - hitSnd > 0.07) { hitSnd = G.time; sfx('hull_hit' + Math.floor(Math.random() * 3), 0.16, 1.55 + Math.random() * 0.3, () => snd(900 + Math.random() * 300, 0.03, 'square', 0.012, -400)); }
+  if (eigen && G.time - hitSnd > 0.07) { hitSnd = G.time; sfx('hull_hit' + Math.floor(Math.random() * 3), 0.16, 1.55 + Math.random() * 0.3, () => snd(900 + Math.random() * 300, 0.03, 'square', 0.012, -400)); }
 }
 
 // ---------------- Eigene Geschosse, Raketen, Feindfeuer ----------------
@@ -488,14 +504,14 @@ export function updateProjectiles(dt: number) {
       const e = enemies[j], hb = hitBall(e, (c, r) => segHit(b, c.x, c.y, c.z, r));   // Trefferkugel(n) passend zur Größe
       if (hb) {
         hit = true;
-        if (b.kind === 'p') { G.hitMark = 0.12; hitFx(e, b, hb.r, hb.c); }
-        else burst(b.px, b.py, b.pz, '#d0a0ff', 6, 35, 0.35);
+        if (b.kind === 'p') G.hitMark = 0.12;
+        hitFx(e, b, hb.r, hb.c);
         if (!b.remote) hitEnemy(e, j, b.dmg, b.kind === 'p');
         break;
       }
     }
     if (!hit && b.kind === 'p') for (const z of ZIELE) if (z.alive && segHit(b, z.x, z.y, z.z, z.r)) {   // Übungsziele (Zieldrohnen der Akademie, orte.ts)
-      hit = true; G.hitMark = 0.12; burst(b.px, b.py, b.pz, '#ffd9a0', 8, 40, 0.35); z.hit(b.dmg); break;
+      hit = true; G.hitMark = 0.12; aufprall('metall', b, z); z.hit(b.dmg); break;
     }
     if (!hit) for (const t of ebullets) if (t.torp && t.life > 0 && segHit(b, t.x, t.y, t.z, 4.5)) {
       t.life = 0; burst(t.x, t.y, t.z, '#c070ff', 30, 45, 0.6); { const ov = outVol(t.x, t.y, t.z); boom(0.35 * ov, 1.6, () => snd(300, 0.15, 'triangle', 0.04 * ov, -150)); } hit = true; break;
@@ -503,18 +519,21 @@ export function updateProjectiles(dt: number) {
     if (!hit && b.kind === 'p') for (let j = asteroids.length - 1; j >= 0; j--) {
       const a = asteroids[j];
       if (Math.abs(a.x - b.x) > a.r + 30 || Math.abs(a.z - b.z) > a.r + 30) continue;
-      if (segHit(b, a.x, a.y, a.z, a.r)) { a.hp -= b.dmg; burst(b.px, b.py, b.pz, '#cfd6e3', 4, 30, 0.3); hit = true; if (a.hp <= 0) breakAst(j); break; }
+      if (segHit(b, a.x, a.y, a.z, a.r) && netzTreffer(a.mesh, b, a.r * 3 + 40, _to, _hn)) {      // Einschlag auf dem Gestein, nicht auf der Trefferkugel; an der Kugel vorbei am Netz: der Schuss fliegt weiter
+        a.hp -= b.dmg; einschlag(a.kind, _to, _hn, boltStyle(b.bolt), { x: a.vx, y: a.vy, z: a.vz }, 1, true); hit = true; if (a.hp <= 0) breakAst(j); break;
+      }
     }
-    if (!hit) for (const s of world.stations) if (sphSeg(b, s)) { hit = true; break; }
-    if (!hit) for (const s of world.solids) if (sphSeg(b, s)) { hit = true; break; }
+    if (!hit) for (const s of world.stations) if (sphSeg(b, s)) { hit = true; aufprall('metall', b); break; }
+    if (!hit) for (const s of world.solids) if (sphSeg(b, s)) { hit = true; aufprall('metall', b); break; }
+    if (!hit && world.ground && b.y < world.ground(b.x, b.z)) { const u = b.py - world.ground(b.px, b.pz), w = u / Math.max(0.01, u + world.ground(b.x, b.z) - b.y), k = clamp(w, 0, 1), gx = b.px + (b.x - b.px) * k, gz = b.pz + (b.z - b.pz) * k; hit = true; _to.set(gx, world.ground(gx, gz), gz); einschlag('boden', _to, _hn.set(0, 1, 0), boltStyle(b.bolt), undefined, 1.2, b.kind === 'p'); }
     // Recht und Ordnung (recht.ts): eigene Schüsse treffen friedliche Schiffe wirklich – und das hat Folgen
     if (!hit) for (const s of world.traffic) if (sphSeg(b, s)) {
-      hit = true;
-      if (b.kind === 'p' && !b.remote && s.alive && !s.story) { damageTraffic(s, b.dmg * 0.6); burst(b.px, b.py, b.pz, '#ffb070', 6, 20, 0.3); rechtTat(s.hp > 0 ? 'treffer' : 'abschuss', `den Frachter „${s.name}“`, s); }
+      hit = true; aufprall('metall', b, s, s.mesh, s.R * 2);
+      if (b.kind === 'p' && !b.remote && s.alive && !s.story) { damageTraffic(s, b.dmg * 0.6); rechtTat(s.hp > 0 ? 'treffer' : 'abschuss', `den Frachter „${s.name}“`, s); }
       break;
     }
     if (!hit && b.kind === 'p' && !b.remote) for (const a of world.allies) if (a.alive && segHit(b, a.x, a.y, a.z, 7)) {
-      hit = true; damageAlly(a, b.dmg); burst(b.px, b.py, b.pz, '#ffb347', 8, 26, 0.35); rechtTat(a.alive ? 'treffer' : 'abschuss', `die Patrouille ${a.name}`, a); break;
+      hit = true; damageAlly(a, b.dmg); aufprall('metall', b, a); rechtTat(a.alive ? 'treffer' : 'abschuss', `die Patrouille ${a.name}`, a); break;
     }
     if (hit || b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
   }
@@ -561,14 +580,14 @@ export function updateProjectiles(dt: number) {
       b.life = 0;
     }
     if (b.life > 0 && !b.wacht) for (const a of world.allies) if (a.alive && segHit(b, a.x, a.y, a.z, 7)) {
-      damageAlly(a, b.dmgP); burst(b.x, b.y, b.z, '#ffb347', 10, 30, 0.4); b.life = 0; break;
+      damageAlly(a, b.dmgP); aufprall('metall', b, a); b.life = 0; break;
     }
     if (b.life > 0) for (const s of world.traffic) if (s.alive && sphSeg(b, s)) {
       damageTraffic(s, b.dmgS || 0);
-      burst(b.x, b.y, b.z, b.torp ? '#ff8040' : '#ffb070', b.torp ? 60 : 6, b.torp ? 60 : 20, b.torp ? 1 : 0.3);
+      aufprall('metall', b, s, s.mesh, s.R * 2); if (b.torp) burst(b.x, b.y, b.z, '#ff8040', 60, 60, 1);
       b.life = 0; break;
     }
-    if (b.life > 0) for (const s of world.stations) if (sphSeg(b, s)) { burst(b.x, b.y, b.z, '#ffb070', 6, 20, 0.3); b.life = 0; break; }
+    if (b.life > 0) for (const s of world.stations) if (sphSeg(b, s)) { aufprall('metall', b); b.life = 0; break; }
     if (b.life <= 0) { scene.remove(b.mesh); ebullets.splice(i, 1); }
   }
 }

@@ -12,8 +12,8 @@ export const KLACK: Record<string, KLack> = {
   Nachtblau: { n: 'Nachtschicht', c: '#1c2a4e', haupt: [0.026, 0.05, 0.145], dunkel: [0.014, 0.018, 0.034], zier: [0.42, 0.25, 0.08] },
 };
 export const istKLack = (p: string) => Object.prototype.hasOwnProperty.call(KLACK, p);
-/** Die Krake trägt ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
-export const kLackPasst = (cls: string) => cls !== 'krake';
+/** Krake und Steinbeißer tragen ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
+export const kLackPasst = (cls: string) => cls !== 'krake' && cls !== 'steinbeisser';
 
 const HAUT = /^(ext_pan_(?!innen)|Lack |Rumpf |S_Haupt|N_Haupt|S_Zweit|S_Akzent|N_Gelb|V_Lack|main_mat|secondary_mat|paint_blue)/;
 const passt = (m: any) => m?.color && !m.map && HAUT.test(m.name) && !/ ~/.test(m.name) && !/innen/i.test(m.name);

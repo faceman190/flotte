@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { triebwerkAn } from '../game/strahl';
 import { glowMat } from '../core/engine';
 import { std, texMat, boxUV } from '../core/textures';
 import { mesh, alongZ, lathe, extrude } from './helpers';
@@ -67,7 +68,7 @@ export function buildFighter(markCol: number) {
   }
   body.add(extraGuns);
   const glows: THREE.Sprite[] = [];
-  for (const s of [-1, 1]) { const sp = new THREE.Sprite(glowMat(0xffb070, 0.9)); sp.position.set(s * 2.15, -0.15, 6.9); sp.scale.setScalar(4); body.add(sp); glows.push(sp); }
+  for (const s of [-1, 1]) { const sp = new THREE.Sprite(glowMat(0xffb070, 0.9)); sp.position.set(s * 2.15, -0.15, 6.98); triebwerkAn(sp, 0.78, 0.78, { vor: 0.45 }); body.add(sp); glows.push(sp); }
   const shield = new THREE.Mesh(new THREE.SphereGeometry(9.5, 24, 16), new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(shield);
   boxUV(g, 1 / 7);
@@ -137,7 +138,7 @@ export function buildCivilian(type: CivType) {
   const g = new THREE.Group(), glows: THREE.Sprite[] = [];
   const eng = (x: number, y: number, z: number, r: number) => {
     g.add(alongZ(mesh(new THREE.CylinderGeometry(r, r * 1.15, r * 1.6, 12), DK, x, y, z)));
-    const sp = new THREE.Sprite(glowMat(0xffc080, 0.8)); sp.position.set(x, y, z + r * 1.2); sp.scale.setScalar(r * 4); g.add(sp); glows.push(sp);
+    const sp = new THREE.Sprite(glowMat(0xffc080, 0.8)); sp.position.set(x, y, z + r * 1.3); sp.scale.setScalar(r * 2.4); (sp.material as THREE.SpriteMaterial).opacity = 0.25; triebwerkAn(sp, r * 0.86, r * 0.86, { vor: r * 0.5, art: 'warm' }); g.add(sp); glows.push(sp);
   };
   if (type === 'liner') {
     g.add(alongZ(mesh(new THREE.CylinderGeometry(13, 13, 130, 20), CW, 0, 0, 0)));

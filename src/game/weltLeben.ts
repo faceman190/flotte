@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { scene, GLOW } from '../core/engine';
+import { scene } from '../core/engine';
 import { rand, pick, d3 } from '../core/util';
 import { sndOut as snd } from '../core/audio';
-import { world, dropPick } from './world';
+import { world, dropPick, type Asteroid } from './world';
+import { triebwerkeAn, laserFremd, felsTreffer } from './strahl';
 import { P, G } from './state';
 import { radio } from '../ui/radio';
 import { ITEMS, type ItemId } from '../data/items';
@@ -79,10 +80,9 @@ function updateFunk(dt: number) {
 
 // ---------- Bergbauschiffe (Elster) an den Feldern ----------
 // Ein Schürfer hängt an einem Brocken, ein Strahl läuft vom Bug zum Gestein, ab und zu fliegen Splitter. Nach einer Weile fliegt er zum nächsten.
-interface Miner { glut: THREE.Sprite; name: string; g: THREE.Object3D; x: number; y: number; z: number; tx: number; ty: number; tz: number; rock: { x: number; y: number; z: number; r: number } | null; t: number; beam: THREE.Mesh; spark: number }
+interface Miner { sm: ReturnType<typeof buildShipModel>; name: string; g: THREE.Object3D; x: number; y: number; z: number; tx: number; ty: number; tz: number; rock: Asteroid | null; t: number }
 const miners: Miner[] = [];
-const BEAM_GEO = new THREE.CylinderGeometry(0.9, 0.9, 1, 8, 1, true); BEAM_GEO.rotateX(Math.PI / 2); BEAM_GEO.translate(0, 0, 0.5);
-const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xffa860, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+const _von = new THREE.Vector3(), _zu = new THREE.Vector3(), _ri = new THREE.Vector3(), _fl = new THREE.Vector3();
 const MINER_NAMES = ['ELSTER 3', 'ELSTER 7', 'ELSTER 12', 'SCHÜRFER HAGEN', 'SCHÜRFERIN OKKA'];
 function freeRock(near?: { x: number; y: number; z: number }) {
   const rocks = world.asteroids.filter((a: any) => a.r > 12 && a.hp > 0);
@@ -104,17 +104,15 @@ export function initWeltLeben() {
   const n = def.faction === 'core' ? 2 : 1;
   for (let i = 0; i < n; i++) {
     const r = freeRock(); if (!r) break;
-    let g: THREE.Object3D;
-    try { g = buildShipModel('elster', pick(['Orange', 'Blue', 'Green'] as const)).g; } catch { break; }
-    const p = standOff(r); g.position.set(p.x, p.y, p.z); scene.add(g);
-    const beam = new THREE.Mesh(BEAM_GEO, BEAM_MAT); beam.visible = false; scene.add(beam);
-    const glut = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff9a50, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glut.visible = false; scene.add(glut);
-    miners.push({ glut, name: MINER_NAMES[i % MINER_NAMES.length], g, x: p.x, y: p.y, z: p.z, tx: p.x, ty: p.y, tz: p.z, rock: r, t: rand(40, 90), beam, spark: 0 });
+    let sm: Miner['sm'];
+    try { sm = buildShipModel('elster', pick(['Orange', 'Blue', 'Green'] as const)); } catch { break; }
+    const p = standOff(r), g = sm.g; g.position.set(p.x, p.y, p.z); scene.add(g);
+    miners.push({ sm, name: MINER_NAMES[i % MINER_NAMES.length], g, x: p.x, y: p.y, z: p.z, tx: p.x, ty: p.y, tz: p.z, rock: r, t: rand(40, 90) });
   }
   cargoT = rand(120, 240); notT = rand(240, 420);
 }
 export function clearWeltLeben() {
-  for (const m of miners) { scene.remove(m.g); scene.remove(m.beam); scene.remove(m.glut); }
+  for (const m of miners) { scene.remove(m.g); }
   miners.length = 0; queue = [];
   crate = null;
   notruf = null;
@@ -127,21 +125,19 @@ function updateMiners(dt: number) {
       m.x += dx / d * sp * dt; m.y += dy / d * sp * dt; m.z += dz / d * sp * dt;
       m.g.position.set(m.x, m.y, m.z);
       _v.set(m.x - dx, m.y - dy, m.z - dz); m.g.lookAt(_v);          // Bug in Flugrichtung (Modelle schauen nach −Z)
-      m.beam.visible = false; m.glut.visible = false;
+      triebwerkeAn(m.sm.glows, 0.15 + sp / 75);
       continue;
     }
+    triebwerkeAn(m.sm.glows, 0);
     if (!m.rock) continue;
+    if (!world.asteroids.includes(m.rock)) m.t = 0;      // abgebaut: der nächste
     // am Brocken: zum Gestein drehen, Strahl, Splitter
     _v.set(2 * m.x - m.rock.x, 2 * m.y - m.rock.y, 2 * m.z - m.rock.z); m.g.lookAt(_v);
-    const bx = m.rock.x - m.x, by = m.rock.y - m.y, bz = m.rock.z - m.z, bl = Math.hypot(bx, by, bz) - m.rock.r * 0.8;
-    m.beam.visible = true; m.beam.position.set(m.x, m.y - 1.5, m.z); m.beam.lookAt(m.rock.x, m.rock.y, m.rock.z); m.beam.scale.set(1, 1, Math.max(4, bl));
-    (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(G.time * 23 + m.x) * 0.2;
-    { const k = 1 - (m.rock.r * 0.8) / Math.max(1, Math.hypot(bx, by, bz)); m.glut.visible = true; m.glut.position.set(m.x + bx * k, m.y - 1.5 + by * k, m.z + bz * k); m.glut.scale.setScalar(10 + Math.sin(G.time * 17 + m.z) * 3); }   // Glutpunkt am Gestein
-    m.spark -= dt;
-    if (m.spark <= 0 && d3(m.x, m.y, m.z, P.x, P.y, P.z) < 2500) {
-      m.spark = rand(0.25, 0.6);
-      const k = 1 - (m.rock.r * 0.8) / Math.max(1, Math.hypot(bx, by, bz));
-      burst(m.x + bx * k, m.y + by * k, m.z + bz * k, '#ffb070', 6, 25, 0.5);
+    // Strahl aus dem Laserturm unter dem Kinn bis auf das Gestein (nur in Sichtweite)
+    if (m.t > 0 && d3(m.x, m.y, m.z, P.x, P.y, P.z) < 4000) {
+      const lp = m.sm.laserPts[0] || [0, 0, -10]; m.g.updateMatrixWorld(); m.g.localToWorld(_von.set(lp[0], lp[1], lp[2]));
+      _ri.set(m.rock.x, m.rock.y, m.rock.z).sub(_von).normalize(); _zu.set(m.rock.x, m.rock.y, m.rock.z).addScaledVector(_ri, -m.rock.r * 0.8);
+      felsTreffer(m.rock, _von, _ri, _zu, _fl); laserFremd('schuerfer' + miners.indexOf(m), _von, _zu, 1, _fl, dt);
     }
     m.t -= dt;
     if (m.t <= 0) { const r = freeRock(m.rock); if (r) { m.rock = r; const p = standOff(r); m.tx = p.x; m.ty = p.y; m.tz = p.z; } m.t = rand(50, 110); }
@@ -217,4 +213,4 @@ export function updateWeltLeben(dt: number) {
   notT -= dt; if (notT <= 0) { notT = rand(420, 780); if (!notruf && !world.enemies.length && Math.random() < 0.5) startNotruf(); }
 }
 // für Tests
-export const weltTest = { spawnCrate, startNotruf, funkZeile, miners: () => miners.length, minerAt: (i = 0) => miners[i] ? { x: miners[i].x, y: miners[i].y, z: miners[i].z, rock: miners[i].rock, beam: miners[i].beam.visible } : null };
+export const weltTest = { spawnCrate, startNotruf, funkZeile, miners: () => miners.length, minerAt: (i = 0) => miners[i] ? { x: miners[i].x, y: miners[i].y, z: miners[i].z, rock: miners[i].rock, beam: !!miners[i].rock } : null };

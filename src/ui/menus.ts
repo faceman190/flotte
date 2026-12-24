@@ -100,6 +100,7 @@ function syncSettingsUI() {
   ($('sSens') as HTMLInputElement).value = String(settings.sens);
   ($('sInvert') as HTMLInputElement).checked = settings.invertY;
   ($('sSteerOld') as HTMLInputElement).checked = settings.steer === 'zeiger';
+  ($('sStoss') as HTMLInputElement).checked = settings.rueckstoss;
   ($('sVol') as HTMLInputElement).value = String(settings.volume);
   ($('sMusic') as HTMLInputElement).value = String(settings.music);
   ($('sVoice') as HTMLInputElement).value = String(settings.voice ?? 1);
@@ -119,6 +120,7 @@ $('sFov').oninput = e => { settings.fov = +(e.target as HTMLInputElement).value;
 $('sSens').oninput = e => { settings.sens = +(e.target as HTMLInputElement).value; labels(); };
 $('sInvert').onchange = e => { settings.invertY = (e.target as HTMLInputElement).checked; };
 $('sSteerOld').onchange = e => { settings.steer = (e.target as HTMLInputElement).checked ? 'zeiger' : 'direkt'; };
+$('sStoss').onchange = e => { settings.rueckstoss = (e.target as HTMLInputElement).checked; };
 $('sVol').oninput = e => { settings.volume = +(e.target as HTMLInputElement).value; audio.volume = settings.volume; labels(); };
 $('sVol').onchange = () => snd(660, 0.1, 'sine', 0.05);
 $('sVoice').oninput = e => { settings.voice = +(e.target as HTMLInputElement).value; audio.voice = settings.voice; labels(); };
