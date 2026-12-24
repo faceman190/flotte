@@ -31,6 +31,10 @@ Reihenfolge ist mein Vorschlag. Die Spalte „Stand“ sagt, woher ich es weiß:
 | 7 | **Erster Start auf fremden Rechnern** | Auf deinem Rechner und einem schwächeren Laptop steht das Bild beim ersten Start nie länger als eine Sekunde. | Die langen Standbilder sind seit 1.69 behoben. Kurze Aussetzer in der ersten Minute habe ich nur im versteckten Testfenster gesehen, nie in einem sichtbaren gemessen (Notiz). |
 | 8 | **Pfeil entscheiden** | Der Pfeil ist entweder ersetzt oder aus der Werft genommen. | Einziges Schiff der Werft ohne Cockpit-Sicht, gekauftes Modell, 45.000 Credits (Code). Du wolltest ihn später ersetzen. |
 
+## Wartet auf Veröffentlichung
+
+- **Neue Verdienste und Preise** (Punkt 6, `docs/wirtschaft.md`). Fertig und auf test. Am 24.12. zurückgestellt: erst auf Zuruf veröffentlichen. Der Commit 0581bd5 liegt auf `main` und geht deshalb bei der nächsten Veröffentlichung von `main` mit, wenn man ihn nicht herausnimmt. Vorher nachfragen. Die Ratgeber Handel und Kampf auf der Website gehören dazu.
+
 ## Danach
 
 Größere Brocken, die auf den Meilenstein folgen. Reihenfolge offen.
