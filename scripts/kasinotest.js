@@ -34,3 +34,15 @@ window.KT = {
   kl(a, w) { const b = [...document.querySelectorAll(`#dockCard [data-a="${a}"]`)].find(e => w === undefined || e.dataset.n === String(w) || e.dataset.k === String(w)); if (!b) return a + ' fehlt'; if (b.disabled) return a + ' gesperrt'; b.click(); return 'ok'; },
   text: (n = 1200) => document.getElementById('dockCard').innerText.replace(/\n+/g, ' | ').slice(0, n),
 };
+// KT.schiff(x, y, z, tx, ty, tz): Standbild von außen, Kamera und Blickpunkt in Metern des Schiffsmodells (Hangartor bei x = 93, Bug nach −x)
+KT.schiff = async (x, y, z, tx = 0, ty = 12, tz = 0) => {
+  if (lf.G.mode !== 'play' || !KT.S) {
+    if (!lf.P.name || lf.P.name === 'Pilot') DT.ST.setPlayer(DT.ST.newPlayer('Testpilot'));
+    for (const e of document.querySelectorAll('.overlay')) e.classList.add('hidden');
+    lf.enterSector('heimstatt', { station: 'feierabend' }); lf.G.mode = 'play'; lf.tick(0.3); await KT.warte(6000); lf.tick(0.2); KT.S = lf.stationById('feierabend');
+  }
+  lf.tick(0.05); const m = KT.S.model.g, c = DT.E.camera, p = (a, b, d) => m.position.clone().set(a, b, d).applyMatrix4(m.matrixWorld); m.updateMatrixWorld(true);
+  c.position.copy(p(x, y, z)); c.up.set(0, 1, 0); c.lookAt(p(tx, ty, tz)); c.updateMatrixWorld(true);
+  let i = document.getElementById('ktBild'); if (!i) { i = document.createElement('img'); i.id = 'ktBild'; i.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99999;background:#000'; document.body.appendChild(i); }
+  i.src = DT.E.renderBild(1920, 1080); return DT.errs.length;
+};

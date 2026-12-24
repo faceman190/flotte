@@ -1,0 +1,17 @@
+// Zeichen der Spiele auf der „Feierabend“ (docs/kasino.md): leuchtende Bilder für die Walzen, im Terminal (ui/kasinoUi.ts) und auf den Schirmen
+// der Automaten im Raum (game/neonDeko.ts). Jedes Zeichen hat eine eigene Farbe und eine eigene Form, damit man es auch ohne Farbe erkennt.
+const lauf = (id: string, a: string, b: string, c: string) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
+const RAD = Array.from({ length: 40 }, (_, i) => { const a = (i + 0.5) / 40 * Math.PI * 2, r = i % 4 < 2 ? 27 : 20.5; return `${(32 + Math.cos(a) * r).toFixed(1)},${(32 + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
+/** [Kontur, Verlauf hell, mittel, dunkel, Inhalt] – der Inhalt nutzt F für die Füllung und L für die Kontur */
+const Z: Record<string, [string, string, string, string, string]> = {
+  G: ['#fff1b8', '#ffe27a', '#ff9d1f', '#ff3d6e', '<path d="M32 6a5 5 0 0 1 5 5c8 3 12 10 12 19 0 9 2 13 7 17H8c5-4 7-8 7-17 0-9 4-16 12-19a5 5 0 0 1 5-5z" F L/><path d="M23 17c-3 4-4 9-4 15" fill="none" stroke="#fffbe6" stroke-width="3" stroke-linecap="round" opacity=".9"/><circle cx="32" cy="54" r="5.5" fill="#ff4f9a" stroke="#ffd0e4" stroke-width="1.6"/><path d="M5 20c-2 4-2 8 0 12M59 20c2 4 2 8 0 12" fill="none" stroke="#ffd35a" stroke-width="2.4" stroke-linecap="round"/>'],
+  K: ['#d6fbff', '#9ff6ff', '#19b8ff', '#5a3bff', '<path d="M32 4l16 17-7 35-9 5-9-5-7-35z" F L/><path d="M32 4L16 21l14 5zM30 26L16 21l7 35 9 5z" fill="#fff" opacity=".28"/><path d="M32 4l16 17-18 5z" fill="#fff" opacity=".5"/><path d="M30 26l2 35" stroke="#e6fdff" stroke-width="1.4" opacity=".8"/>'],
+  Z: ['#eadcff', '#cfa2ff', '#8a3bff', '#3f1bd0', `<polygon points="${RAD}" F L/><circle cx="32" cy="32" r="13" fill="#1a0b3d" stroke="#d9c0ff" stroke-width="2.4"/><circle cx="32" cy="32" r="5.5" fill="#ff4fd0"/>`],
+  E: ['#ffd9b0', '#ff9a4a', '#a83a1a', '#3a1420', '<path d="M12 41l5-20 14-11 15 5 8 15-4 18-17 9-15-5z" F L/><path d="M20 24l10-9 8 9-6 10-10-1zM36 40l10-4 2 9-9 6zM18 40l9-2 3 9-8 3z" fill="#ffd23a" opacity=".85"/><path d="M27 21l5-2 2 4-4 3zM40 42l4-1 1 3-3 2z" fill="#fff8d8"/>'],
+  B: ['#c9fff0', '#5dffd0', '#10c79a', '#0a6f8a', '<path d="M40 22L50 3l7 2" fill="none" stroke="#ff5aa8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 20h38l-6 36a4 4 0 0 1-4 3H23a4 4 0 0 1-4-3z" F L/><path d="M14.5 29h35l-1.3 8H15.8z" fill="#ff5aa8" opacity=".8"/><path d="M22 27l3 26" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/><circle cx="36" cy="47" r="2.6" fill="#fff" opacity=".8"/><circle cx="31" cy="40" r="1.8" fill="#fff" opacity=".8"/>'],
+  S: ['#f0ffc4', '#d6ff5a', '#6fd01c', '#1f7a4a', '<path d="M17 9l9-4h12l9 4v9l-9 4H26l-9-4z" F L/><path d="M26 22h12v33l-6 5-6-5z" F L/><path d="M24 29l16 4M24 36l16 4M24 43l16 4M25 50l13 3.5" stroke="#f4ffd8" stroke-width="2.6" stroke-linecap="round"/><path d="M26 6v15M38 6v15" stroke="#eaffb0" stroke-width="1.4" opacity=".7"/>'],
+};
+export function symbolSvg(s: string, g = 64): string {
+  const [l, a, b, c, i] = Z[s] || Z.S, id = 'kaV' + s;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${g}" height="${g}" aria-hidden="true"><defs>${lauf(id, a, b, c)}</defs>${i.replace(/ F/g, ` fill="url(#${id})"`).replace(/ L\//g, ` stroke="${l}" stroke-width="2" stroke-linejoin="round"/`)}</svg>`;
+}

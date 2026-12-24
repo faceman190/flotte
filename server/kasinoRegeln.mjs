@@ -82,12 +82,12 @@ export const FAUST_VORTEIL = 0.012;
 // art: lack (Schiffslackierung) · kleid (Kleidung, liegt danach im Spind) · quartier (steht im eigenen Quartier). Jedes Stück gibt es je Pilot einmal.
 // Jedes Stück lässt sich auch ganz ohne Spiel holen: Marken kaufen, hingehen, tauschen.
 export const PREISE = [
-  { id: 'q_marke', art: 'quartier', n: 'Erste Marke', p: 60, d: 'Eine Messingmarke vom Spieldeck, in Glas gefasst. Steht im Regal deines Quartiers.' },
-  { id: 'q_blatt', art: 'quartier', n: 'Gerahmtes Blatt', p: 180, d: 'Ass und König hinter Glas. Der Rahmen ist aus einer alten Kabinentür.' },
-  { id: 'k_overall', art: 'kleid', n: 'Bordoverall „Feierabend“', p: 260, d: 'Weinroter Overall der Decksmannschaft. Reine Kleidung, schützt nicht mehr als der einfache Overall.', ding: 'anzug_feierabend' },
-  { id: 'q_glocke', art: 'quartier', n: 'Schichtglocke', p: 420, d: 'Die kleine Schwester der Glocke über dem Spieldeck. Messing, von Hand poliert.' },
-  { id: 'k_weste', art: 'kleid', n: 'Geberweste', p: 480, d: 'Die dunkelrote Weste der Leute am Tisch. Nur zum Anziehen, ohne Platten.', ding: 'weste_feierabend' },
-  { id: 'l_wein', art: 'lack', n: 'Lack „Salonrot“', p: 800, d: 'Tiefes Weinrot mit Messingkanten. Für alle deine Schiffe außer der Krake, im Hangar aufzutragen.', lack: 'Salonrot' },
-  { id: 'l_nacht', art: 'lack', n: 'Lack „Nachtschicht“', p: 1200, d: 'Fast schwarzes Blau mit Messingkanten. Für alle deine Schiffe außer der Krake, im Hangar aufzutragen.', lack: 'Nachtblau' },
+  { id: 'q_marke', art: 'quartier', n: 'Erste Marke', p: 60, d: 'Deine erste Marke vom Spieldeck, in Glas gefasst, mit Leuchtring im Sockel. Steht im Regal deines Quartiers.' },
+  { id: 'q_blatt', art: 'quartier', n: 'Gerahmtes Blatt', p: 180, d: 'Ass und König als Leuchtbild im Neonrahmen. Hängt an der Wand deines Quartiers.' },
+  { id: 'k_overall', art: 'kleid', n: 'Bordoverall „Feierabend“', p: 260, d: 'Der Overall der Decksmannschaft in kräftigem Pink. Reine Kleidung, schützt nicht mehr als der einfache Overall.', ding: 'anzug_feierabend' },
+  { id: 'q_glocke', art: 'quartier', n: 'Schichtglocke', p: 420, d: 'Die kleine Schwester der Glocke über dem Spieldeck, vergoldet, auf einem leuchtenden Sockel.' },
+  { id: 'k_weste', art: 'kleid', n: 'Geberweste', p: 480, d: 'Die violette Weste der Leute am Tisch. Nur zum Anziehen, ohne Platten.', ding: 'weste_feierabend' },
+  { id: 'l_wein', art: 'lack', n: 'Lack „Neonpink“', p: 800, d: 'Sattes Pink auf dunklem Violett, Kanten in Türkis. Für alle deine Schiffe außer der Krake, im Hangar aufzutragen.', lack: 'Neonpink' },
+  { id: 'l_nacht', art: 'lack', n: 'Lack „Nachtschicht“', p: 1200, d: 'Tiefes Violettblau mit Kanten in Pink. Für alle deine Schiffe außer der Krake, im Hangar aufzutragen.', lack: 'Nachtblau' },
 ];
 export const PREIS = Object.fromEntries(PREISE.map(p => [p.id, p]));

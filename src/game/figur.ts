@@ -22,7 +22,7 @@ export const PLAETZE: Platz[] = ['helm', 'weste', 'overall', 'handschuh', 'stief
 /** Was eine Figur trägt: Nummer der Figur und je Platz die Kennung eines Teils (helm_01, overall_02 …) */
 // gesicht: Code aus dem Gesichts-Editor (data/gesicht.ts). Ist er gesetzt, gilt er statt der Figur: Unteranzug-Körper, MetaHuman-Kopf mit den
 // Reglern, gewählte Haare; Haut (auch der Hände), Iris und Haarfarbe bekommt jede Figur in eigenen Materialien.
-export interface Tracht { figur: number; teile: Partial<Record<Platz, string>>; ton?: Partial<Record<Platz, [number, number, number]>>; puppe?: boolean; gesicht?: string | null }      // ton: eingefärbtes Teil (gear.ts ton)   // puppe: Schaupuppe im Laden (Körper in Puppengrau, ohne Haare; schaupuppe.ts)
+export interface Tracht { figur: number; teile: Partial<Record<Platz, string>>; ton?: Partial<Record<Platz, [number, number, number]>>; puppe?: boolean; gesicht?: string | null; haarfarbe?: string }      // ton: eingefärbtes Teil (gear.ts ton)   // puppe: Schaupuppe im Laden (Körper in Puppengrau, ohne Haare; schaupuppe.ts)
 let PUPPE_MAT: THREE.MeshStandardMaterial | null = null;
 const puppeMat = () => (PUPPE_MAT ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x777a7c, roughness: 0.52, metalness: 0 }), { name: 'Schaupuppe', envMapIntensity: 0.3 }));
 export const TEIL_PLATZ = FIGUR_TEILE.teile as Record<string, Platz>;
@@ -199,6 +199,7 @@ export class Figur {
   // Gesicht dieser Figur (leer: Figur ohne eigenes Gesicht)
   private gcode = '';
   private ges: Gesicht | null = null;
+  private hf = '';      // eigene Haarfarbe außerhalb der Palette des Editors (Mannschaft der „Feierabend“, kasinoCrew.ts)
   private readonly uHaut = { value: new THREE.Vector3(1, 1, 1) };
   private readonly uIris = { value: new THREE.Color() };
   private readonly haarMats: THREE.MeshStandardMaterial[] = [];
@@ -207,7 +208,7 @@ export class Figur {
   }
   /** Figur und Teile wählen. Fehlendes wird geladen; bis alles da ist, bleibt der alte Stand sichtbar. */
   setzen(t: Tracht) {
-    const pu = !!t.puppe;
+    const pu = !!t.puppe; this.hf = t.haarfarbe || '';
     // eigenes Gesicht (nicht für die Schaupuppe): Code lesen; ungültig ergibt das Standardgesicht
     const g = t.gesicht && !pu ? gesichtAus(t.gesicht) || neuesGesicht() : null;
     if (g) { const code = t.gesicht!; if (code !== this.gcode) { this.gcode = code; this.ges = g; this.gesichtAnwenden(); } } else { this.gcode = ''; this.ges = null; }
@@ -299,7 +300,7 @@ export class Figur {
     const g = this.ges; if (!g) return;
     const f = hautFaktor(g.haut, linear); this.uHaut.value.set(f[0], f[1], f[2]);
     this.uIris.value.set(g.iris);
-    const hc = new THREE.Color(HAARFARBEN[g.haar]?.[0] || HAARFARBEN[0][0]);
+    const hc = new THREE.Color(this.hf || HAARFARBEN[g.haar]?.[0] || HAARFARBEN[0][0]);
     for (const m of this.haarMats) m.color.copy(hc);
     for (const i of this.inst) {
       const d = i.mesh.morphTargetDictionary, inf = i.mesh.morphTargetInfluences; if (!d || !inf) continue;

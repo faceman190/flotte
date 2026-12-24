@@ -3,14 +3,15 @@ import * as THREE from 'three';
 // =====================================================================================
 // Schiffslacke vom Preisschalter der „Feierabend“ (docs/kasino.md). Die eigenen Schiffe haben keine Farbvarianten als Bild, sondern benannte
 // Materialien aus Blender. Ein Lack färbt nur, was zur Außenhaut gehört (ext_pan_…, Lack …, Rumpf …): die hellen Flächen des Schiffs in der
-// Hauptfarbe, die dunklen in ihrer dunklen Fassung, die bunten Zierflächen in Messing. Mechanik, Glas, Lampen, Schrift, Warnstreifen und
+// Hauptfarbe, die dunklen in ihrer dunklen Fassung, die bunten Zierflächen in der Zierfarbe. Mechanik, Glas, Lampen, Schrift, Warnstreifen und
 // alle Innenräume bleiben, wie sie sind.
 // =====================================================================================
 export interface KLack { n: string; c: string; haupt: [number, number, number]; dunkel: [number, number, number]; zier: [number, number, number] }      // Farben linear
 export const KLACK: Record<string, KLack> = {
-  Salonrot: { n: 'Salonrot', c: '#7a1f28', haupt: [0.3, 0.024, 0.032], dunkel: [0.055, 0.018, 0.02], zier: [0.42, 0.25, 0.08] },
-  Nachtblau: { n: 'Nachtschicht', c: '#1c2a4e', haupt: [0.026, 0.05, 0.145], dunkel: [0.014, 0.018, 0.034], zier: [0.42, 0.25, 0.08] },
+  Neonpink: { n: 'Neonpink', c: '#d0166e', haupt: [0.56, 0.012, 0.18], dunkel: [0.032, 0.012, 0.062], zier: [0.02, 0.52, 0.5] },
+  Nachtblau: { n: 'Nachtschicht', c: '#33208c', haupt: [0.045, 0.024, 0.26], dunkel: [0.012, 0.012, 0.04], zier: [0.78, 0.03, 0.26] },
 };
+KLACK.Salonrot = KLACK.Neonpink;      // Name der ersten Fassung (Testserver): Schiffe, die ihn noch tragen, bekommen den neuen Lack
 export const istKLack = (p: string) => Object.prototype.hasOwnProperty.call(KLACK, p);
 /** Die Krake trägt ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
 export const kLackPasst = (cls: string) => cls !== 'krake';

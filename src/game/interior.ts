@@ -174,6 +174,7 @@ import { aufgabeLabel, aufgabeTalk, aufgabeAbgabe } from './aufgaben';
 import { buildStueck } from '../models/kasinoStuecke';
 import { STUECKE } from './quartier';
 import { spielLabel, spielAct } from './kasinoOrte';
+import { kasinoName, kasinoCrewDazu, kasinoCrewUpdate, kasinoCrewWeg } from './kasinoCrew';
 import { walkGoal } from './wegweiser';
 const WALK_V = 1.5;   // Gehtempo der Leute in den Stationen (m/s)
 // KI-Figur mit Skelett, falls geladen (Händler stehen, Arbeiter laufen); sonst die einfache Figur aus Grundformen
@@ -363,7 +364,7 @@ function build(st: Station) {
   const mGlass = mat(new THREE.MeshStandardMaterial({ color: 0x9ac8e8, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.6, depthWrite: false }));
   const mGreen = mat(std(0x3a7a44, { roughness: 0.9, metalness: 0 }));
 
-  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time;
+  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time; kasinoCrewWeg();
   const stalls: { x: number; z: number; s: number; who: Stand }[] = [];   // Stände mit Personal (für die Besorgungen der Läufer)
   const block = (x0: number, x1: number, z0: number, z1: number) => obstacles.push([Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
 
@@ -648,11 +649,12 @@ function build(st: Station) {
     for (const sp of dk.spots) {
       const svc = sp.tab in TAB_N;      // sonst eine Figur ohne Dienst (Krankenstation, Schmelzmeister): sagt nur ihren Satz
       if (svc && !here.has(sp.tab)) continue;
-      const name = nm.pop() || 'Kim', title = svc ? TAB_N[sp.tab] : sp.titel || 'Krankenstation', line = sp.satz || 'Alles ruhig hier. Wer verletzt ist, legt sich hin und wartet.';
+      const kn = kasinoName(sp.tab), ki = kn ? nm.indexOf(kn) : -1; if (ki >= 0) nm.splice(ki, 1);      // Mannschaft der „Feierabend“: feste Namen
+      const name = kn || nm.pop() || 'Kim', title = svc ? TAB_N[sp.tab] : sp.titel || 'Krankenstation', line = sp.satz || 'Alles ruhig hier. Wer verletzt ist, legt sich hin und wartet.';
       const p = buildPerson(R.pick(suits), R.pick(skins), R.pick(hairs), pal.accent, 'idle', staffModel(name));
       p.g.position.set(sp.x, 0, sp.z); p.g.rotation.y = sp.face; deco.add(p.g);
       const q: Stand = { p, x: sp.x, z: sp.z, face: sp.face, name, span: 1.2, tx: sp.tx, tz: sp.tz };
-      persons.push(q); byTab[sp.tab] = q;
+      persons.push(q); byTab[sp.tab] = q; if (kn) kasinoCrewDazu(sp.tab, p.g);
       labels.push({ p: new THREE.Vector3(sp.x, 2.0, sp.z), text: `${name} · ${title}`, col: pal.css });
       // Figuren ohne Dienst können eine Stationsaufgabe vergeben (aufgaben.ts); sonst sagen sie ihren Satz
       const stId = st.id;
@@ -1777,7 +1779,7 @@ export function updateWalk(dt: number) {
     if (hangarBody) hangarBody.visible = hs;
     for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
-    puppenUpdate(IN.x, IN.z, on, deck.seen);
+    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z);
   }
   // eigene Figur: Außensicht, oder Ich-Sicht mit ganzem Körper (avatar.ts bodyView, seit 2026-11-24)
   const tpOn = SEQ.t < 0 && (VIEW.tp || bodyView());

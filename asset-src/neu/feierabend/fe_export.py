@@ -162,7 +162,7 @@ def build(fname, drop, ratio, far):
             for v in bm.verts:
                 if v.link_faces: v.co += v.normal * 0.006
         ob = to_obj('%s_%s' % (NAME, g.replace('glow:', 'glow_')), bm, gmat(g, srcmat.get(g)))
-        if g.startswith('glow:') or g == 'glas': t = simplify(ob, 0.3 if far else (0.4 if tri(bm) > 1500 else 1.0))
+        if g.startswith('glow:') or g == 'glas': t = simplify(ob, 0.45 if far and tri(bm) > 1500 else 1.0)      # Neonröhren und Leuchtschrift bleiben im Nahmodell unvereinfacht
         elif g in FINE: t = simplify(ob, CFG['schrift'], planar_only=CFG['schrift'] >= 1)
         else: t = simplify(ob, ratio)
         objs.append(ob); total += t
