@@ -85,7 +85,8 @@ export function connect(url = settings.server || defaultUrl()) {
     if (was) radio('SYSTEM', 'Verbindung zum Mehrspieler-Server verloren.');
     netHooks.changed();
     // automatisch neu verbinden, wenn die Verbindung schon einmal stand
-    if (wantOnline && was && retry < 5) { retry++; setTimeout(() => { if (wantOnline && !NET.ws) connect(url); }, 2000 * retry); }
+    // (retry > 0: ein Versuch ist gescheitert, dann stand sie eben nicht; ohne das blieb es beim ersten Versuch)
+    if (wantOnline && (was || retry > 0) && retry < 5) { retry++; setTimeout(() => { if (wantOnline && !NET.ws) connect(url); }, 2000 * retry); }
   };
 }
 export function disconnect(silent = false) {

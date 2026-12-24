@@ -76,7 +76,7 @@ export function empfang(m: any) {
     }
   } else if (m.a === 'tisch') KA.tisch = m.plaetze?.some((s: KPlatz | null) => s?.ich && !s.weg) ? { ...m, t: performance.now() } : null;
   else if (m.a === 'auto') { if (KA.stand) KA.stand.z = { n: KA.stand.z.n + 1, e: KA.stand.z.e + m.e, g: KA.stand.z.g + m.zahl }; kasinoHooks.zug(m); return; }
-  else if (m.a === 'nein') { kasinoHooks.text(String(m.warum || ''), false); }
+  else if (m.a === 'nein') { if (KA.stand) kasinoHooks.text(String(m.warum || ''), false); }      // ohne Stand fragt die Oberfläche gleich noch einmal
   kasinoHooks.neu();
 }
 // Credits nachziehen und die eigenen Schaustücke in den Spielstand übernehmen (dort braucht sie der Hangar und das Quartier, auch ohne Verbindung)

@@ -6,7 +6,7 @@ Casino-Planeten, welche Spiele man spielt, Automaten, wie man das umsetzt.“ Ba
 Gebaut ist die erste spielbare Fassung auf dem Zweig `kasino-feierabend`: das Schiff zum Andocken, ein begehbares Deck, der Automat, Siebzehn und
 Vier, die Markenkasse und der Preisschalter mit sieben Schaustücken. Roulette, Poker und alles Weitere stehen unter „Reihenfolge“.
 
-**Die Regeln für Marken sind ein Vorschlag, dem der Nutzer noch nicht ausdrücklich zugestimmt hat.** Offene Fragen stehen am Ende.
+**Die Regeln für Marken hat der Nutzer am 24.12.2026 bestätigt** („Ja, Regeln passen, bring das Kasino auf test“).
 
 ## Schiff oder Planet?
 
@@ -221,8 +221,10 @@ Im Entwicklungsfenster gespielt: ein- und aussteigen, alle Orte zu Fuß erreichb
 Schaustücke, Lack am Schiff, Overall an der Figur, Stücke im Quartier. Für die echten Marken lief dabei dieselbe Serverlogik im Fenster
 (`KT.probe()` in `scripts/kasinotest.js`). Die gebaute Fassung startet ein neues Spiel.
 
-**Noch offen (24.12.2026): der Lauf mit dem echten Spielserver.** Also anmelden, Marken kaufen, neu laden, Stand noch da, und zwei Fenster am selben
-Tisch. Den Ablauf mit drei Piloten, Trennung und Neustart prüft bisher nur `scripts/kasino-pruefung.mjs` ohne Netz.
+**Lauf mit dem echten Spielserver (24.12.2026):** Konto angelegt, Marken gekauft, Automat und Karten gespielt, Schaustück eingetauscht, Server neu
+gestartet, Seite neu geladen: Marken, Schaustück und Credits stimmten. Zwei Konten am selben Tisch sahen dieselben Karten; wer mitten in der Runde die
+Verbindung verlor, dessen Blatt wurde zu Ende gespielt. Dabei gefunden und behoben: Nach dem Laden konnte die Kasse bei „Einen Moment“ stehen bleiben.
+Noch nicht geprüft: mit Menschen auf zwei Rechnern.
 
 ## Vor einer Veröffentlichung klären
 
@@ -230,8 +232,3 @@ Tisch. Den Ablauf mit drei Piloten, Trennung und Neustart prüft bisher nur `scr
 Veröffentlichung bei der zuständigen Stelle geklärt werden; dieses Dokument ersetzt keine Rechtsauskunft. Bis dahin gehört die Feierabend nur auf den
 Testserver. Als Rückfall ließe sich das Übungsspiel allein ausliefern: keine Kasse, keine Schaustücke.
 
-Fragen an den Nutzer:
-
-1. Passt „Marken nur gegen Schaustücke, nie zurück in Credits“?
-2. Passt das Tageslimit von 200 Marken (1.000 Credits)?
-3. Passt es, dass Piloten ohne Konto nur üben können?

@@ -33,8 +33,9 @@ const uebungBox = () => !KA.stand?.uebung ? '' : `<div class="box"><p class="lb 
   <button data-a="kafrisch" ${KA.stand.m < UEBUNG ? '' : 'disabled'}>Auf ${UEBUNG} auffüllen</button></div>`;
 
 // ---------- Öffnen, Schließen, Pflege ----------
+let gefragt = 0;
 export function kaAuf(t: KaTab, sub?: string) {
-  offen = t; if (sub) tisch = sub;
+  offen = t; if (sub) tisch = sub; gefragt = performance.now();
   kasinoPflege();
   wunsch({ a: 'stand' });
   if (t === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });
@@ -46,6 +47,8 @@ export function kaZu() {
 setInterval(() => {
   if (!offen) return;
   if (kasinoPflege() && offen === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });      // Verbindung weg oder wieder da: am selben Tisch neu hinsetzen
+  // Noch kein Stand: Der Server lehnt ab, solange er nicht weiß, dass man an Bord ist (kurz nach dem Laden oder einer Trennung). Dann nachfragen
+  if (!KA.stand && performance.now() - gefragt > 1200) { gefragt = performance.now(); wunsch({ a: 'stand' }); if (offen === 'ka_tisch') wunsch({ a: 'sitz', id: tisch }); }
   const el = document.getElementById('kaUhr'), T = KA.tisch;
   if (el && T) el.textContent = String(Math.max(0, Math.ceil((T.rest - (performance.now() - T.t)) / 1000)));
 }, 250);
