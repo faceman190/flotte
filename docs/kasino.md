@@ -215,6 +215,15 @@ Deck ändern: `fe_deck.py` anpassen, `blender.exe -b --python fe_lauf.py -- alle
 - Stimmen gibt es nicht, die Geräusche sind einfache Töne.
 - Das Personal trägt die normalen Uniformen, nicht Overall und Weste der Feierabend.
 
+## Was geprüft ist
+
+Im Entwicklungsfenster gespielt: ein- und aussteigen, alle Orte zu Fuß erreichbar, Automat und Kartentisch im Übungsspiel, Kasse, Tageslimit, alle
+Schaustücke, Lack am Schiff, Overall an der Figur, Stücke im Quartier. Für die echten Marken lief dabei dieselbe Serverlogik im Fenster
+(`KT.probe()` in `scripts/kasinotest.js`). Die gebaute Fassung startet ein neues Spiel.
+
+**Noch offen (24.12.2026): der Lauf mit dem echten Spielserver.** Also anmelden, Marken kaufen, neu laden, Stand noch da, und zwei Fenster am selben
+Tisch. Den Ablauf mit drei Piloten, Trennung und Neustart prüft bisher nur `scripts/kasino-pruefung.mjs` ohne Netz.
+
 ## Vor einer Veröffentlichung klären
 
 **Altersfreigabe (USK, PEGI und Regeln der Läden).** Ein Kasino mit Spielwährung kann die Einstufung anheben, auch ohne echtes Geld. Das muss vor der
