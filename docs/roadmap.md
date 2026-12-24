@@ -37,6 +37,8 @@ Reihenfolge ist mein Vorschlag. Die Spalte „Stand“ sagt, woher ich es weiß:
 
 - **Rennen** (`docs/rennen.md`, 24.12.): Ringparcours im All und acht Buggystrecken auf Planeten, allein oder zusammen, mit Bestenlisten und Geist. Gebaut und auf test.
 
+- **Kasino-Schiff „Feierabend“** (`docs/kasino.md`, 24.12.): Regeln bestätigt, auf test. Vor einer Veröffentlichung die Altersfreigabe (USK) klären.
+
 ## Danach
 
 Größere Brocken, die auf den Meilenstein folgen. Reihenfolge offen.
@@ -51,7 +53,7 @@ Größere Brocken, die auf den Meilenstein folgen. Reihenfolge offen.
 
 ## Später
 
-- **Die Welt als Treffpunkt** (`docs/konzept-feierabend.md`, Entwurf vom 24.12.; Rennen sind gebaut, am Kasino wird gearbeitet, der Rest ist nicht freigegeben): Rennen, Freizeitschiff mit Kasino, Gesten, Ereignisse, große Suche. Stufe 1 „Rennabend“ ist klein genug, um früher zu kommen.
+- **Die Welt als Treffpunkt** (`docs/konzept-feierabend.md`, Entwurf vom 24.12.; Rennen und Kasino-Schiff sind gebaut und auf test, der Rest ist nicht freigegeben): Rennen, Freizeitschiff mit Kasino, Gesten, Ereignisse, große Suche. Stufe 1 „Rennabend“ ist klein genug, um früher zu kommen.
 - Weitere große Sektoren (bisher ist nur Heimstatt 60 km groß)
 - Städte aus dem Hochhaus-Baukasten (liegt nur in Blender vor)
 - Gelände mit ausgewaschenen Höhenkarten statt der heutigen Form

@@ -935,7 +935,7 @@ export function enterInterior(st: Station, mode: boolean | 'city' = false) {
     say('SYSTEM', `Promenade von ${st.name}. Dein Schiff steht im Hangar.`);
   } else {
     if (!noSeq) beginSeq(-1, grossesSchiff() ? 7.5 : 4.5, null);   // Landung: das Schiff kommt durchs Tor herein und setzt auf
-    say('SYSTEM', deck?.ebenen ? `Willkommen auf ${st.name}. Durch die Schleuse an der Rückwand geht es zu den Aufzügen: Deck 3 und Quartiere.` : deck ? `Willkommen auf ${st.name}. Durch die Schleuse an der Rückwand geht es auf ${deck.name === 'Deck 3' ? 'Deck 3' : 'das ' + deck.name}.` : `Willkommen auf ${st.name}. Folge dem Korridor zur ${PAL[kind].hall}.`);
+    say('SYSTEM', st.id === 'feierabend' ? 'Willkommen an Bord der „Feierabend“. Durch die Schleuse an der Rückwand geht es auf die Promenade.' : deck?.ebenen ? `Willkommen auf ${st.name}. Durch die Schleuse an der Rückwand geht es zu den Aufzügen: Deck 3 und Quartiere.` : deck ? `Willkommen auf ${st.name}. Durch die Schleuse an der Rückwand geht es auf ${deck.name === 'Deck 3' ? 'Deck 3' : 'das ' + deck.name}.` : `Willkommen auf ${st.name}. Folge dem Korridor zur ${PAL[kind].hall}.`);
   }
   // Stadt: Tür am Ende der Promenade hinaus auf den Marktplatz
   if ((st.def as any).city && !onFoot) {
@@ -2144,7 +2144,7 @@ export function drawWalkHUD() {
   // Aufforderung (seit Alpha 1.54 dieselbe wie auf Planeten und in Minen, ui/footHud.ts)
   if (IN.target) drawPrompt(IN.target.label(), pal.css, H * 0.66);
   // Ort oben in der Mitte statt des Kastens oben links (Credits und Fracht stehen an den Terminals und im Flottenband)
-  drawPlaceLine(title && IN.area ? `${title} · ${IN.area}` : title || IN.area);
+  drawPlaceLine(title && IN.area ? `${title} · ${IN.area === title ? 'Promenade' : IN.area}` : title || IN.area);
   drawBubble(W, H);
   // Gesprochenes
   if (IN.say.t > 0) {
