@@ -65,6 +65,8 @@ export interface GearDef {
   bolt?: string;                                   // Waffenmodul: eigenes Geschoss der Bordkanonen (game/bolts.ts, BOLTS)
   immer?: boolean;                                 // im Laden jeder Station (sonst entscheidet ein Würfel je Station)
   img?: string;                                    // eigenes Bild statt des Bildbogens (Schlüssel in den Texturen: aus_…, gerendert aus dem echten Modell von scripts/build-itembilder.mjs)
+  ton?: [number, number, number];                  // Farbton des Teils an der Figur: Faktoren auf sein Bild (Kleidung der „Feierabend“)
+  kasino?: boolean;                                // nur am Preisschalter der „Feierabend“ (docs/kasino.md)
   teil?: string;                                   // Modell an der Spielerfigur: Ausrüstungsteil aus dem Paket „Spielcharakter“ (game/figur.ts, z. B. helm_01)
   vakuum?: boolean;                                // Helm oder Anzug ist druckdicht: nötig für den Außenbordeinsatz (game/eva.ts)
   duesen?: boolean;                                // Rucksack mit Kaltgasdüsen: freies Fliegen im Außenbordeinsatz (game/eva.ts)
@@ -88,6 +90,9 @@ export const GEAR = {
   hand_takt: { n: 'Taktische Handschuhe', kind: 'handschuh', rar: 0, val: 180, desc: 'Verstärkte Knöchel, griffige Handfläche.', st: { schutz: 2 }, shop: 0, immer: true, teil: 'handschuh_01', img: 'aus_handschuh_01' },
   stiefel_kampf: { n: 'Kampfstiefel', kind: 'stiefel', rar: 0, val: 260, desc: 'Schwere Schnürstiefel mit dicker Sohle.', st: { schutz: 3 }, shop: 0, immer: true, teil: 'stiefel_01', img: 'aus_stiefel_01' },
   stiefel_raum: { n: 'Raumstiefel', kind: 'stiefel', rar: 1, val: 780, desc: 'Olivfarbene Stiefel mit harter Schale und Magnetsohle.', st: { schutz: 5, tempo: 2 }, shop: 0, immer: true, teil: 'stiefel_02', img: 'aus_stiefel_02' },
+  // ----- Schaustücke der „Feierabend“ (docs/kasino.md): reine Kleidung ohne Werte, nur für Marken -----
+  anzug_feierabend: { n: 'Bordoverall „Feierabend“', kind: 'anzug', rar: 1, val: 0, desc: 'Weinroter Overall der Decksmannschaft auf der „Feierabend“. Reine Kleidung ohne Schutz.', teil: 'overall_01', img: 'aus_overall_01', ton: [3.8, 0.7, 0.78], kasino: true },
+  weste_feierabend: { n: 'Geberweste', kind: 'weste', rar: 1, val: 0, desc: 'Dunkelrote Weste der Leute am Kartentisch. Die Platten sind draußen, sie schützt nicht.', teil: 'weste_01', img: 'aus_weste_01', ton: [2.7, 0.5, 0.54], kasino: true },
   // ----- Ältere Anzüge: nicht mehr im Laden, nur noch als Fund oder aus alten Spielständen -----
   anzug_overall: { n: 'Bordoverall', kind: 'anzug', rar: 0, val: 90, desc: 'Der Overall, den früher jeder Pilot der Crew bekam.', st: { schutz: 3 }, teil: 'overall_01' },
   anzug_druck: { n: 'Druckanzug', kind: 'anzug', rar: 1, val: 650, desc: 'Dicht, gefüttert, für Arbeiten im Vakuum.', st: { schutz: 12 }, teil: 'overall_02', vakuum: true },
@@ -187,6 +192,6 @@ export const GEAR = {
   sy_herz: { n: 'Herz der Flotte', kind: 'schiffssystem', rar: 3, val: 20000, desc: 'Der Reaktor des Flaggschiffs. Alles an Bord läuft damit besser.', st: { s_cargo: 30, s_laser: 30, s_scan: 30 } },
 } satisfies Record<string, GearDef>;
 export type GearId = keyof typeof GEAR;
-export const GEAR_IDS = Object.keys(GEAR) as GearId[];
+export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
 export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id];
 export const slotKind = (s: GearSlot): GearKind => (s === 'modul1' || s === 'modul2' ? 'modul' : s);

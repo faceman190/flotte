@@ -22,7 +22,7 @@ export const PLAETZE: Platz[] = ['helm', 'weste', 'overall', 'handschuh', 'stief
 /** Was eine Figur trägt: Nummer der Figur und je Platz die Kennung eines Teils (helm_01, overall_02 …) */
 // gesicht: Code aus dem Gesichts-Editor (data/gesicht.ts). Ist er gesetzt, gilt er statt der Figur: Unteranzug-Körper, MetaHuman-Kopf mit den
 // Reglern, gewählte Haare; Haut (auch der Hände), Iris und Haarfarbe bekommt jede Figur in eigenen Materialien.
-export interface Tracht { figur: number; teile: Partial<Record<Platz, string>>; puppe?: boolean; gesicht?: string | null }      // puppe: Schaupuppe im Laden (Körper in Puppengrau, ohne Haare; schaupuppe.ts)
+export interface Tracht { figur: number; teile: Partial<Record<Platz, string>>; ton?: Partial<Record<Platz, [number, number, number]>>; puppe?: boolean; gesicht?: string | null }      // ton: eingefärbtes Teil (gear.ts ton)   // puppe: Schaupuppe im Laden (Körper in Puppengrau, ohne Haare; schaupuppe.ts)
 let PUPPE_MAT: THREE.MeshStandardMaterial | null = null;
 const puppeMat = () => (PUPPE_MAT ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x777a7c, roughness: 0.52, metalness: 0 }), { name: 'Schaupuppe', envMapIntensity: 0.3 }));
 export const TEIL_PLATZ = FIGUR_TEILE.teile as Record<string, Platz>;
@@ -215,18 +215,18 @@ export class Figur {
     const def = g ? { id: 'g', teile: [...GESICHT_KOERPER, ...haare] as KoerperTeil[] }
       : t.figur ? figurDef(t.figur) : { id: 0, teile: [] as KoerperTeil[] };      // 0: kein Körper, nur die Teile (Ansicht im Laden)
     const teile = PLAETZE.map(p => [p, t.teile[p]] as const).filter(x => x[1] && TEIL_PLATZ[x[1]!] === x[0]) as [Platz, string][];
-    const key = def.id + '|' + haare.map(h => h.f).join(',') + '|' + teile.map(x => x[1]).join(',') + (pu ? '|p' : '');
+    const key = def.id + '|' + haare.map(h => h.f).join(',') + '|' + teile.map(x => x[1] + (t.ton?.[x[0]] ? '*' + t.ton[x[0]] : '')).join(',') + (pu ? '|p' : '');
     if (key === this.key) return;
     this.key = key; this.fertig = false;
     const gen = ++this.gen;
-    const want = [...def.teile.map(k => ({ f: k.f, weg: k.weg || null, nur: k.nur || null })), ...teile.map(x => ({ f: teilDatei(x[1]), weg: null as Record<string, string> | null, nur: null as string[] | null }))]
-      .map(w => ({ ...w, wk: JSON.stringify(w.weg) + (pu ? 'P' : '') + (g ? 'G' : '') }));
+    const want = [...def.teile.map(k => ({ f: k.f, weg: k.weg || null, nur: k.nur || null })), ...teile.map(x => ({ f: teilDatei(x[1]), weg: null as Record<string, string> | null, nur: null as string[] | null, ton: t.ton?.[x[0]] }))]
+      .map(w => ({ ...w, wk: JSON.stringify(w.weg) + (pu ? 'P' : '') + (g ? 'G' : '') + ((w as any).ton ? '*' + (w as any).ton : ''), ton: (w as any).ton as [number, number, number] | undefined }));
     const got = want.map(w => holen(w.f));
     Promise.all(got.map(c => c.p)).then(async ds => {
       if (gen !== this.gen) { for (const w of want) lassen(w.f); return; }      // inzwischen etwas anderes gewünscht
       // Neue Netze bauen (noch nicht angehängt). Mit vorwaermen hängen sie dafür kurz in einer unsichtbaren Gruppe an der Figur.
       const neu: Inst[] = [], vorhanden = new Set(this.inst.map(i => i.file + i.wk));
-      want.forEach((w, k) => { const d = ds[k]; if (d && !vorhanden.has(w.f + w.wk)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) { const i = this.make(w.f, w.wk, n, w.weg?.[n.name] || null, pu, !!g); if (i) neu.push(i); } });
+      want.forEach((w, k) => { const d = ds[k]; if (d && !vorhanden.has(w.f + w.wk)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) { const i = this.make(w.f, w.wk, n, w.weg?.[n.name] || null, pu, !!g, w.ton); if (i) neu.push(i); } });
       if (this.vorwaermen && neu.length) {
         const tmp = new THREE.Group(); tmp.visible = false;
         for (const i of neu) tmp.add(i.mesh);
@@ -250,7 +250,7 @@ export class Figur {
     });
   }
   // ein Netz für diese Figur bauen (noch nicht an der Figur): null, wenn es nicht passt oder hier nicht gebraucht wird
-  private make(file: string, wk: string, n: Netz, weg: string | null, puppe = false, gesicht = false): Inst | null {
+  private make(file: string, wk: string, n: Netz, weg: string | null, puppe = false, gesicht = false, ton?: [number, number, number]): Inst | null {
     if (puppe && n.name === 'haare') return null;
     let geo = n.geo, base: Inst['base'] = null;
     if (n.koerper || n.name === 'haare') {
@@ -273,6 +273,10 @@ export class Figur {
         else if (file.startsWith('lazy/Gesicht_haar')) this.haarMats.push(m1 as THREE.MeshStandardMaterial);
         return m1;
       };
+      mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
+    }
+    if (ton) {      // eingefärbtes Kleidungsstück: eigenes Material, Bilder bleiben geteilt
+      const ein = (m0: THREE.Material) => { const m1 = m0.clone() as THREE.MeshStandardMaterial; m1.color.multiply(new THREE.Color().setRGB(ton[0], ton[1], ton[2])); eigen.push(m1); return m1; };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
     }
     const m = new THREE.SkinnedMesh(geo, mat);

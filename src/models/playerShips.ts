@@ -5,6 +5,7 @@ import { mesh, alongZ } from './helpers';
 import { buildFighter, GM, DK, LT, CIV, MK } from './ships';
 import { SHIPS, type ShipId } from '../data/ships';
 import { hasModel, modelInstance, type Paint } from './gltfShips';
+import { istKLack, lackieren, kLackPasst } from './kasinoLack';
 
 // Einheitliche Beschreibung eines steuerbaren Schiffsmodells (Bug zeigt nach -Z)
 export interface ShipModel {
@@ -89,6 +90,7 @@ function elster(): ShipModel {
 // Schiff aus einem glTF-Modell: Triebwerke, Waffen und Laser werden aus den Abmessungen abgeleitet
 function gltfShip(cls: ShipId, paint: Paint): ShipModel {
   const c = SHIPS[cls], m = modelInstance(c.model, c.len, paint), g = new THREE.Group(), glows: THREE.Sprite[] = [], navs: THREE.Sprite[] = [], drones: THREE.Group[] = [];
+  if (istKLack(paint) && kLackPasst(cls)) lackieren(m.obj, paint);      // Lacke der „Feierabend“
   g.add(m.obj);
   const { w, h, l } = m, rear = l * 0.5, front = -l * 0.5;
   const ex = w * 0.1;

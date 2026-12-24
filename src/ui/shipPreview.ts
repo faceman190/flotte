@@ -36,12 +36,12 @@ export function showModel(canvas: HTMLCanvasElement | null, key: string, build: 
   if (!t0) t0 = performance.now();
   last = 0; prePass.fn = draw;
 }
-export function showShip(canvas: HTMLCanvasElement | null, cls: ShipId) {
+export function showShip(canvas: HTMLCanvasElement | null, cls: ShipId, lack = '') {      // lack: Schiffslack der „Feierabend“ (kasinoLack.ts)
   if (!canvas) { hideShip(); return; }
   cv = canvas; pending = null;
-  let m = cache.get(cls);
+  let m = cache.get(cls + lack);
   if (!m) {
-    const b = buildShipModel(cls);
+    const b = buildShipModel(cls, (lack || undefined) as any);
     for (const s of [...b.glows, ...b.navs]) s.visible = false;
     b.shield.visible = false;
     // Maß nehmen nur an sichtbaren Flächen: Schildkugel und Leuchtpunkte sind weit größer als der Rumpf
@@ -55,7 +55,7 @@ export function showShip(canvas: HTMLCanvasElement | null, cls: ShipId) {
     });
     const sph = box.getBoundingSphere(new THREE.Sphere());
     m = { g: b.g, r: Math.max(1, sph.radius), c: sph.center.clone() };
-    cache.set(cls, m);
+    cache.set(cls + lack, m);
   }
   if (cur !== m) { if (cur) pivot.remove(cur.g); cur = m; m.g.position.copy(m.c).multiplyScalar(-1); pivot.add(m.g); }
   if (!t0) t0 = performance.now();
