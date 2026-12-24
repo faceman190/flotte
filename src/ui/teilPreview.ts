@@ -86,7 +86,7 @@ function draw() {
     puppe('teil');
     const p = pp.teil, teil = d.teil!;
     if (p) {
-      p.fig.setzen({ figur: 0, teile: { [TEIL_PLATZ[teil]]: teil } });
+      p.fig.setzen({ figur: 0, teile: { [TEIL_PLATZ[teil]]: teil }, ...(d.ton ? { ton: { [TEIL_PLATZ[teil]]: d.ton } } : {}) });
       if (boxFor !== teil) { boxFor = teil; box = null; teilBox(teil).then(b => { if (boxFor === teil) box = b; }); }
       if (p.fig.fertig && box) { p.root.visible = true; ready = true; box.getBoundingSphere(_s); _c.copy(_s.center); r = _s.radius * 0.9; }
     }

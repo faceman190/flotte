@@ -64,6 +64,9 @@ export const SECTORS: SectorDef[] = [
       // Pumpwerk am Reifschleier (Phase 3, 24.11.2026): zweite Gildestation, schmilzt Eis. Am Rand des Eisfelds auf der Seite zur Bastion, Tor zur Bastion
       // (src/models/pumpwerk.ts, PUMPWERK_YAW in world.ts). Kauft Eis gut an, Helium ab Lager günstig.
       { id: 'pumpwerk', kind: 'station', name: 'Pumpwerk Reifschleier', pos: [24600, -60, 9460], prices: { eis: 1.3, helium: 0.9 }, gilde: true, no: ['ausruester', 'werft', 'werkstatt'] },
+      // Spielschiff „Feierabend“ (docs/kasino.md): umgebautes Passagierschiff mit Spieldeck, Markenkasse und Bar. Kein Handel, keine Aufträge: Hierher kommt man
+      // zum Ausruhen. Rund 12 km südwestlich der Bastion, abseits der Ankerbucht und der Felder; das Tor zeigt zur Bastion (src/models/feierabend.ts).
+      { id: 'feierabend', kind: 'station', name: 'Feierabend', pos: [-9200, 260, 7600], prices: {}, no: ['markt', 'ausruester', 'auftraege', 'missionen', 'lager', 'werft', 'werkstatt'] },
     ],
     fields: [{ kind: 'metal', pos: [-1700, 0, 22500], r: 2500, n: 110 }, { kind: 'ice', pos: [26000, -100, 10000], r: 1100, n: 34 }],
   },

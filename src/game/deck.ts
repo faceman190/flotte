@@ -36,6 +36,7 @@ interface DeckJson {
   masse?: { wand?: number; tuer?: number; tuerSicht?: number; schott?: number[]; eck?: number; decke?: number[]; spot?: number[] };
   typ?: string; licht2?: [string, string];      // typ 'rund': Rundhalle (seit 2026-11-19), eigene Daten (RundJson), kein Zellraster
   fenster?: number[][][];      // Fensterwände zwischen zwei Räumen (Zellpaare, seit 2026-11-24 im Pumpwerk): Die Sichtprüfung sieht hindurch
+  stellen?: { art: string; x: number; y: number; tx: number; ty: number }[];      // Bedienstellen ohne Personal (Automaten der „Feierabend“, docs/kasino.md): Gerät und Stehplatz
   hoch?: Record<string, number>;      // Räume mit eigener Deckenhöhe (Buchstabe → m, Schmelzhalle des Pumpwerks): Kamera und Sprung reichen höher
 }
 // Rundhalle (asset-src/neu/bastion/rh_spiel.py, docs/rundhalle.md): Laufflächen und Standflächen als Vielecke, Orte mit Deckenhöhe; alles in
@@ -69,7 +70,7 @@ export interface DeckQuartier {
   tisch: [number, number]; fenster: [number, number]; schild: { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number };
   monitor: { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; tilt: number } | null;
   karte: { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; tilt: number } | null;
-  schiffe: [number, number, number][]; funde: [number, number, number][]; halle: { aufzug: [number, number]; ankunft: [number, number, number] };
+  schiffe: [number, number, number][]; funde: [number, number, number][]; stuecke: [number, number, number][]; halle: { aufzug: [number, number]; ankunft: [number, number, number] };
   drin: (x: number, z: number) => boolean;
 }
 /** Schaupuppe im Laden (Innenraum-Koordinaten): Standort, Höhe des Sockels, Drehung der Figur, getragene Teile */
@@ -78,6 +79,7 @@ export interface DeckSpot { tab: string; x: number; z: number; face: number; tx:
 export interface DeckNode { x: number; z: number; stop: null | { face: number; t: [number, number]; p: number; who: string | null } }
 export interface Deck {
   group: THREE.Group; rects: Rect[]; blocks: Rect[]; spots: DeckSpot[]; routes: DeckNode[][]; chats: [number, number, number][];
+  stellen?: { art: string; x: number; z: number; tx: number; tz: number }[];      // Bedienstellen ohne Personal (Automaten der „Feierabend“)
   map: { x: number; z: number }; name: string; inside: (z: number) => boolean; area: (x: number, z: number) => string; ceil: (x: number, z: number) => number;
   update: (x: number, z: number) => void; view: (x: number, z: number) => void; way: (off: number) => number[][]; tris: number;
   seen: (x: number, z: number, eb?: string) => boolean; hangarSeen: () => boolean;      // eb: Ebene der Figur, wenn sie in der Vorhalle steht (ohne Angabe Deck 3, '*' = jede)
@@ -122,7 +124,7 @@ const LMCAP = { value: 1 }, LMSHADE = { value: 0 }, LMSPEC = { value: 1 };      
 // in die dessen Modell nicht passt, nimmt das alte Hüttendeck aus dem Bastion-Baukasten.
 // Bastion seit 2026-11-19: Rundhalle (nur Daten, ganz im Lichtraum 2); ohne deren Dateien (Artifact-Fassung) das alte Deck 3 nach Plan D
 // Pumpwerk Reifschleier seit 2026-11-24: Deck aus dem Eiswerk-Baukasten (asset-src/neu/eiswerk, docs/eiswerk-baukasten.md), ganz im Lichtraum 2
-const DECKS: Record<string, [string, string][]> = { bastion: [['deck_bastion4', ''], ['deck_rund', ''], ['deck_bastion', 'BastionDeck']], eisenkrone: [['deck_huette_ek', ''], ['deck_eisenkrone', 'EisenkroneDeck']], pumpwerk: [['deck_pumpwerk', '']] };
+const DECKS: Record<string, [string, string][]> = { bastion: [['deck_bastion4', ''], ['deck_rund', ''], ['deck_bastion', 'BastionDeck']], eisenkrone: [['deck_huette_ek', ''], ['deck_eisenkrone', 'EisenkroneDeck']], pumpwerk: [['deck_pumpwerk', '']], feierabend: [['deck_feierabend', '']] };
 const LOADED: Record<string, { data: DeckJson; parts: Record<string, Part[]>; neu: boolean; anbau?: AnbauJson }> = {}, LOADING: Record<string, Promise<boolean>> = {};
 function pickDeck(id: string): [string, string, boolean] | null {
   const W = window as any;
@@ -263,7 +265,7 @@ async function lmMaterials(prefix: string) {
 // die Marke „schmaler Streifen“ (Fase an einer Kante: dort sitzt der Kantenabrieb).
 interface L2Mat { kind: string; fern?: number; col?: number[]; metal?: number; rough?: number; var?: number; rvar?: number; scale?: number; emit?: number[] | null; es?: number; grime?: boolean; wear?: number; bump?: number; bscale?: number; streak?: number; studs?: boolean; stripes?: boolean; a?: number[]; c?: number[]; duty?: number; dir?: string; k?: number; spot?: boolean }
 interface L2Json { raeume: { name: string; zellen: number[][]; lit: string }[]; mats: Record<string, L2Mat> }
-const LICHT2: Record<string, [string, string][]> = { bastion: [['lichtraum2_bastion', 'Lichtraum2Bastion']], eisenkrone: [['lichtraum2_huette_ek', 'Lichtraum2HuetteEk']], pumpwerk: [['lichtraum2_pumpwerk', 'Lichtraum2Pumpwerk']] };
+const LICHT2: Record<string, [string, string][]> = { bastion: [['lichtraum2_bastion', 'Lichtraum2Bastion']], eisenkrone: [['lichtraum2_huette_ek', 'Lichtraum2HuetteEk']], pumpwerk: [['lichtraum2_pumpwerk', 'Lichtraum2Pumpwerk']], feierabend: [['lichtraum2_feierabend', 'Lichtraum2Feierabend']] };
 // Seit Alpha 1.31 teilen sich die Materialien wenige Shader: Ihre Angaben sind Uniformen, keine festen Zahlen im Quelltext. Vorher hatte
 // jedes der 49 Materialien einen eigenen Shader, und jeder kostete beim ersten Anblick bis zu einer halben Sekunde Übersetzen (mal zwei:
 // einmal für das Bild, einmal für die Aufnahme der Raumspiegelung). Jetzt sind es drei für beleuchtete Flächen (einfach, mit Schraffur,
@@ -1041,7 +1043,7 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   };
   return {
     route,
-    group, rects, blocks, spots, routes, chats, tris, map: { x: gx(D.karte_xy[1]), z: gz(D.karte_xy[0]) }, name: D.ort.G,
+    group, rects, blocks, spots, routes, chats, tris, map: { x: gx(D.karte_xy[1]), z: gz(D.karte_xy[0]) }, name: D.ort.G, stellen: D.stellen?.map(s => ({ art: s.art, x: gx(s.y), z: gz(s.x), tx: gx(s.ty), tz: gz(s.tx) })),
     inside: (z: number) => z < hz0 - 0.2 && z > zMin,
     area: (x, z) => D.ort[up(cellCh(x, z))] || D.ort.G,
     ceil: (x, z) => { const ch = cellCh(x, z); return isG(ch) ? MS.decke[0] : D.hoch?.[up(ch)] ? D.hoch[up(ch)] - 1.4 : MS.decke[1]; },
@@ -1248,6 +1250,7 @@ function buildRund(id: string, D: RundJson, hz0: number): Deck {
       karte: Q.karte ? { x: gx(Q.karte[1]), y: Q.karte[2], z: gz(Q.karte[0]), nx: -Q.karte[4], nz: -Q.karte[3], w: Q.karte[5], h: Q.karte[6], tilt: Q.karte[7] } : null,
       monitor: Q.monitor ? { x: gx(Q.monitor[1]), y: Q.monitor[2], z: gz(Q.monitor[0]), nx: -Q.monitor[4], nz: -Q.monitor[3], w: Q.monitor[5], h: Q.monitor[6], tilt: Q.monitor[7] } : null,
       schiffe: Q.schiffe.map(p => [gx(p[1]), p[2], gz(p[0])] as [number, number, number]), funde: Q.funde.map(p => [gx(p[1]), p[2], gz(p[0])] as [number, number, number]),
+      stuecke: [[-2.4, 151.97, 1.305], [-1.18, 152.17, 1.94], [-2.05, 151.97, 1.305]].map(p => [gx(p[1]), p[2], gz(p[0])] as [number, number, number]),      // Marke und Glocke im Regal, Blatt an der Wand
       halle: D.aufzug?.kabine ? { aufzug: pt(hz), get ankunft(): [number, number, number] { return [...pt(hz), kabinenBlick()]; } } : { aufzug: pt(hz), ankunft: [...pt([hz[0] + Math.cos(fw) * 0.6, hz[1] + Math.sin(fw) * 0.6]), fw] },
       drin: (x, z) => { const [px, py] = toPlan(x, z); return inQ(px, py); },
     };

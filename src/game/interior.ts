@@ -171,6 +171,9 @@ function mat<T extends THREE.Material>(m: T) { disposables.push(m); if ((m as an
 
 import { gearFactor, shipMods } from './inventory';
 import { aufgabeLabel, aufgabeTalk, aufgabeAbgabe } from './aufgaben';
+import { buildStueck } from '../models/kasinoStuecke';
+import { STUECKE } from './quartier';
+import { spielLabel, spielAct } from './kasinoOrte';
 import { walkGoal } from './wegweiser';
 const WALK_V = 1.5;   // Gehtempo der Leute in den Stationen (m/s)
 // KI-Figur mit Skelett, falls geladen (Händler stehen, Arbeiter laufen); sonst die einfache Figur aus Grundformen
@@ -653,8 +656,10 @@ function build(st: Station) {
       labels.push({ p: new THREE.Vector3(sp.x, 2.0, sp.z), text: `${name} · ${title}`, col: pal.css });
       // Figuren ohne Dienst können eine Stationsaufgabe vergeben (aufgaben.ts); sonst sagen sie ihren Satz
       const stId = st.id;
-      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (svc ? null : aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`, act: svc ? () => talk(name, sp.tab) : () => { if (!aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
+      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (svc ? null : spielLabel(sp.tab, name) || aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`, act: svc ? () => talk(name, sp.tab) : () => { if (!spielAct(sp.tab, name) && !aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
     }
+    // Bedienstellen ohne Personal: die Automaten der „Feierabend“ (kasinoOrte.ts)
+    for (const s of dk.stellen || []) inters.push({ x: s.tx, z: s.tz, r: 1.15, label: () => spielLabel('ka_' + s.art, ''), act: () => { spielAct('ka_' + s.art, ''); } });
     labels.push({ p: new THREE.Vector3(dk.map.x, 2.7, dk.map.z), text: 'Galaxiekarte', col: '#7cc4ff' });
     inters.push({ x: dk.map.x, z: dk.map.z, r: 2.6, label: () => 'Galaxiekarte öffnen', act: () => interiorHooks.openMap() });
     dk.routes.forEach((rt, i) => {
@@ -1192,6 +1197,8 @@ function quartierDeko(d: QDeko | null) {
     ft.position.set(slot[0], slot[1] + 0.01, slot[2]);
     qDeko!.add(kr, ft);
   });
+  // Schaustücke der „Feierabend“ (models/kasinoStuecke.ts): Marke und Glocke im Regal, das Blatt an der Wand daneben
+  for (const id of d.stuecke || []) { const m = buildStueck(id), slot = qQ.stuecke[STUECKE.indexOf(id)]; if (m && slot) { m.position.set(slot[0], slot[1], slot[2]); m.rotation.y = Math.PI / 2; qDeko.add(m); } }
 }
 function quartierSetzen(owner: string, deko: QDeko | null) {
   QS.in = !!owner; QS.owner = owner; QS.deko = owner ? deko : null;

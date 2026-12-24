@@ -19,6 +19,7 @@ import { buildModelStation, buildCarrierModel, buildBaseModel, baseLoaded, loadB
 import { SHARED } from './shared';
 import { buildEisenkrone, eisenkroneReady, loadEisenkrone } from '../models/eisenkrone';
 import { buildPumpwerk, pumpwerkBereit, pumpwerkLaden } from '../models/pumpwerk';
+import { buildFeierabend, feierabendBereit, feierabendLaden } from '../models/feierabend';
 
 // ---------------- Typen der Sektor-Objekte ----------------
 export interface Station {
@@ -364,6 +365,7 @@ export function dropPick(x: number, y: number, z: number, k: ItemId, amt: number
 const Y = new THREE.Vector3(0, 1, 0);
 // Eisenkrone: Das Hangartor (im Modell +X) zeigt schräg zur Bastion, die Erzannahme am anderen Ende zum Metallfeld
 const PUMPWERK_YAW = Math.PI - Math.atan2(9460, 24600);   // Hangartor (Modell +X) zur Bastion
+const FEIERABEND_YAW = Math.PI - Math.atan2(7600, -9200);   // Hangartor (Modell +X) zur Bastion
 const EISENKRONE_YAW = 0.869;   // seit Alpha 1.50 (Eisenkrone 20 km südlich der Bastion): 0.455 + 0.414, damit das Tor wie früher schräg zur Bastion zeigt
 export function addStation(sd: StationDef, yaw: number) {
   let model: any;
@@ -407,9 +409,19 @@ export function addStation(sd: StationDef, yaw: number) {
       addStation(sd, yaw);
     });
   }
+  if (sd.id === 'feierabend' && !feierabendBereit()) {
+    // Spielschiff (docs/kasino.md): ebenso erst die übliche Station, dann das eigene Modell
+    feierabendLaden().then(ok => {
+      const i = world.stations.findIndex(s => s.id === sd.id);
+      if (!ok || i < 0 || world.def?.id !== 'heimstatt' || G.dockedAt === world.stations[i]) return;
+      const old = world.stations[i]; scene.remove(old.mesh); world.stations.splice(i, 1);
+      addStation(sd, yaw);
+    });
+  }
   if (sd.city) model = buildCityModel(sd.city);
   else if (sd.id === 'eisenkrone' && (model = buildEisenkrone())) yaw = EISENKRONE_YAW;
   else if (sd.id === 'pumpwerk' && (model = buildPumpwerk())) yaw = PUMPWERK_YAW;
+  else if (sd.id === 'feierabend' && (model = buildFeierabend())) yaw = FEIERABEND_YAW;
   else if (sd.kind === 'carrier') {
     // neues Modell aus Blender, falls geladen; sonst die frühere Bastion aus Grundformen
     model = buildCarrierModel();

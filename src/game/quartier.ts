@@ -10,7 +10,7 @@ import { P } from './state';
 import { gearDef } from '../data/gear';
 import { SHIPS, type ShipId } from '../data/ships';
 
-export interface QDeko { nr: number; name: string; schiffe: string[]; funde: string[]; legenden: string[] }
+export interface QDeko { nr: number; name: string; schiffe: string[]; funde: string[]; legenden: string[]; stuecke?: string[] }      // stuecke: Schaustücke der „Feierabend“ (docs/kasino.md)
 export interface QEinladung { von: string; id: number; deko: QDeko; t: number }
 export type QMode = 'aufzug' | 'schirm' | 'regal' | 'bucht';      // bucht: Buchtenwahl im Hangar (hangarbucht.ts)
 export const QPREIS = 2500;
@@ -39,6 +39,7 @@ export const nrText = (nr: number) => `Q-${nr}`;
 // Ort im Netz: Mitspieler sieht man nur im selben Quartier (oder beide auf Deck 3)
 export const ortKennung = (station: string) => station + (QS.in && QS.owner ? '#q:' + QS.owner : buchtKennung());      // im Hangar: die Bucht (hangarbucht.ts)
 
+export const STUECKE = ['q_marke', 'q_blatt', 'q_glocke'];
 const FUND = ['fund_k_ferrit', 'fund_k_iridium', 'fund_k_erden', 'fund_k_titan', 'fund_k_kupfer', 'fund_k_eisen', 'fund_k_eis'];
 export function funde(): Record<string, number> {
   const n: Record<string, number> = {};
@@ -52,7 +53,7 @@ export function schiffe(): ShipId[] {
 }
 export function eigeneDeko(): QDeko {
   const f = funde();
-  return { nr: P.quartier?.nr || quartierNr(P.name), name: P.name, schiffe: schiffe().slice(0, 4), funde: FUND.filter(k => f[k]).slice(0, 5), legenden: (P.legends || []).slice(0, 8) };
+  return { nr: P.quartier?.nr || quartierNr(P.name), name: P.name, schiffe: schiffe().slice(0, 4), funde: FUND.filter(k => f[k]).slice(0, 5), legenden: (P.legends || []).slice(0, 8), stuecke: STUECKE.filter(k => P.kasino?.st.includes(k)) };
 }
 export function mieten(): string {
   if (P.quartier) return 'Du hast schon ein Quartier.';
@@ -72,7 +73,7 @@ export function dekoAusNetz(d: any, name: string): QDeko | null {
   if (!d || typeof d !== 'object') return null;
   const ids = (a: unknown, n: number, ok: (s: string) => boolean) => (Array.isArray(a) ? a.filter(v => typeof v === 'string' && ok(v)).slice(0, n) : []) as string[];
   const nr = Math.floor(+d.nr);
-  return { nr: nr >= 101 && nr <= 899 ? nr : quartierNr(name), name, schiffe: ids(d.schiffe, 4, s => s in SHIPS), funde: ids(d.funde, 5, s => FUND.includes(s)), legenden: ids(d.legenden, 8, s => !!gearDef(s)) };
+  return { nr: nr >= 101 && nr <= 899 ? nr : quartierNr(name), name, schiffe: ids(d.schiffe, 4, s => s in SHIPS), funde: ids(d.funde, 5, s => FUND.includes(s)), legenden: ids(d.legenden, 8, s => !!gearDef(s)), stuecke: ids(d.stuecke, 3, s => STUECKE.includes(s)) };
 }
 export const fundName = (id: string) => gearDef(id)?.n || id;
 // Farbe der Kristalle im Regal (Leuchten)

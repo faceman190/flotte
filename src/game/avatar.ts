@@ -21,7 +21,7 @@ export const figGear = (): FigGear => ({ ...(P.gear || {}), look: normLook(P.loo
 // Neue Spielerfigur (figur.ts): gewählte Figur und die Teile, die zur angelegten Ausrüstung gehören
 export function trachtOf(figur: unknown, gear?: Record<string, string | undefined> | null, gesicht?: string | null): Tracht {
   const t: Tracht = { figur: normFigur(figur), teile: {}, gesicht: gesicht || null };
-  for (const s of WEAR_SLOTS) { const teil = gearDef(gear?.[s] || '')?.teil; if (teil && TEIL_PLATZ[teil]) t.teile[TEIL_PLATZ[teil]] = teil; }
+  for (const s of WEAR_SLOTS) { const d = gearDef(gear?.[s] || ''), teil = d?.teil; if (teil && TEIL_PLATZ[teil]) { t.teile[TEIL_PLATZ[teil]] = teil; if (d!.ton) (t.ton ||= {})[TEIL_PLATZ[teil]] = d!.ton; } }
   return t;
 }
 export const figTracht = () => trachtOf(P.figur, P.gear, P.gesicht);

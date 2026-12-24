@@ -40,6 +40,9 @@ Thumbs.db
 # Rohes Deck des Pumpwerks im Lichtraum 2 (147 MB); neu erzeugen: asset-src/neu/eiswerk/ew_lauf.py -- backen
 /asset-src/glb/base/Lichtraum2Pumpwerk.glb
 
+# Rohes Deck der „Feierabend“ im Lichtraum 2 (53 MB); neu erzeugen: asset-src/neu/feierabend/fe_lauf.py -- backen. Gepackt in asset-src/fertig/base (docs/kasino.md)
+/asset-src/glb/base/Lichtraum2Feierabend.glb
+
 # Rohe Rundhalle der Bastion im Lichtraum 2 (80 MB); neu erzeugen: asset-src/neu/bastion/rh_back_lauf.py (docs/rundhalle.md)
 /asset-src/glb/base/Lichtraum2Rund.glb
 # Rohes Deck 3 der Bastion (Forum, seit 2026-11-26) im Lichtraum 2 (137 MB, über der Dateigrenze); neu erzeugen: asset-src/neu/bastion/pd_back_lauf.py (docs/deck3.md)

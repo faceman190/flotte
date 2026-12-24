@@ -32,9 +32,14 @@ import { abholen as fzAbholen, ABHOLEN_PREIS, eigene, ortText, kaufen as fzKaufe
 import { HB, HB_MS, buchtHooks, buchtEinladungen, buchtFremd } from '../game/hangarbucht';
 import { QS, QPREIS, quartierHooks, eigeneDeko, mieten, nrText, gueltigeEinladungen, funde, schiffe, fundName, QEINLADUNG_MS, type QDeko } from '../game/quartier';
 
+import { KA_N, KA_T, KA_VIEWS, kaAuf, kaZu, kaKlick, kaNach, kaUi, type KaTab } from './kasinoUi';
+import { spielOrte } from '../game/kasinoOrte';
+import { kasinoHooks, eigeneLacke } from '../game/kasino';
+import { KLACK, kLackPasst } from '../models/kasinoLack';
+
 // Stationsterminals (seit Alpha 1.25): Jeder Dienst hat seinen eigenen Ort auf der Station und sein eigenes Terminal.
 // Es gibt keine Leiste mehr, über die man von einem Dienst zum nächsten springt: Wer etwas anderes will, läuft hin.
-type Tab = 'markt' | 'ausruester' | 'raffinerie' | 'auftraege' | 'missionen' | 'lager' | 'hangar' | 'werft' | 'werkstatt' | 'service' | 'info' | 'quartier';
+type Tab = 'markt' | 'ausruester' | 'raffinerie' | 'auftraege' | 'missionen' | 'lager' | 'hangar' | 'werft' | 'werkstatt' | 'service' | 'info' | 'quartier' | KaTab;      // ka_…: Spieldeck der „Feierabend“ (kasinoUi.ts), kein Dienst, nur über seine Orte
 let tab: Tab = 'markt';
 let note = '';
 let opening = false;   // nur das erste Bild nach dem Öffnen blendet ein (sonst flackert jeder Klick)
@@ -72,11 +77,16 @@ export function openDock(s: Station) {
   dockHooks.enter(s);
   saveGame();
 }
+const istKa = (t: string) => t.startsWith('ka_');
+spielOrte.oeffnen = (t, sub) => showMenu(t, '', sub);
+kaUi.malen = () => { if (G.mode === 'dock' && istKa(tab)) render(); };
+kasinoHooks.text = (t, gut) => { if (G.mode !== 'dock' || !istKa(tab)) return; note = t; if (gut) sfx('ui_confirm', 0.4, 1, () => snd(900, 0.15, 'sine', 0.05, 400)); else snd(240, 0.12, 'sine', 0.04, -60); };
 // Ein Terminal öffnen (vom Tresen oder Stand aus): genau ein Dienst
 export function showMenu(t?: string, n?: string, sub?: string) {
   const quart = t === 'quartier' && (G.dockedAt?.id === 'bastion' || QS.mode === 'bucht');      // Buchtenwahl im Hangar: an jeder Station      // Quartier: kein Dienst der Station, nur über Aufzug und Möbel im Quartier
-  if (!G.dockedAt || !t || (!tabs().includes(t as Tab) && !quart)) return;
+  if (!G.dockedAt || !t || (!tabs().includes(t as Tab) && !quart && !(istKa(t) && G.dockedAt.id === 'feierabend'))) return;
   tab = t as Tab; note = n || '';
+  if (istKa(t)) kaAuf(t as KaTab, sub);
   resetSel(); opening = true;
   if (t === 'ausruester' && sub === 'spind') { shop.mode = 'spind'; shop.nurSpind = true; }      // Spind im Quartier: nur der Spind, kein Ausrüster
   G.mode = 'dock';
@@ -89,6 +99,7 @@ export function showMenu(t?: string, n?: string, sub?: string) {
 // Terminal schließen und weiterlaufen
 export function closeMenu() {
   if (G.mode !== 'dock' || (!G.inside && !G.cityWalk)) return;
+  if (istKa(tab)) kaZu();
   hideShip(); hideItem();
   $('dock').classList.add('hidden');
   G.mode = G.cityWalk ? 'rover' : 'walk';
@@ -159,8 +170,9 @@ function tabs(): Tab[] {
   const no = st().def.no;      // Dienste, die es an dieser Station nicht gibt (Eisenkrone: Ausrüster, Werft und Werkstatt bleiben auf der Bastion)
   return no ? all.filter(t => !no.includes(t)) : all;
 }
-const TAB_N: Record<Tab, string> = { quartier: 'Quartier', ausruester: 'Ausrüster', markt: 'Markt', raffinerie: 'Raffinerie', auftraege: 'Aufträge', missionen: 'Missionen', lager: 'Lager', hangar: 'Hangar', werft: 'Werft', werkstatt: 'Werkstatt', service: 'Service', info: 'Auskunft' };
+const TAB_N: Record<Tab, string> = { ...KA_N, quartier: 'Quartier', ausruester: 'Ausrüster', markt: 'Markt', raffinerie: 'Raffinerie', auftraege: 'Aufträge', missionen: 'Missionen', lager: 'Lager', hangar: 'Hangar', werft: 'Werft', werkstatt: 'Werkstatt', service: 'Service', info: 'Auskunft' };
 const TAB_T: Record<Tab, string> = {
+  ...KA_T,
   markt: 'Markt · Waren handeln', ausruester: 'Ausrüster · Ausrüstung und Module', raffinerie: 'Raffinerie · Erz einschmelzen', auftraege: 'Aufträge · Lieferungen',
   missionen: 'Missionen', lager: 'Lager · Fracht einlagern', hangar: 'Hangar · Deine Schiffe', werft: 'Werft · Schiffe kaufen', werkstatt: 'Werkstatt · Schiff ausbauen',
   service: 'Service · Reparatur und Munition', info: 'Auskunft · Station und Sektor', quartier: 'Quartier · Bastion',
@@ -571,6 +583,9 @@ function vHangar(): View {
       PAINTS.filter(p => hasPaint(SHIPS[P.cls].model, p)).map(p => `<button data-a="paint" data-k="${p}" class="${p === cur ? 'on' : ''}" ${p === cur || P.credits < PAINT_COST ? 'disabled' : ''}><i style="background:${PAINT_C[p]}"></i>${PAINT_N[p]}</button>`).join('') +
       `</div><p class="hint">${PAINT_COST} Cr pro Lackierung.</p>`;
   }
+  // Lacke vom Preisschalter der „Feierabend“ (docs/kasino.md): einmal eingetauscht, für jedes Schiff, kostenlos
+  const kl = eigeneLacke();
+  if (kl.length) h += `<h3>Lack der ${esc(P.shipName)}</h3>` + (kLackPasst(P.cls) ? `<div class="paints">` + ['Orange', ...kl].map(p => `<button data-a="klack" data-k="${p}" class="${p === (P.paint || 'Orange') ? 'on' : ''}" ${p === (P.paint || 'Orange') ? 'disabled' : ''}><i style="background:${KLACK[p]?.c || '#8a9299'}"></i>${KLACK[p]?.n || 'Werkslack'}</button>`).join('') + '</div>' : `<p class="hint">Für die ${SHIPS[P.cls].n} gibt es deine Lacke noch nicht.</p>`);
   h += `<p class="hint end">Beim Umsteigen bleibt dein aktuelles Schiff samt Fracht hier geparkt. Verkaufte Schiffe bringen 60 % des Neupreises; ihre Fracht kommt ins Lager.</p></section>`;
   const other = P.fleet.filter(r => r.loc.station !== s.id);
   h += `<aside class="pn deep"><p class="lb">Deine Schiffe anderswo</p>${other.length ? other.map(r => `<div class="box"><b>${esc(r.name)}</b><p>${SHIPS[r.cls].role} · ${esc(stationName(r.loc.station))}, ${esc(SECTOR[r.loc.sector].name)}</p></div>`).join('') : '<p class="hint">Alle deine Schiffe stehen hier.</p>'}
@@ -645,11 +660,11 @@ function vQuartier(): View {
   return { k, cols: 'minmax(0,1fr) 400px', h };
 }
 
-const VIEWS: Record<Tab, () => View> = { quartier: vQuartier, markt: vMarkt, raffinerie: vRaff, lager: vLager, werft: vWerft, werkstatt: vWerkstatt, service: vService, ausruester: vAusruester, auftraege: vAuftraege, missionen: vMissionen, hangar: vHangar, info: vInfo };
+const VIEWS: Record<Tab, () => View> = { ...KA_VIEWS, quartier: vQuartier, markt: vMarkt, raffinerie: vRaff, lager: vLager, werft: vWerft, werkstatt: vWerkstatt, service: vService, ausruester: vAusruester, auftraege: vAuftraege, missionen: vMissionen, hangar: vHangar, info: vInfo };
 
 function render() {
   const s = st(), def = world.def!;
-  if (!tabs().includes(tab) && tab !== 'quartier') tab = tabs()[0];
+  if (!tabs().includes(tab) && tab !== 'quartier' && !istKa(tab)) tab = tabs()[0];
   const v = VIEWS[tab](), others = tabs().filter(t => t !== tab).map(t => TAB_N[t]);
   $('dockCard').innerHTML = `<div class="tm${opening ? ' in' : ''}">
     <header class="tmH"><div class="tmPlate">${esc(plate(s.name))}</div>
@@ -659,6 +674,7 @@ function render() {
     <div class="tmB" style="grid-template-columns:${v.cols}">${v.h}</div>
     <footer class="tmF"><p class="lb acc">Zu Fuß erreichbar</p><p>${others.join(' · ')} · Galaxiekarte (M)</p></footer></div>`;
   opening = false;
+  if (istKa(tab)) { kaNach(); return; }
   if (tab === 'werft' && selFz) { const k = selFz; showModel($('tmShip') as HTMLCanvasElement, 'fz:' + k, () => { fzLaden(k); const m = buildFahrzeug(k); return m ? m.g : null; }); }
   else if (tab === 'werft' && selShip) showShip($('tmShip') as HTMLCanvasElement, selShip); else hideShip();
   if (tab === 'ausruester') shopAfter(); else hideItem();
@@ -690,6 +706,7 @@ $('dockCard').addEventListener('click', e => {
   if (!b || b.disabled || G.mode !== 'dock') return;
   const a = b.dataset.a, k = b.dataset.k as any, n = +(b.dataset.n || 0);
   if (a === 'close') { closeMenu(); return; }
+  if (istKa(tab)) { note = kaKlick(a || '', k, n); render(); return; }      // Spieldeck der „Feierabend“
   // Quartier (game/quartier.ts)
   if (a === 'qmiete') { note = mieten(); if (P.quartier) { sfx('ui_confirm', 0.5, 1, () => snd(900, 0.15, 'sine', 0.05, 400)); saveGame(); } }
   if (a === 'qfahrt' && P.quartier) { closeMenu(); quartierHooks.fahren(P.name, eigeneDeko()); return; }
@@ -800,7 +817,8 @@ $('dockCard').addEventListener('click', e => {
     if (r) { note = `${r.name} gekauft. Sie steht im Hangar bereit: Dort kannst du umsteigen.`; snd(600, 0.5, 'triangle', 0.06, 600); }
   }
   if (a === 'paint' && P.credits >= PAINT_COST && k !== P.paint) { P.credits -= PAINT_COST; P.paint = k; setShipModel(P.cls, k as Paint); note = `Die ${P.shipName} ist jetzt ${PAINT_N[k as Paint]} lackiert.`; snd(500, 0.3, 'triangle', 0.05, 200); }
-  if (a === 'buy' || a === 'sellship' || a === 'paint') dockHooks.shipChanged();
+  if (a === 'klack' && (k === 'Orange' || eigeneLacke().includes(k))) { P.paint = k; setShipModel(P.cls, k as Paint); note = k === 'Orange' ? `Die ${P.shipName} trägt wieder ihren Werkslack.` : `Die ${P.shipName} trägt jetzt ${KLACK[k].n}.`; snd(500, 0.3, 'triangle', 0.05, 200); }
+  if (a === 'buy' || a === 'sellship' || a === 'paint' || a === 'klack') dockHooks.shipChanged();
   if (a === 'up') upgrade(k);
   if (a === 'repair') repair();
   if (a === 'rearm') rearm();

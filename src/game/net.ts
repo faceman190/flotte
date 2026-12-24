@@ -32,6 +32,7 @@ import { radio, radioVerlauf } from '../ui/radio';
 import { kistenAnNeue } from './kisten';
 import { EVA } from './eva';
 import { quartierHooks, einladungAn, dekoAusNetz, ortKennung, nrText } from './quartier';
+import { kasinoNet, empfang as kasinoEmpfang } from './kasino';
 
 // =====================================================================================
 // Mehrspieler (Client): Verbindung zum Server, eigenen Stand senden (10× pro Sekunde),
@@ -171,12 +172,15 @@ function onMsg(m: any) {
     // Chat (seit 2026-11-26): eigene Anzeige links oben, immer sichtbar (der Funkkasten liegt im Flug-HUD und war zu Fuß, an Bord und in Stationen aus)
     netHooks.chat(String(m.name || ''), String(m.text || ''), m.id === NET.id);
     radioVerlauf(m.name, m.text, m.id === NET.id ? '#ffb347' : '#7fe0a0');
+  } else if (m.t === 'ka') {
+    kasinoEmpfang(m);      // Spieldeck der „Feierabend“ (game/kasino.ts)
   } else if (m.t === 'qi') {
     // Einladung ins Quartier eines anderen Piloten (game/quartier.ts)
     const name = String(m.name || ''), d = dekoAusNetz(m.deko, name);
     if (name && d) { einladungAn(name, +m.from || 0, d); radio(name, `Komm vorbei: Quartier ${nrText(d.nr)}. Der Aufzug „Quartiere“ auf Deck 3 bringt dich hin.`, '#ffb35a'); }
   }
 }
+Object.assign(kasinoNet, { online: () => NET.status === 'online', konto: () => NET.account, send: sendMsg });
 // Quartier: andere Piloten auf der Bastion einladen
 quartierHooks.piloten = () => pilotsHere().map(r => ({ id: r.id, name: r.name }));
 quartierHooks.einladen = (id, deko) => { if (NET.status !== 'online') return false; sendMsg({ t: 'qi', to: id, deko }); return true; };

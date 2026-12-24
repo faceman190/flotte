@@ -180,6 +180,7 @@ export function sellGear(i: number, n = 1): number {
 }
 
 // ---------- Spind ----------
+export function inSpind(id: string) { put(P.locker, LOCKER_SLOTS, id, 1); invHooks.changed(); }      // direkt in den Spind (Schaustücke der „Feierabend“)
 export function toLocker(i: number): string {
   const it = P.inv[i]; if (!it) return 'Gegenstand fehlt.';
   if (!fits(P.locker, LOCKER_SLOTS, it.id, it.n)) return 'Der Spind ist voll.';

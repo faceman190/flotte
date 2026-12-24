@@ -17,6 +17,7 @@ import zlib from 'zlib';
 import { WebSocketServer } from 'ws';
 import { openStore, storeInfo } from './store.mjs';
 import { meldungen } from './meldungen.mjs';
+import { kasino } from './kasino.mjs';
 
 const PORT = +(process.env.PORT || 2567);
 // LF_DIST: anderer Ordner mit dem gebauten Spiel (auf dem eigenen Server liefert Caddy die Dateien aus, siehe deploy/)
@@ -107,6 +108,10 @@ const toRoom = (room, m, except) => { const s = JSON.stringify(m); for (const [w
 const toAll = m => { const s = JSON.stringify(m); for (const ws of clients.keys()) if (ws.readyState === 1) ws.send(s); };
 const roster = () => toAll({ t: 'roster', list: [...clients.values()].filter(c => c.name).map(c => ({ id: c.id, name: c.name, room: c.room })) });
 
+// Spieldeck der „Feierabend“ (kasino.mjs): eigener Eintrag je Konto („kasino#<Konto>“, # kommt in keinem Pilotennamen vor), getrennt vom Spielstand
+const spieldeck = kasino({ zufall: n => crypto.randomInt(n), senden: (c, m) => { const w = wsOf(c); if (w) send(w, m); }, konto: c => c.account, name: c => c.name || `Pilot ${c.id}`,
+  hier: c => !!wsOf(c) && !!c.st && c.st.d === spieldeck.ort, laden: k => store.get('kasino#' + k), speichern: (k, rec) => store.put('kasino#' + k, rec) });
+
 wss.on('connection', ws => {
   const c = { id: nextId++, name: '', room: '', st: null, chatT: 0, account: null, tries: [], saveT: 0 };
   clients.set(ws, c);
@@ -131,6 +136,7 @@ wss.on('connection', ws => {
       if (c.trade) endTrade(c.trade, `${c.name} hat die Station verlassen.`);
       if (old) toRoom(old, { t: 'leave', id: c.id }, ws);
       c.room = room; c.st = null; c.joinN = ++joinCounter;
+      spieldeck.weg(c);
       if (old) announceHost(old);
       announceHost(room);
       // Wer schon da ist, schickt seinen Stand mit
@@ -146,6 +152,7 @@ wss.on('connection', ws => {
         z: typeof m.z === 'number' && isFinite(m.z) ? Math.max(0, Math.min(255, Math.floor(m.z))) : null };   // z: bewegliche Teile (Bits: 1 Fahrwerk, 2 Rampe, 4 Kanzel, 8 Leiter; seit 2026-11-25)   // ls: gelandetes Schiff [x, y, z, Kurs] (seit 2026-11-25)   // v: Bodenfahrzeug [Art, Tempo, Lenkung, x, y, z, qx, qy, qz, qw] (seit 2026-11-24)   // g: Aussehen zu Fuß [Helm, Anzug, Rucksack, Waffe, Haltung/Ereignisse, Kopf und Farbe, Figur, Weste, Handschuhe, Stiefel, Gesicht]
       // wer beim Handeln die Station verlässt, bricht den Handel ab
       if (c.trade && c.st.d !== c.trade.station) endTrade(c.trade, `${c.name} hat die Station verlassen.`);
+      if (c.st.d !== spieldeck.ort) spieldeck.weg(c);      // wer ablegt, steht vom Kartentisch auf
       toRoom(c.room, { t: 'st', id: c.id, name: c.name, ...c.st }, ws);
     } else if (m.t === 'w' || m.t === 'f' || m.t === 'fk') {
       // Weltstand (Asteroiden 'w', Ferrox mit NPC-Verkehr und Patrouillen 'f', Abschuss 'fk') vom Gastgeber an die anderen im Raum
@@ -166,6 +173,8 @@ wss.on('connection', ws => {
       toAll({ t: 'mkt', st, k, s: market[st][k].s, at: market[st][k].t });
     } else if (m.t === 'tr') {
       trade(ws, c, m);
+    } else if (m.t === 'ka') {
+      try { await spieldeck.nachricht(c, m); } catch (e) { console.error('Spieldeck:', e.message); send(ws, { t: 'ka', a: 'nein', warum: 'Der Rechner an Bord antwortet gerade nicht. Bitte gleich noch einmal.' }); }
     } else if (m.t === 'qi') {
       // Einladung ins Quartier (seit 2026-11-24): nur an einen Piloten in derselben Station, mit der Ausstattung des Quartiers
       const o = byId(+m.to), d = m.deko && typeof m.deko === 'object' ? m.deko : {}, now = Date.now();
@@ -173,7 +182,7 @@ wss.on('connection', ws => {
       c.qiT = now;
       const list = (a, n, len) => (Array.isArray(a) ? a.slice(0, n).map(v => clean(v, len)).filter(Boolean) : []);
       const ws2 = wsOf(o);
-      if (ws2) send(ws2, { t: 'qi', from: c.id, name: c.name, deko: { nr: Math.floor(+d.nr) || 0, schiffe: list(d.schiffe, 4, 16), funde: list(d.funde, 5, 20), legenden: list(d.legenden, 8, 32) } });
+      if (ws2) send(ws2, { t: 'qi', from: c.id, name: c.name, deko: { nr: Math.floor(+d.nr) || 0, schiffe: list(d.schiffe, 4, 16), funde: list(d.funde, 5, 20), legenden: list(d.legenden, 8, 32), stuecke: list(d.stuecke, 3, 16) } });
     } else if (m.t === 'err') {
       // Fehler im Browser eines Spielers (seit 2026-11-26): ins Log, höchstens 10 je Verbindung und Minute
       const now = Date.now(); c.errs = (c.errs || []).filter(t => now - t < 60000);
@@ -190,6 +199,7 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     if (c.trade) endTrade(c.trade, `${c.name} ist nicht mehr verbunden.`);
     dropInvites(c, 'ist nicht mehr verbunden');
+    spieldeck.weg(c);
     if (c.room) toRoom(c.room, { t: 'leave', id: c.id }, ws);
     clients.delete(ws);
     if (c.room) announceHost(c.room);

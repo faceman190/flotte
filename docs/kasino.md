@@ -1,0 +1,228 @@
+# Kasino: das Salonschiff „Feierabend“
+
+Stand: 24.12.2026. Wunsch des Nutzers: „ein Casino-Schiff oder Planeten, was besser passt, zu erstellen. Wie das funktionieren soll auf diesem
+Casino-Planeten, welche Spiele man spielt, Automaten, wie man das umsetzt.“ Baut auf `docs/konzept-feierabend.md` auf (Punkte C1 und C2).
+
+Gebaut ist die erste spielbare Fassung auf dem Zweig `kasino-feierabend`: das Schiff zum Andocken, ein begehbares Deck, der Automat, Siebzehn und
+Vier, die Markenkasse und der Preisschalter mit sieben Schaustücken. Roulette, Poker und alles Weitere stehen unter „Reihenfolge“.
+
+**Die Regeln für Marken sind ein Vorschlag, dem der Nutzer noch nicht ausdrücklich zugestimmt hat.** Offene Fragen stehen am Ende.
+
+## Schiff oder Planet?
+
+Entscheidung: **ein Schiff.** Die „Feierabend“ ist ein ausgemusterter Fahrgastkreuzer, 212 m lang, 412 Kabinen. Er liegt in Heimstatt, dem sicheren
+Startsektor, rund 12 km von der Bastion.
+
+| | Schiff | Stadt auf einem Planeten |
+| --- | --- | --- |
+| Hinkommen | anfliegen, andocken, aussteigen; schon in der ersten Stunde möglich | Sprung, Anflug, Landung; für Neulinge ein langer Weg |
+| Technik | gleicher Weg wie beim Pumpwerk: Station, Hangar, Deck, gebackenes Licht, Speichern der Position, Mitspieler sehen | eigenes Außenmodell (die Talstadt hat 300.000 bis 628.000 Dreiecke), Gelände, Schatten, Tor zum Hangar (`docs/staedte.md`) |
+| Fernwirkung | erleuchtetes Schiff vor dem Nebel, auf 2,5 km gut zu erkennen | aus dem All nur ein Lichtfleck |
+| Geschichte | 6.000 Menschen wollen nach der Schicht irgendwo hin; ein altes Fahrgastschiff passt dazu | eine ganze Vergnügungsstadt passt nicht zu den letzten 6.000 |
+| Wachsen | weitere Decks sind je ein eigener Raum (Kino, Bühne, Tanz) | jede Erweiterung verändert die Stadt außen und innen |
+
+Ein Planet lohnt sich, wenn später ein großer Ort mit Rennstrecke, Straßen und Häusern entstehen soll. Das Kasino braucht das nicht.
+
+## Stimmung
+
+Warmes Licht, dunkles Holz, weinroter Stoff, Messing, alles schon lange benutzt: Schlieren an den Wänden, Flicken, abgetretener Läufer. Kein Neon,
+keine blinkenden Wände. An der Bar gibt es Kräutersprudel, Eistee und Malz, keinen Alkohol. Namen, Schilder und Zeichen sind eigene Entwürfe.
+
+## Rundgang
+
+Raster 6 m, ein Buchstabe ist ein Feld. Norden ist oben, der Hangar liegt im Westen.
+
+```
+.KKK.VVV....      K  Markenkasse, dazu Auskunft und Service
+.KkK.VvV....      V  Preisschalter mit vier Vitrinen
+HGGGGGGGG...      H  Tor zum Hangar     G  Promenade
+..SsSSsSGBBB      S  Spieldeck, 36 × 18 m: 11 Automaten, 3 Kartentische, Rondell mit der großen Glocke, Klavier
+..SSSSSsGbBB      B  Bar mit Galaxiekarte und Panoramafenster
+..SSSSSSGBBB      kleine Buchstaben: Türen
+```
+
+So läuft ein Besuch ab:
+
+1. „Feierabend“ auf der Sektorkarte wählen, hinfliegen, andocken, aus dem Schiff steigen.
+2. Durch das Tor auf die Promenade. Links die Markenkasse, daneben der Preisschalter, rechts das Spieldeck, am Ende die Bar.
+3. An der Kasse Credits gegen Marken tauschen, mit E an einen Automaten oder Tisch gehen und spielen.
+4. Marken am Preisschalter gegen ein Schaustück tauschen. Kleidung liegt im Rucksack, Lacke trägt man an jedem Hangar-Terminal auf, Quartierstücke
+   stehen im eigenen Quartier auf der Bastion.
+
+Die Feierabend hat keinen Markt, keine Werft und keine Aufträge. Hangar, Service und Auskunft gibt es wie überall.
+
+## Marken
+
+| Regel | Wert | Warum |
+| --- | --- | --- |
+| Echtes Geld | nirgends | Grundregel, gilt auch für später |
+| Kurs | 1 Marke = 5 Credits | kleine Zahlen am Tisch |
+| Zurück in Credits | nie | sonst wäre das Kasino eine Geldquelle, und die Verdienste aus `docs/wirtschaft.md` stimmten nicht mehr |
+| Tageslimit | 200 Marken (1.000 Credits) je Pilot und Tag, neuer Tag um Mitternacht deutscher Zeit | niemand verspielt seinen Spielstand |
+| Geschenkte Marken, Tagesbonus | keine | kein Druck, jeden Tag zu kommen |
+| Automatisches Weiterspielen | keins, mindestens 2,2 Sekunden je Zug | jeder Zug ist eine eigene Entscheidung |
+| Chancen | stehen am Automaten und am Tisch, dazu die eigene Bilanz an der Kasse | nichts wird verschwiegen |
+| „Einsatz zurück“ | wird so genannt und nicht als Gewinn gefeiert | ein Nullspiel ist kein Gewinn |
+| Schaustücke | reine Zierde, ohne Vorteil im Spiel, jedes auch ohne Glück zu haben | wer nicht spielen will, kauft Marken und tauscht |
+
+### Preisschalter
+
+| Schaustück | Marken | Credits | Tage ohne Spiel | Wo es landet |
+| --- | --- | --- | --- | --- |
+| Erste Marke (Messing im Glas) | 60 | 300 | 1 | Regal im Quartier |
+| Gerahmtes Blatt | 180 | 900 | 1 | Wand im Quartier |
+| Bordoverall „Feierabend“ | 260 | 1.300 | 2 | Kleidung, ohne Schutz |
+| Schichtglocke | 420 | 2.100 | 3 | Regal im Quartier |
+| Geberweste | 480 | 2.400 | 3 | Kleidung, ohne Schutz |
+| Lack „Salonrot“ | 800 | 4.000 | 4 | alle Schiffe außer der Krake |
+| Lack „Nachtschicht“ | 1.200 | 6.000 | 6 | alle Schiffe außer der Krake |
+
+Jedes Stück gibt es je Pilot einmal. Verlorene Kleidung gibt der Preisschalter kostenlos noch einmal aus. Kleidung vom Kasino kommt weder in Läden
+noch in Beute vor und lässt sich nicht verkaufen.
+
+## Spiele und Chancen
+
+Alle Zahlen stammen aus `server/kasinoRegeln.mjs`. Dieselbe Datei rechnet am Server und beschriftet die Tafeln, sie können also nicht auseinanderlaufen.
+Nachrechnen: `node scripts/kasino-quoten.mjs [Automatenzüge] [Kartenrunden]`.
+
+### Automat „Schichtglocke“ (gebaut)
+
+Drei gleiche Walzen mit je 20 Feldern, eine Linie. Der Server zieht drei Felder, jedes gleich wahrscheinlich. Einsatz 1, 2, 5 oder 10 Marken.
+
+| Auf der Linie | Felder je Walze | Auszahlung | Chance |
+| --- | --- | --- | --- |
+| 3 × Schichtglocke | 1 | 300 × | 1 zu 8.000 |
+| 3 × Kristall | 2 | 80 × | 1 zu 1.000 |
+| 3 × Zahnrad | 3 | 30 × | 1 zu 296 |
+| 3 × Erz | 4 | 15 × | 1 zu 125 |
+| 3 × Becher | 5 | 8 × | 1 zu 64 |
+| 3 × Schraube | 5 | 5 × | 1 zu 64 |
+| genau 2 × Schraube | | 2 × | 1 zu 7 |
+| genau 2 × Becher | | Einsatz zurück | 1 zu 7 |
+
+- **Rückgabe exakt 96,375 %**, ausgezählt über alle 8.000 Stellungen. Das Haus behält 3,625 %.
+- 18,44 % der Züge gewinnen, 14,06 % geben den Einsatz zurück, 67,5 % verlieren.
+- Gespielt mit dem Zufall des Servers: 100 Mio. Züge, 96,456 % ± 0,049 %.
+- Kein Zähler, kein „gleich ist es so weit“: Jeder Zug ist neu, und das steht auch da.
+
+### Siebzehn und Vier (gebaut)
+
+Sechs Kartenspiele, vor jeder Runde frisch gemischt; Mitzählen bringt also nichts. Bis zu vier Piloten, jeder nur gegen den Geber. Einsatz 2, 4, 10
+oder 20 Marken (gerade Zahlen, damit 3 zu 2 aufgeht).
+
+- Bilder zählen 10, das Ass 11 oder 1. Über 21 ist verloren, auch wenn sich der Geber danach überkauft.
+- Der Geber zieht bis 16 und steht ab 17, auch wenn ein Ass dabei ist. Er sieht sofort nach, ob er Ass und Zehner hat.
+- Gewinn 1 zu 1, Ass und Zehner mit den ersten zwei Karten 3 zu 2, Gleichstand gibt den Einsatz zurück.
+- Verdoppeln mit den ersten zwei Karten: genau eine Karte dazu. Kein Teilen und keine Versicherung; das hält den Tisch einfach.
+
+| Spielweise | Hausvorteil | Grundlage |
+| --- | --- | --- |
+| bestes Spiel | rund 0,99 % | 20 Mio. Runden: 0,988 % ± 0,025 %; eine zweite Probe mit 8 Mio.: 0,936 % ± 0,039 % |
+| Faustregel, die am Tisch steht | rund 1,2 % | 8 Mio. Runden: 1,196 % ± 0,038 % |
+| wie der Geber (bis 16 ziehen) | rund 5,6 % | Vergleich |
+| nie überkaufen (ab 12 halten) | rund 8,0 % | Vergleich |
+
+Der Hausvorteil ist auf den ersten Einsatz bezogen. „±“ ist ein Standardfehler.
+
+### Roulette (nächster Schritt)
+
+Eine Null, Felder 0 bis 36, übliche Auszahlung (Zahl 35 zu 1, Dutzend 2 zu 1, Farbe 1 zu 1). Der Hausvorteil ist bei jeder Wette 1/37 = **2,70 %**. Ein
+Kessel für alle am Tisch: 20 Sekunden setzen, dann rollt die Kugel bei allen gleich. Kommt nach den Karten, weil es ohne einen Kessel, der sich in der
+3D-Welt wirklich dreht, nur ein Zahlenfeld wäre.
+
+### Poker (später)
+
+Poker spielen Menschen gegeneinander. Mit Marken könnte man sich absprechen und Marken verschieben, und allein ist es kein Spiel. Vorschlag: ein Tisch
+mit eigenen Tischpunkten, die nur für den Abend gelten, und einer Bestenliste. Erst sinnvoll, wenn abends regelmäßig mehrere Piloten da sind.
+
+## Allein, zu mehreren, ohne Verbindung
+
+- **Allein:** Alles geht allein. Sitzt niemand sonst am Tisch, beginnt die Runde sofort nach dem Einsatz.
+- **Zu mehreren:** Bis zu vier an einem Tisch sehen dieselben Karten. Nach dem ersten Einsatz wartet der Tisch 12 Sekunden auf die anderen, je Zug hat
+  man 25 Sekunden, danach wird gehalten. Wer aufsteht oder die Verbindung verliert, dessen Blatt wird zu Ende gespielt und gutgeschrieben.
+- **Ohne Pilotenkonto oder ohne Verbindung: Übungsspiel.** 200 Übungsmarken, beliebig oft aufgefüllt, ohne Wert und nicht gespeichert. Regeln und
+  Chancen sind dieselben. Gäste sitzen mit am Tisch und sind als „Übung“ gekennzeichnet. Kasse und Preisschalter bleiben zu.
+
+Warum so: Ein Markenstand auf dem eigenen Rechner ließe sich in einer Minute ändern, dann wäre kein Schaustück etwas wert. Ein Konto ist kostenlos.
+Wer keins will, kann trotzdem alles spielen und verpasst nur Zierde. Das Terminal erklärt das an der Kasse.
+
+## Was der Server macht
+
+`server/kasino.mjs` entscheidet alles: Zufall (`crypto.randomInt`), Karten, Einsätze, Auszahlung, Markenstand, Tageslimit, Schaustücke. Der Browser
+schickt Wünsche und zeigt an. Die verdeckte Karte des Gebers wird erst verschickt, wenn sie aufgedeckt wird.
+
+- Je Konto ein eigener Eintrag im Speicher (`kasino#<Konto>`): `m` Marken, `tag` und `heute` für das Limit, `cr` alle je fälligen Credits, `offen`
+  Einsatz auf dem Tisch, `st` Schaustücke, `z` Bilanz. Getrennt vom Spielstand, damit dessen Speichern ihn nie überschreibt.
+- Startet der Server mitten in einer Runde neu, kommt der offene Einsatz zurück.
+- Gespielt wird nur, wenn der Pilot an der Feierabend angedockt ist (Ort aus der Standmeldung des Spiels).
+
+**Schwachstelle, die bleibt:** Credits liegen wie überall im Spiel beim Spieler. Der Server zählt mit, was er für Marken verlangt hat, und das Spiel
+zieht die Differenz beim nächsten Kontakt ab. Wer seinen Spielstand fälscht, bekommt Marken umsonst, aber nie mehr als 200 am Tag. Ganz dicht wird
+das erst, wenn der Server auch die Credits führt (Roadmap, „Server rechnet mit“).
+
+### Netznachrichten
+
+Alle haben `t: 'ka'`.
+
+| Richtung | `a` | Inhalt |
+| --- | --- | --- |
+| zum Server | `stand` | Konto anfragen |
+| | `kauf` | `n` Marken |
+| | `frisch` | Übungsmarken auffüllen |
+| | `auto` | `e` Einsatz |
+| | `sitz`, `auf` | `id` t1 bis t3; aufstehen |
+| | `setz` | `e` Einsatz am Tisch |
+| | `karte`, `halt`, `doppelt` | Zug |
+| | `preis` | `id` Schaustück |
+| zum Spiel | `stand` | `m`, `heute`, `rest`, `cr`, `uebung`, `st`, `z`, dazu `gekauft` oder `neu` |
+| | `auto` | `felder`, `wert`, `e`, `zahl`, `m` |
+| | `tisch` | ganzer Tisch: `phase`, `runde`, `rest`, `dran`, `geber`, `plaetze` |
+| | `nein` | `warum`: Satz für den Spieler |
+
+## Wo was liegt
+
+| Datei | Inhalt |
+| --- | --- |
+| `server/kasinoRegeln.mjs` | Regeln, Quoten, Preise; ohne Netz und Zeit |
+| `server/kasino.mjs` | Konten, Tische, Nachrichten |
+| `src/game/kasino.ts` | Seite des Spielers, Übungsspiel im Browser, Credits abziehen, Kleidung ausgeben |
+| `src/game/kasinoOrte.ts`, `src/ui/kasinoUi.ts` | Eingabezeile und die vier Terminals |
+| `src/models/feierabend.ts` | Schiff außen |
+| `src/models/kasinoLack.ts`, `kasinoStuecke.ts` | Lacke, Quartierstücke |
+| `asset-src/neu/feierabend/` | Blender: `fe_kit.py` (Bausteine), `fe_deck.py` (Plan, Einrichtung, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
+| `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht und Daten nach `public/assets` |
+| `scripts/kasino-quoten.mjs` | Quoten nachrechnen |
+| `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Limit, mehrere am Tisch, Aufstehen, Neustart |
+| `scripts/kasinotest.js` | Prüfhelfer im Browser |
+
+Deck ändern: `fe_deck.py` anpassen, `blender.exe -b --python fe_lauf.py -- alle` für Vorschauen, `-- backen` für das Licht (rund 10 Minuten), dann
+`node scripts/pack-feierabend.mjs deck licht daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
+`node scripts/pack-feierabend.mjs liste` trägt die Dateien neu ein. Das Deck wiegt gepackt 15,1 MB.
+
+## Reihenfolge
+
+1. **Gebaut:** Schiff, Deck, Automat, Siebzehn und Vier, Kasse, Preisschalter.
+2. Karten, Walzen und Marken in der 3D-Welt zeigen, Sitzplätze am Tisch, Figuren der Crew als Mitspieler, eigene Geräusche.
+3. Roulette mit Kessel in der Welt.
+4. Mehr Schaustücke, auch je Jahreszeit; Lack für die Krake.
+5. Bühne und Klavier mit eigener Musik (nur eigene oder frei lizenzierte Stücke).
+6. Pokertisch mit Tischpunkten.
+
+## Was noch einfach ist
+
+- Die Tische und Automaten im Raum stehen still; Karten und Walzen laufen nur im Terminal. Mitspieler sieht man stehen, nicht sitzen.
+- Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
+- Stimmen gibt es nicht, die Geräusche sind einfache Töne.
+- Das Personal trägt die normalen Uniformen, nicht Overall und Weste der Feierabend.
+
+## Vor einer Veröffentlichung klären
+
+**Altersfreigabe (USK, PEGI und Regeln der Läden).** Ein Kasino mit Spielwährung kann die Einstufung anheben, auch ohne echtes Geld. Das muss vor der
+Veröffentlichung bei der zuständigen Stelle geklärt werden; dieses Dokument ersetzt keine Rechtsauskunft. Bis dahin gehört die Feierabend nur auf den
+Testserver. Als Rückfall ließe sich das Übungsspiel allein ausliefern: keine Kasse, keine Schaustücke.
+
+Fragen an den Nutzer:
+
+1. Passt „Marken nur gegen Schaustücke, nie zurück in Credits“?
+2. Passt das Tageslimit von 200 Marken (1.000 Credits)?
+3. Passt es, dass Piloten ohne Konto nur üben können?
