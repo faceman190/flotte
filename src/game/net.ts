@@ -42,7 +42,7 @@ export const NET = {
   roster: [] as { id: number; name: string; room: string }[],
   account: null as string | null, authErr: '', authOk: '', savedAt: 0, tempStore: false,      // authOk: Bestätigung nach dem Anlegen eines Kontos
 };
-export const netHooks = { changed: () => {}, trade: (_m: any) => {}, lost: () => {}, chat: (_name: string, _text: string, _mine: boolean) => {} };      // chat: eigene Anzeige in ui/mp.ts   // Status oder Online-Liste geändert (Menüs neu zeichnen)
+export const netHooks = { changed: () => {}, trade: (_m: any) => {}, lost: () => {}, rennen: (_m: any) => {}, chat: (_name: string, _text: string, _mine: boolean) => {} };      // chat: eigene Anzeige in ui/mp.ts   // Status oder Online-Liste geändert (Menüs neu zeichnen)
 export interface Remote {
   id: number; name: string; cls: string; paint: string; m: string; s: number; w: any[] | null; d: string; g: string[] | null;   // g: Aussehen zu Fuß [Helm, Anzug, Rucksack, Waffe]   // d: Station, an der er angedockt ist   // w: zu Fuß in einer Station [Station, x, z, Blick]
   ship: ShipModel | null; rover: THREE.Group | null;
@@ -165,6 +165,8 @@ function onMsg(m: any) {
     (SHARED.market[m.st] = SHARED.market[m.st] || {})[m.k] = { s: m.s, t: m.at };
   } else if (m.t === 'tr') {
     netHooks.trade(m);
+  } else if (m.t === 'rn') {
+    netHooks.rennen(m);      // Rennen (rennen.ts)
   } else if (m.t === 'co') {
     coopReceive(m);
   } else if (m.t === 'chat') {

@@ -17,6 +17,7 @@ import { FOOT } from '../game/onfoot';
 import { grenadeCount } from '../game/granate';
 import { GUN } from '../game/footgun';
 import { aufstehGrund } from '../game/bordflug';
+import { RN, inRennen, rennZone, rennPrompt, rennbuggy } from '../game/rennen';
 
 // Steuerungsleiste links unten: nur was gerade wichtig ist (seit Alpha 1.51, Wunsch des Spielers).
 // Keine Grundtasten mehr (W/S, Maus, A/D, V, Mausrad, Laufen, Springen …): die sind in jedem Spiel ähnlich und stehen unter Esc → Steuerung.
@@ -67,18 +68,23 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     if (fresh() || FELD_EXTRA.kampf()) r.push(['Q / E halten', 'Zur Seite lehnen']);      // lehnen.ts
     return { title: 'Zu Fuß', rows: r };
   }
+  // Rennen (rennen.ts)
+  if (inRennen()) return { title: 'Rennen', rows: [...(m === 'rover' ? [['Umschalt', 'Schnell fahren'], ['Q', 'Handbremse'], ['U', 'Zurück zum letzten Tor', RN.verfehlt > 0], ['V', 'Kamera wechseln']] as Row[] : []), ['L', 'Aufgeben (zweimal)']] };
+  if (RN.ph === 'anmeldung') return { title: 'Rennen', rows: [...(RN.chef && RN.id ? [['E', 'Sofort starten', true] as Row] : []), ['L', 'Abmelden']] };
   if (m === 'rover') {
     const r: Row[] = [];
     if (nearShip()) r.push(['E', `An Bord der ${P.shipName}`, true]);
     if (ROVER.target) r.push(['Klick halten', 'Bohren', true]);
     r.push(['Q', ROVER.kind === 'wiesel' ? 'Handbremse (auch Leertaste)' : 'Handbremse'], ['V', ROVER.view ? 'Verfolgerkamera' : ROVER.kind === 'wiesel' ? 'Fahrersicht' : 'Motorhaubensicht']);
     r.push(['F', 'Aussteigen']);
+    if (rennZone()) { r.unshift(['E', 'Rennen starten', true]); if (rennbuggy()) r.push(['X', 'Rennbuggy abgeben']); }
     return { title: 'Rover', rows: r };
   }
   if (m === 'play') {
     const r: Row[] = [], st = stats();
     if (tradeAsk()) r.push(['T', `Handelsanfrage von ${tradeAsk()}`, true]);
     const dock = nearDock(), li = !dock ? landInfo() : null;
+    if (!world.surface && rennPrompt()) r.push(['E', 'Rennen starten', true], ['L', 'Geist wählen']);
     if (dock) r.push(['E', world.surface && settings.walk ? `Landen · ${dock.name}` : `Andocken · ${dock.name}`, true]);
     else if (li && li.ok) r.push(['E', 'Landen', true]);
     if (G.lockT && P.rockets > 0) r.push(['Rechtsklick', 'Rakete abfeuern', true]);

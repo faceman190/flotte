@@ -73,6 +73,7 @@ export interface Player {
   gesicht?: string;                                         // eigenes Gesicht aus dem Gesichts-Editor (Code, data/gesicht.ts; seit 2026-11-27). Gesetzt: gilt statt figur
   look?: { kopf: number; farbe: number };                   // Aussehen: Kopf und Uniformfarbe (Charaktererstellung, Garderobe; mineArt.ts LOOK_*)
   smgStart?: boolean;                                       // ältere Spielstände: SMG einmal in den leeren Waffenplatz gelegt (loadGame)
+  rennen?: { z: Record<string, number>; med: Record<string, number>; siege: number; fahrten: number; geist?: 'ich' | 'rekord' | 'aus' };      // Rennen (rennen.ts): Bestzeiten je Strecke und Klasse, Abzeichen je Buggystrecke, Siege gegen andere
   akademie?: { ring?: number; schuss?: number; med: { ring: number; schuss: number } };   // Übungsgelände Heimstatt: Bestzeiten (s), Abzeichen 0–3 (src/game/akademie.ts)
   werft?: Record<string, number>;                           // Alte Werft: Bergungsgut → Zeitpunkt der Bergung (ms), kommt nach einer Weile wieder (src/game/altewerft.ts)   // je Mine: Zeitpunkt des letzten frischen Besuchs, geöffnete Kisten, Schalter
   gedenk?: number;                                          // Gedenkboje im Sonnenfeld schon besucht (src/game/gedenkboje.ts)

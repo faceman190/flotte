@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KEEP } from './keep';
+import { KEEP, aufBahn } from './keep';
 import { scene } from '../core/engine';
 import { texMat, std } from '../core/textures';
 import { world, rockGeo } from './world';
@@ -170,7 +170,8 @@ export function buildFlora(type: string, R: { range: (a: number, b: number) => n
         const big = R.next() < (mask ? 0.06 : 0.1), s = big ? R.range(4, 11) : R.range(0.6, 2.8);
         _s.set(s * R.range(0.8, 1.4), s * R.range(0.5, 1.0), s * R.range(0.8, 1.4));
         _e.set(R.range(0, 6.28), R.range(0, 6.28), R.range(0, 6.28));
-        pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; far[k] = 260 + s * 240;      // kleiner Brocken (1 m): 500 m, großer (10 m): 2,6 km
+        pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; far[k] = aufBahn(x, z) ? 0 : 260 + s * 240;      // auf der Rennstrecke: nie gezeichnet (der Zufall läuft gleich weiter, sonst läge alles andere anders)
+             // kleiner Brocken (1 m): 500 m, großer (10 m): 2,6 km
         im.setMatrixAt(k++, _m.compose(_p.set(x, h - s * (mask ? 0.32 : 0.2), z), _q.setFromEuler(_e), _s));      // neues Gelände: tiefer eingesunken
       }
     }
@@ -192,7 +193,7 @@ export function buildFlora(type: string, R: { range: (a: number, b: number) => n
         if (h < liquidLevel + 1) continue;
         const hh = R.range(F.spireH[0], F.spireH[1]) * big * (1 - d / 16), r = hh * R.range(0.09, 0.17);
         _e.set(Math.cos(lean) * R.range(0.1, 0.5) + R.range(-0.15, 0.15), R.range(0, 6.28), Math.sin(lean) * R.range(0.1, 0.5) + R.range(-0.15, 0.15));
-        im.setMatrixAt(k++, _m.compose(_p.set(x, h - hh * 0.12, z), _q.setFromEuler(_e), _s.set(r, hh, r)));
+        im.setMatrixAt(k++, _m.compose(_p.set(x, h - hh * 0.12, z), _q.setFromEuler(_e), aufBahn(x, z) ? _s.set(0, 0, 0) : _s.set(r, hh, r)));
       }
     }
     im.count = k; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = true; add(im);
@@ -229,7 +230,7 @@ export function treeNear(x: number, z: number, r: number) {
     if (Math.hypot(tx - x, tz - z) > r) continue;
     const patch = hash(Math.floor(ix * L.cell / 70), Math.floor(iz * L.cell / 70), 9 + L.salt) * 0.6 + hash(Math.floor(ix * L.cell / 23), Math.floor(iz * L.cell / 23), 5 + L.salt) * 0.4;
     if (hash(ix, iz, L.salt) > L.dens * (0.25 + 1.5 * patch)) continue;
-    if (Math.hypot(tx, tz) < KEEP.r || Math.abs(tx) > 3900 || Math.abs(tz) > 3900) continue;
+    if (Math.hypot(tx, tz) < KEEP.r || Math.abs(tx) > 3900 || Math.abs(tz) > 3900 || aufBahn(tx, tz)) continue;
     const h = hAt(tx, tz);
     if (h < liquid + 0.6 || Math.abs(hAt(tx + 2, tz) - h) + Math.abs(hAt(tx, tz + 2) - h) > 1.5) continue;
     return true;
@@ -256,7 +257,7 @@ export function updateFlora(cam: THREE.Vector3) {
         if (hash(ix, iz, L.salt) > L.dens * w * (0.4 + 1.2 * patch)) continue;
       } else if (hash(ix, iz, L.salt) > L.dens * (0.25 + 1.5 * patch)) continue;
       const d = Math.hypot(x - cam.x, z - cam.z);
-      if (d > L.rad || Math.hypot(x, z) < KEEP.r || Math.abs(x) > 3900 || Math.abs(z) > 3900) continue;
+      if (d > L.rad || Math.hypot(x, z) < KEEP.r || Math.abs(x) > 3900 || Math.abs(z) > 3900 || (L.salt > 1 && aufBahn(x, z))) continue;
       const h = hAt(x, z);
       if (h < liquid + 0.6) continue;
       const sl = Math.abs(hAt(x + 2, z) - h) + Math.abs(hAt(x, z + 2) - h);

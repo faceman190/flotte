@@ -11,6 +11,7 @@ import { decoLaden, bojeGruppe } from '../models/bojen';
 import { radio } from '../ui/radio';
 import { puff } from './fx';
 import { bauKoerper } from './koerper';
+import { aufBahn } from './keep';
 
 // =====================================================================================
 // Bodenaufgaben (seit 2026-11-24): Arbeit draußen auf den Planeten, für die man ein Bodenfahrzeug braucht. Aushänge am Schwarzen Brett
@@ -113,7 +114,7 @@ export const BODEN_OBST: { x: number; z: number; r: number }[] = [];
 function weg(id: string) { const o = OBJ.get(id); if (o) { o.g.removeFromParent(); OBJ.delete(id); } }
 // trockene, flache Stelle nahe dem geplanten Punkt
 function fest(a: BodenAkt, ground: (x: number, z: number) => number, wet: (x: number, z: number) => boolean) {
-  const ok = (x: number, z: number) => !wet(x, z) && !wet(x + 10, z) && !wet(x, z + 10) && Math.abs(ground(x + 8, z) - ground(x - 8, z)) + Math.abs(ground(x, z + 8) - ground(x, z - 8)) < 2.6;
+  const ok = (x: number, z: number) => !aufBahn(x, z) && !aufBahn(x + 12, z) && !aufBahn(x - 12, z) && !aufBahn(x, z + 12) && !aufBahn(x, z - 12) && !wet(x, z) && !wet(x + 10, z) && !wet(x, z + 10) && Math.abs(ground(x + 8, z) - ground(x - 8, z)) + Math.abs(ground(x, z + 8) - ground(x, z - 8)) < 2.6;
   const px = a.typ === 'suche' ? a.wx! : a.x, pz = a.typ === 'suche' ? a.wz! : a.z;
   let best: [number, number] | null = null;
   for (let r = 0; r <= (a.typ === 'suche' ? 200 : 400) && !best; r += 40) for (let k = 0; k < (r ? 12 : 1) && !best; k++) { const x = px + Math.cos(k / 12 * Math.PI * 2) * r, z = pz + Math.sin(k / 12 * Math.PI * 2) * r; if (Math.abs(x) < 3400 && Math.abs(z) < 3400 && ok(x, z)) best = [x, z]; }

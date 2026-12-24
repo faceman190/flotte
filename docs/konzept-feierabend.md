@@ -52,8 +52,8 @@ Aufwand: **klein** = baut fast nur auf Vorhandenem auf, **mittel** = neue Spielr
 
 | Nr. | Idee | Aufwand |
 |---|---|---|
-| B1 | **Ringrennen:** der vorhandene Parcours mit gemeinsamem Start, Bestenliste für alle und dem Geist der Bestzeit | mittel |
-| B2 | **Buggyrennen** auf Planeten: Tore im Gelände, Sprünge, Staub, Wetter als Gegner. Je Planet eine Strecke | mittel |
+| B1 | (gebaut am 24.12., `docs/rennen.md`) **Ringrennen:** der vorhandene Parcours mit gemeinsamem Start, Bestenliste für alle und dem Geist der Bestzeit | mittel |
+| B2 | (gebaut am 24.12., `docs/rennen.md`) **Buggyrennen** auf Planeten: Tore im Gelände, Sprünge, Staub, Wetter als Gegner. Je Planet eine Strecke | mittel |
 | B3 | **Klassen:** ein Rennen nur für Milane, eins nur für Frachter. Der Wisent durch den Ringparcours ist ein Spaß für sich | klein, nach B1 |
 | B4 | **Schrottrennen:** Slalom durch das Trümmerfeld der Alten Werft | mittel |
 | B5 | **Arena:** Übungskampf Schiff gegen Schiff ohne Verlust, 1 gegen 1 bis 4 gegen 4 | groß (Treffer zwischen Piloten gehören auf den Server) |

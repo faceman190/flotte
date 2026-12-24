@@ -24,7 +24,7 @@ function fileStore() {
     fs.renameSync(tmp, file);   // erst vollständig schreiben, dann ersetzen
   };
   return {
-    kind: 'Datei ' + file,
+    kind: 'Datei ' + file, datei: true,
     async get(key) { return db[key] || null; },
     async put(key, rec) { db[key] = rec; if (!timer) timer = setTimeout(flush, 1500); },
     async close() { if (timer) { clearTimeout(timer); flush(); } },
@@ -64,4 +64,26 @@ export async function openStore() {
     catch (e) { storeInfo.dbError = scrub((e.code ? e.code + ': ' : '') + e.message); console.error('Datenbank nicht erreichbar, nutze vorerst die Datei:', storeInfo.dbError); }
   }
   return fileStore();
+}
+
+// ---------- Kästen ----------
+// Kleine Ablagen neben den Konten (Bestenlisten der Rennen): ein Objekt, das im Speicher liegt und nach Änderungen weggeschrieben wird.
+// Datei: data/<name>.json. Postgres: Zeile '#<name>' in der Tabelle accounts ('#' ist in Pilotennamen nicht erlaubt).
+export async function openBox(store, name) {
+  const file = path.join(DIR, name + '.json');
+  let daten = {}, timer = null;
+  try { daten = store.datei ? JSON.parse(fs.readFileSync(file, 'utf8')) : (await store.get('#' + name)) || {}; }
+  catch (e) { if (e.code !== 'ENOENT') { console.error(`Ablage ${name} nicht lesbar:`, e.message); if (store.datei) try { fs.copyFileSync(file, file + '.defekt'); } catch { /* egal */ } } }
+  const schreiben = async () => {
+    timer = null;
+    if (!store.datei) return store.put('#' + name, daten);
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(daten)); fs.renameSync(file + '.tmp', file);
+  };
+  const fehler = e => console.error(`Ablage ${name} nicht gespeichert:`, e.message);
+  return {
+    daten,
+    merken() { if (!timer) timer = setTimeout(() => schreiben().catch(fehler), 1500); },
+    async close() { if (timer) { clearTimeout(timer); await schreiben().catch(fehler); } },
+  };
 }

@@ -46,6 +46,7 @@ import { wieselScan } from './game/wiesel';
 import { initTestlabor, updateTestlabor, testHooks } from './game/testlabor';
 import { mannyHooks } from './game/mannyAvatar';
 import { updateWetter } from './game/wetter';
+import { updateFahrlicht } from './game/fahrlicht';
 import { EVA, startEva, updateEva, evaCamera, evaE, evaF, drawEva } from './game/eva';
 import { updateRecht, drawRecht, rechtDock, rechtZahlen } from './game/recht';
 import { stationFaction } from './game/reputation';
@@ -80,7 +81,10 @@ import { hasInterior, SHIPS } from './data/ships';
 import { loadRockModel } from './game/world';
 import { updateFarView } from './game/farview';
 import { orteKey } from './game/orte';
-import { updateAkademie } from './game/akademie';
+import { updateAkademie, AKADEMIE, AK_MITTE } from './game/akademie';
+import { STRECKEN } from './game/rennstrecke';
+import { RN, LISTEN, updateRennen, rennE, rennL, rennU, rennX, rennZone, rennbuggy, inRennen } from './game/rennen';
+import { drawRennen } from './ui/rennHud';
 import { updateAlteWerft } from './game/altewerft';
 import { updateLeitbojen } from './game/leitbojen';
 import { updateGedenkboje } from './game/gedenkboje';
@@ -250,6 +254,9 @@ testHooks.reise = (ziel: string) => {
     P.surface = false; P.sector = sec;
     if (b === 'in') inside = resumeAt({ k: 'st', id: a });
     else { enterSector(sec, { station: a }); resumeNearStation(); }
+  } else if (typ === 'ring') {      // Start des Ringparcours (rennen.ts)
+    P.surface = false; P.sector = sec; enterSector(sec, {}); const r = AKADEMIE.rings[0], d = 420;
+    if (r) placePlayer(AK_MITTE.x + r.p.x - r.n.x * d, AK_MITTE.y + r.p.y - r.n.y * d, AK_MITTE.z + r.p.z - r.n.z * d, Math.atan2(-r.n.x, -r.n.z), 0);
   } else if (typ === 'pl' && PLANETS[sec]) {
     P.sector = sec; P.surface = true;
     if (a === 'basis') {
@@ -259,7 +266,8 @@ testHooks.reise = (ziel: string) => {
       if (st) inside = resumeStation(st, (st.def as any).city ? { k: 'st', id: st.id, city: true } : { k: 'st', id: st.id, base: true });
     }
     else {
-      P.fahrzeug = a;
+      const start = a === 'rennen' ? STRECKEN[sec]?.tore?.[0] : null;      // am Start der Rennstrecke: 90 m daneben gelandet
+      P.fahrzeug = a === 'rennen' ? 'dachs' : a;
       void enterSurface(sec, { x: 300, y: 600, z: 0, yaw: 0 });
       // trockene, flache Stelle neben der Basis (die liegt in der Mitte)
       let x = 300, z = 0;
@@ -271,6 +279,7 @@ testHooks.reise = (ziel: string) => {
         }
         if (ok) break;
       }
+      if (start) { x = start[0] - start[2] * 60 + start[3] * 80; z = start[1] - start[3] * 60 - start[2] * 80; }
       const r = stats().radius, gy = world.ground ? world.ground(x, z) : 0;
       P.x = x; P.z = z; P.y = gy + 40;
       resumeLanded({ k: 'land', ship: { x, y: gy + landeHoehe(), z, yaw: 0 }, rover: { x: x + r + 7, z, yaw: 0 } });
@@ -630,6 +639,8 @@ onKey(code => {
     return;
   }
   if ((code === 'Enter' || code === 'NumpadEnter') && openChat()) return;
+  // Rennen (rennen.ts): L Geist wählen, abmelden oder aufgeben, U zurück zum letzten Tor, X Leih-Buggy abgeben
+  if ((G.mode === 'play' || G.mode === 'rover') && ((code === 'KeyL' && rennL()) || (code === 'KeyU' && rennU()) || (code === 'KeyX' && rennX()))) return;
   // Flottenband: M öffnet die Karte, B/F1 die Übersicht; nochmal drücken schließt
   if (code === 'KeyM' || code === 'KeyB' || code === 'F1' || code === 'KeyI') {
     const app = code === 'KeyM' ? 'karte' : code === 'KeyI' ? 'inventar' : 'start';
@@ -659,12 +670,13 @@ onKey(code => {
   }
   if (code === 'KeyR' && G.mode === 'play') { scan(); noteScan(); return; }
   // Erkundungsbuggy „Wiesel“: R tastet ab (wiesel.ts); X am Schiff: das andere Fahrzeug nehmen (surface.ts fahrzeugTauschen)
-  if (code === 'KeyR' && G.mode === 'rover' && !FOOT.active && ROVER.active && ROVER.kind === 'wiesel' && !G.dead) { wieselScan(ROVER.x, ROVER.y, ROVER.z); return; }
+  if (code === 'KeyR' && G.mode === 'rover' && !FOOT.active && ROVER.active && ROVER.kind === 'wiesel' && !G.dead) { if (rennbuggy()) radio('RENNLEITUNG', 'Der Leih-Buggy hat keinen Sensormast an Bord.', '#9fd8ff'); else wieselScan(ROVER.x, ROVER.y, ROVER.z); return; }
   if (code === 'KeyX' && G.mode === 'rover' && !G.dead && (FOOT.active ? footNearShip() : nearShip())) { const t = fahrzeugTauschen(); if (t) radio('SYSTEM', t); return; }
   if (code === 'KeyH' && (G.mode === 'dungeon' || (G.mode === 'rover' && FOOT.active)) && !G.dead) { gunHolster(); return; }      // zu Fuß: Waffe wegstecken / ziehen
   if (code === 'KeyR' && (G.mode === 'dungeon' || (G.mode === 'rover' && FOOT.active))) { gunReload(); return; }   // zu Fuß: nachladen (footgun.ts)
   if (code === 'KeyG' && G.mode === 'rover' && FOOT.active) { footGrenade(); return; }
   if (code === 'KeyG' && G.mode === 'play') { aufstehen(); return; }      // im Flug vom Pilotensitz aufstehen, Autopilot hält Kurs (bordflug.ts)      // zu Fuß: Granate werfen (in der Mine: dungeonKey)
+  if (inRennen() && G.mode === 'play' && (code === 'KeyJ' || code === 'KeyH')) { radio('RENNLEITUNG', 'Im Rennen geht kein Schnellflug und kein Sprung. Aufgeben: zweimal [L].', '#9fd8ff'); return; }
   if (code === 'KeyJ' && G.mode === 'play') { toggleJumpDrive(); return; }
   if (code === 'KeyH' && G.mode === 'play') { toggleSchnellflug(); return; }                                  // Schnellflug / Kurzsprung (schnellflug.ts)
   if (code === 'KeyN' && G.mode === 'play' && !world.surface) { pickNav(camera.getWorldDirection(new THREE.Vector3())); return; }   // Navigationsziel im Fadenkreuz
@@ -688,6 +700,7 @@ onKey(code => {
     else if (G.mode === 'dungeon') dungeonKey(code);
     else if (G.mode === 'rover') {
       // im Rover oder zu Fuß (FOOT): Schiff, Mine, Rover
+      if (rennE()) return;      // Start der Rennstrecke
       if (bodenE(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z, !FOOT.active && ROVER.active)) return;      // Bodenaufgaben: Außenstelle, vermisster Rover
       if (!FOOT.active && ROVER.model) { const t = fzInHalle(); if (t) { radio('SYSTEM', t); if (!ROVER.model) footAt(ROVER.x + 3, ROVER.z, ROVER.yaw); return; } }      // an der Basis: in die Fahrzeughalle
       // Kormoran und Wisent: im Laderaum abgestellt, das Fahrzeug steht an Bord (Standbild im Laderaum)
@@ -995,6 +1008,7 @@ function simulate(dt: number) {
   if (live) updateMissions(dt);
   updateAufgaben();      // Fristen der Stationsaufgaben
   hook('Wetter', () => updateWetter(dt, camera.position));
+  hook('Fahrlicht', updateFahrlicht);
   hook('Recht', updateRecht);      // Tag, Nacht und Wetter auf Planeten (wetter.ts)
   if (world.surface && G.mode === 'rover') hook('Bodenaufgaben', () => updateBoden(dt, FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z));
   if (live) updateBegegnungen(dt);      // Begegnungen unterwegs
@@ -1003,7 +1017,8 @@ function simulate(dt: number) {
   if (m === 'play') updateApproachPrime();   // erstes Andocken an Stationen mit Deck beim Anflug vorbereiten (approachPrime.ts)
   updateTraffic(dt);
   updateWeltLeben(dt);   // Funkverkehr, Schürfer, Frachtkisten, Notrufe (weltLeben.ts)
-  if (m !== 'menu' && m !== 'intro') { hook('akademie', () => updateAkademie(dt)); hook('altewerft', () => updateAlteWerft(dt)); hook('gedenkboje', () => updateGedenkboje(dt)); hook('sektor3', () => updateSektor3(dt)); }   // Orte in Heimstatt (Phase 2), Gedenkboje im Sonnenfeld
+  if (m !== 'menu' && m !== 'intro') { hook('akademie', () => updateAkademie(dt)); hook('altewerft', () => updateAlteWerft(dt)); hook('gedenkboje', () => updateGedenkboje(dt)); hook('sektor3', () => updateSektor3(dt)); }
+  hook('Rennen', () => updateRennen(dt));      // nach Boden und Ringparcours (rennen.ts)   // Orte in Heimstatt (Phase 2), Gedenkboje im Sonnenfeld
   updateAllies(dt);
   updateParticles(dt);
   if (live) updateScan(dt);
@@ -1051,7 +1066,7 @@ function loop(now: number, manual = false) {
   hook('Geländeschatten', () => updateGroundShade(dt));
   // Stadt: durchs offene Hallentor geflogen → andocken (Landeanflug im Hangar übernimmt)
   if (G.mode === 'play' && !G.dead && CITY.st && insideCityGate(P.x, P.y, P.z)) openDock(CITY.st);
-  G.eBusy = G.mode === 'play' && (!!nearDock() || (!!world.surface && !!landInfo()));      // auf Planeten nur in Landehöhe (vorher überall: E rollte dort nie, Spieltest 2026-12-09)
+  G.eBusy = G.mode === 'play' && (!!nearDock() || (!!world.surface && !!landInfo()) || !!rennZone());      // auf Planeten nur in Landehöhe (vorher überall: E rollte dort nie, Spieltest 2026-12-09)
   // Eisenkrone: Die Gildehütte meldet sich beim ersten Anflug (einmal je Sitzung). Nur von draußen hereinkommend (vorher weiter als 1,4 km):
   // Bis Alpha 1.51 kam der Gruß samt Funkton direkt nach dem Ablegen, weil man dann noch im Umkreis steht.
   if (G.mode === 'play' && !G.dead && !ekHail && world.def?.id === 'heimstatt' && !world.surface) {
@@ -1142,6 +1157,7 @@ function loop(now: number, manual = false) {
   if (G.mode === 'eva') drawEva();      // Fahndung (recht.ts)
   if (!FOOT.active) { drawRoverHUD(); if (G.mode === 'rover' && ROVER.active) { drawSalvageHUD(ROVER.x, ROVER.z); drawGroundMarkers(); } } else drawFootHUD();
   if (G.mode === 'rover' && world.surface) drawBodenHUD(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z, !FOOT.active && ROVER.active);
+  hook('Rennanzeige', drawRennen);
   drawDungeonHUD(FOOT.active ? FOOT.x : ROVER.x, FOOT.active ? FOOT.z : ROVER.z, ROVER.active, FOOT.active);
   if (G.mode === 'rover') $('prompt').classList.add('hidden');
   if (G.mode === 'play' || G.mode === 'jump' || G.mode === 'entry') updatePanels(dt);
@@ -1160,7 +1176,7 @@ perfHooks.where = () => {
 };
 
 // Nur im Entwicklungsmodus: Zugriff für Tests über die Browser-Konsole
-if ((import.meta as any).env?.DEV) (window as any).__lf = { NAH, camera, START, P, G, world, enterShip, SHIP, enterSector, startJump, openDock, undock, openMap, closeMap, gateTo, stationById, placePlayer, audioDebug, sunDir, IN, showMenu, closeMenu, interact, enterSurface, startEntry, ROVER, sim: (sec: number) => { for (let i = 0; i < sec * 60; i++) simulate(1 / 60); },
+if ((import.meta as any).env?.DEV) (window as any).__lf = { RN, LISTEN, NAH, camera, START, P, G, world, enterShip, SHIP, enterSector, startJump, openDock, undock, openMap, closeMap, gateTo, stationById, placePlayer, audioDebug, sunDir, IN, showMenu, closeMenu, interact, enterSurface, startEntry, ROVER, sim: (sec: number) => { for (let i = 0; i < sec * 60; i++) simulate(1 / 60); },
   // ganze Bilder von Hand laufen lassen (wenn der Browser die Seite im Hintergrund anhält)
   tick: (sec: number, ms = 50) => { for (let i = 0, n = Math.round(sec * 1000 / ms); i < n; i++) loop(last + ms, true); } };   // ms: Bilddauer (Prüfskripte messen auch mit 60 Bildern je Sekunde)
 
