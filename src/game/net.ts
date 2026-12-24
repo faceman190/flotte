@@ -536,7 +536,9 @@ export function remoteMarkers() {
 let hostId = 0, synced = false, nextAstId = 1;
 const KINDS: RockKind[] = ['metal', 'ice', 'crystal'];
 const goneAt = new Map<number, number>(), pendYld = new Map<number, number>();
-function leaveShared() { SHARED.pshots.length = 0; SHARED.online = false; SHARED.client = false; SHARED.pilots = []; SHARED.shots.length = 0; SHARED.ev.length = 0; SHARED.ashots.length = 0; hostId = 0; synced = false; foesSynced = false; npcResync(); }
+// Verbindung weg: Wer Mitspieler war, steuert Frachter und Patrouillen ab jetzt selbst. Ohne das fehlte den Patrouillen die Heimatstation, und das
+// Spiel blieb bis zum Wiederverbinden stehen (gefunden am 24.12.2026)
+function leaveShared() { if (SHARED.client) npcBecameHost(); SHARED.pshots.length = 0; SHARED.online = false; SHARED.client = false; SHARED.pilots = []; SHARED.shots.length = 0; SHARED.ev.length = 0; SHARED.ashots.length = 0; hostId = 0; synced = false; foesSynced = false; npcResync(); }
 function updateRole() {
   const was = SHARED.client;
   SHARED.client = NET.status === 'online' && !!room && hostId !== 0 && hostId !== NET.id;
