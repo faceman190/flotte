@@ -24,6 +24,7 @@ import { quartierHooks, eigeneDeko, quartierNr } from './quartier';
 import { testAnBord } from './fahrzeuge';
 import { esc, fmtN } from '../core/util';
 import type { Paint } from '../models/gltfShips';
+import { STRECKEN } from './rennstrecke';
 import { KI, lagerVorMir, lagerWeg, lagerInfo } from './ki/pluenderer';
 
 // =====================================================================================
@@ -68,7 +69,7 @@ const CSS = `
 #tldbg{position:fixed;left:12px;top:40px;z-index:9997;background:rgba(8,12,16,.82);color:#bfe8d8;font:11px Consolas,monospace;padding:6px 8px;white-space:pre;pointer-events:none;border-left:2px solid #4fd6c4}`;
 
 function ziele(): [string, string][] {
-  const o: [string, string][] = [['qu', 'Bastion · im eigenen Quartier (wird gratis gemietet)']];
+  const o: [string, string][] = [['ring:heimstatt', 'Heimstatt · am Start des Ringparcours'], ['qu', 'Bastion · im eigenen Quartier (wird gratis gemietet)']];
   for (const [sid, s] of Object.entries(SECTOR)) {
     for (const st of s.stations) {
       o.push([`st:${sid}:${st.id}:in`, `${s.name} · ${st.name} – zu Fuß in der Station`]);
@@ -78,6 +79,7 @@ function ziele(): [string, string][] {
     if (pl) {
       o.push([`pl:${sid}:dachs`, `${pl.name} (Planet) – gelandet, im Dachs`]);
       o.push([`pl:${sid}:wiesel`, `${pl.name} (Planet) – gelandet, im Wiesel`]);
+      if (STRECKEN[sid]) o.push([`pl:${sid}:rennen`, `${pl.name} (Planet) – am Start der ${STRECKEN[sid].name}`]);
       if (pl.base) o.push([`pl:${sid}:basis`, `${pl.name} (Planet) – zu Fuß an der Basis ${pl.base}`]);
     }
   }

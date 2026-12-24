@@ -13,6 +13,7 @@ import { ortePrompt, orteKey } from './orte';
 import { buildCivilian, SHIPNAMES, type CivType } from '../models/ships';
 import type { ItemId } from '../data/items';
 import { aufgabeKapsel } from './aufgaben';
+import { RINGRENNEN } from './testflags';
 
 // =====================================================================================
 // Begegnungen unterwegs (seit 2026-11-24): Beim Fliegen durch einen Sektor taucht ab und zu etwas auf, das man ansteuern kann – ein Notruf,
@@ -107,6 +108,7 @@ export function updateBegegnungen(dt: number) {
   const ev = S.ev;
   if (ev && (!world.def || world.def.id !== ev.sector || world.surface)) { end(); return; }
   if (G.mode !== 'play' || G.dead || !world.def || world.surface) return;      // angedockt, zu Fuß, im Menü: alles steht
+  if (RINGRENNEN.an) return;      // mitten im Ringrennen (rennen.ts) keine Funksprüche und Fundstellen
   if (!ev) {
     if (P.story?.prolog !== 'done' || G.dockedAt) return;
     if (world.stations.some(s => d3(P.x, P.y, P.z, s.x, s.y, s.z) < 1200)) return;      // nicht direkt an einer Station

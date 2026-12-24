@@ -15,7 +15,8 @@ import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import zlib from 'zlib';
 import { WebSocketServer } from 'ws';
-import { openStore, storeInfo } from './store.mjs';
+import { openStore, openBox, storeInfo } from './store.mjs';
+import { rennen } from './rennen.mjs';
 import { meldungen } from './meldungen.mjs';
 
 const PORT = +(process.env.PORT || 2567);
@@ -105,6 +106,9 @@ const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim()
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const toRoom = (room, m, except) => { const s = JSON.stringify(m); for (const [ws, c] of clients) if (c.room === room && ws !== except && ws.readyState === 1) ws.send(s); };
 const toAll = m => { const s = JSON.stringify(m); for (const ws of clients.keys()) if (ws.readyState === 1) ws.send(s); };
+// Rennen und ihre Bestenlisten (rennen.mjs)
+const rnBox = await openBox(store, 'rennen'), rnGeister = await openBox(store, 'rennen-geister');
+const RENNEN = rennen({ clients, send, wsOf, now, clean, box: rnBox, geister: rnGeister });
 const roster = () => toAll({ t: 'roster', list: [...clients.values()].filter(c => c.name).map(c => ({ id: c.id, name: c.name, room: c.room })) });
 
 wss.on('connection', ws => {
@@ -130,6 +134,7 @@ wss.on('connection', ws => {
       const old = c.room;
       if (c.trade) endTrade(c.trade, `${c.name} hat die Station verlassen.`);
       if (old) toRoom(old, { t: 'leave', id: c.id }, ws);
+      RENNEN.weg(c);
       c.room = room; c.st = null; c.joinN = ++joinCounter;
       if (old) announceHost(old);
       announceHost(room);
@@ -164,6 +169,8 @@ wss.on('connection', ws => {
       const cur = satNow(market[st]?.[k]);
       (market[st] = market[st] || {})[k] = { s: Math.max(-80, cur + n), t: now() };
       toAll({ t: 'mkt', st, k, s: market[st][k].s, at: market[st][k].t });
+    } else if (m.t === 'rn') {
+      RENNEN.msg(c, m);
     } else if (m.t === 'tr') {
       trade(ws, c, m);
     } else if (m.t === 'qi') {
@@ -190,6 +197,7 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     if (c.trade) endTrade(c.trade, `${c.name} ist nicht mehr verbunden.`);
     dropInvites(c, 'ist nicht mehr verbunden');
+    RENNEN.weg(c);
     if (c.room) toRoom(c.room, { t: 'leave', id: c.id }, ws);
     clients.delete(ws);
     if (c.room) announceHost(c.room);
@@ -355,6 +363,6 @@ server.listen(PORT, HOST, () => console.log(`Letzte Crew läuft auf http://${HOS
 
 // Beim Beenden (Neustart nach einem Update, systemd/Render schicken SIGTERM): Spielstände noch wegschreiben
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, async () => {
-  try { await store.close(); } catch (e) { console.error('Speichern beim Beenden fehlgeschlagen:', e.message); }
+  try { await rnBox.close(); await rnGeister.close(); await store.close(); } catch (e) { console.error('Speichern beim Beenden fehlgeschlagen:', e.message); }
   process.exit(0);
 });

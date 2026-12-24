@@ -23,6 +23,7 @@ import { updateWieselScan, drawWieselScan, wieselScanWeg, WSCAN } from './wiesel
 import { BODEN_OBST, bodenHooks } from './bodenaufgaben';
 import { wetterStart, WETTER } from './wetter';
 import { buildFlora, updateFlora } from './flora';
+import { bahnFreihalten, baueBahn } from './rennstrecke';
 import { gearFactor } from './inventory';
 import { buildDungeonEntrances } from './dungeon';
 import { buildSalvage, SALV } from './salvage';
@@ -303,11 +304,13 @@ export function buildSurface(sector: string) {
       a.max = a.yld = r >= 16 ? 60 : r >= 12 ? 40 : 24;
     }
   }
+  bahnFreihalten(sector);      // Rennstrecke: Streifen ohne Bäume und Brocken
   buildFlora(pd.type, R, heightAt, liquidLevel, hashStr(sector) % 1000, terrMaps ? terrMaps.sample : undefined);
   if (terrMaps) {      // dichtes Gras (grass.ts); Schneeflecken nach demselben Muster wie im Bodenshader, damit dort kein Gras steht
     const SL = SKYLOOK[pd.type] || SKYLOOK.fels;
     buildGrass(terrMaps, pd.type, liquidLevel, SL.snow[2], !!SL.veg, KEEP.r, gTex ? { map: gTex, scale: 1 / (GROUND[pd.type]?.m ?? 24), k: SL.snow[1], y: SL.snow[2] } : null);
   }
+  baueBahn(sector, heightAt);                                                    // Tore und Leitpfosten der Rennstrecke (rennstrecke.ts)
   buildDungeonEntrances(sector, heightAt, liquidLevel);                         // Stolleneingänge (src/game/dungeon.ts)
   void 0;      // Felsbrocken, Felsnadeln, Pflanzen (src/game/flora.ts)
   world.surface = { planet: sector, limit: SURF.limit, type: pd.type };
@@ -833,6 +836,19 @@ export function fahrzeugTauschen(): string | null {
   snd(220, 0.5, 'sawtooth', 0.04, 120);
   return (nx.leih ? 'Leihrover „Dachs“ der Basis genommen.' : neu === 'wiesel' ? 'Buggy „Wiesel“ aus dem Laderaum. [R] tastet die Umgebung ab.' : 'Rover „Dachs“ aus dem Laderaum.') + msg;
 }
+/** Rennbuggy (rennen.ts): Fahrzeug an Ort und Stelle wechseln. modell = false: keins draußen (im Laderaum oder gar keins) */
+export function fahrzeugSetzen(kind: FzId, leih: boolean, ohne: boolean, modell: boolean, x: number, z: number, yaw: number) {
+  if (ROVER.model) { scene.remove(ROVER.model.g); ROVER.model = null; }
+  fahrerWeg(); laserSound(false); wieselScanWeg();
+  ROVER.kind = kind; ROVER.cap = FZ[kind].cap; ROVER.leih = leih; ROVER.ohne = ohne; ROVER.drilling = false; ROVER.target = null;
+  if (modell) { const m = buildRover(kind); ROVER.model = m; scene.add(m.g); }
+  fahrzeugStellen(x, z, yaw);
+}
+/** Fahrzeug an eine Stelle setzen, in Ruhe und mit der Kamera dahinter */
+export function fahrzeugStellen(x: number, z: number, yaw: number) {
+  const R = ROVER; R.x = x; R.z = z; R.yaw = yaw; R.y = groundAt(x, z);
+  R.vx = R.vz = R.vy = 0; R.speed = 0; R.air = false; R.yr = R.steer = 0; roverStill(); camInit = false;
+}
 /** Abheben, während das eigene Fahrzeug draußen steht: im Laderaum → an Bord, an einer Basis → in deren Fahrzeughalle, sonst bleibt es
  *  stehen, wo es ist (P.fzPark, Marke auf dem Planeten und auf der Karte). Gibt den Funkspruch dazu zurück. */
 function fzZuruecklassen(): string {
@@ -1202,9 +1218,14 @@ export function drawRoverHUD() {
   ux.translate(W - 14 - w * k, H - 14 - h * k); ux.scale(k, k);
   ux.fillStyle = 'rgba(10,12,14,.86)'; ux.strokeStyle = '#1e3a4a'; ux.lineWidth = 1; ux.beginPath(); ux.rect(0, 0, w, h); ux.fill(); ux.stroke();
   ux.strokeStyle = '#e09030'; ux.lineWidth = 2; ux.beginPath(); ux.moveTo(0, 1); ux.lineTo(100, 1); ux.stroke();
-  ux.textAlign = 'left'; ux.font = '700 11px "Share Tech Mono",Consolas,monospace'; ux.fillStyle = '#e09030'; ux.fillText(R.kind === 'wiesel' ? 'ERKUNDUNGSBUGGY' : 'BERGBAU-ROVER', 14, 20);
+  ux.textAlign = 'left'; ux.font = '700 11px "Share Tech Mono",Consolas,monospace'; ux.fillStyle = '#e09030'; ux.fillText(R.kind === 'wiesel' ? (R.leih ? 'RENNBUGGY' : 'ERKUNDUNGSBUGGY') : 'BERGBAU-ROVER', 14, 20);
   ux.textAlign = 'right'; ux.font = '11px "Share Tech Mono",Consolas,monospace'; ux.fillStyle = '#e4eef5'; ux.fillText(`${Math.abs(Math.round(R.speed * 3.6))} km/h`, w - 14, 20);
   drawMotor(w);
+  if (R.kind === 'wiesel' && R.leih) {      // Leih-Buggy der Rennstrecke (rennen.ts): ohne Sensormast
+    ux.textAlign = 'left'; ux.fillStyle = '#e4eef5'; ux.fillText('Leih-Buggy der Rennstrecke', 14, 46);
+    ux.fillStyle = '#8aa0b0'; ux.fillText('Geht am Ende von selbst zurück', 14, 68); ux.fillText(`Schiff: ${Math.round(dShip)} m`, 14, 120);
+    ux.restore(); drawRoverPrompt(W, H); return;
+  }
   if (R.kind === 'wiesel') {
     // Sensormast: Bereitschaft, letzter Scan, Funde in der Anzeige
     const S = WSCAN, n = S.funde.length, cool = S.cool > 0;

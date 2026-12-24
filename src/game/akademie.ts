@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLOW, scene, ux, view } from '../core/engine';
 import { d3, rand, fmtD } from '../core/util';
+import { mergeGeos } from '../core/geo';
 import { snd, sfx, boom } from '../core/audio';
 import { world, sectorHooks } from './world';
 import { ORTE, ZIELE, orteHud, dropOrt, type Ziel, type HudKit } from './orte';
@@ -43,6 +44,9 @@ const A = {
   told: false, msg: null as null | { t: string; c: string; life: number },
 };
 export const AKADEMIE = A;
+/** Laufendes Rennen (rennen.ts): next = nächster Ring. Solange es gesetzt ist, ruht die eigene Übung, die Ringe leuchten für das Rennen */
+import { RINGRENNEN } from './testflags';
+export const AK_MITTE = C, RING_RADIUS = RING_R;
 
 const med = (kind: 'ring' | 'schuss', s: number) => {
   const g = kind === 'ring' ? [A.L / 120, A.L / 170, A.L / 240] : [85, 55, 35];   // Sekunden für Bronze, Silber, Gold
@@ -77,22 +81,6 @@ function ringGeo() {
     const ant = new THREE.CylinderGeometry(0.12, 0.12, 6, 6); ant.rotateZ(a - Math.PI / 2); ant.translate(Math.cos(a) * (r1 + 5.5), Math.sin(a) * (r1 + 5.5), 1.2); parts.push(ant);
   }
   return { frame: mergeGeos(parts), housing: mergeGeos(hous) };
-}
-function mergeGeos(list: THREE.BufferGeometry[]) {
-  // kleine Zusammenführung ohne Zusatzmodul (alle Teile haben dieselben Attribute: Position, Normale, UV, Index)
-  let nv = 0, ni = 0;
-  for (const g of list) { nv += g.attributes.position.count; ni += g.index!.count; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
-  let ov = 0, oi = 0;
-  for (const g of list) {
-    pos.set(g.attributes.position.array as Float32Array, ov * 3); nor.set(g.attributes.normal.array as Float32Array, ov * 3); uv.set(g.attributes.uv.array as Float32Array, ov * 2);
-    const ix = g.index!.array; for (let k = 0; k < ix.length; k++) idx[oi + k] = ix[k] + ov;
-    ov += g.attributes.position.count; oi += ix.length; g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
-  return out;
 }
 export { mergeGeos };
 
@@ -201,9 +189,11 @@ function startRun(kind: 'ring' | 'schuss') {
   say(kind === 'ring' ? 'Ringparcours: Uhr läuft. Zwölf Ringe, Ziel ist wieder der Startring.' : `Schießübung: Uhr läuft. ${KILLS} Zieldrohnen.`, '#cfe6ff');
 }
 function stopRun(why: string) { if (!A.run) return; A.run = null; say(why, '#ff9b7a'); snd(300, 0.3, 'sine', 0.03, -120); }
-function finishRun() {
-  const r = A.run!; A.run = null;
-  const s = r.t, a = ak(), key = r.kind, best = a[key], m = med(key, s), had = a.med[key] || 0;
+function finishRun() { const r = A.run!; A.run = null; ergebnis(r.kind, r.t); }
+/** Rundenzeit aus einem Rennen (ab dem Startring): zählt auch für das Abzeichen des Ringparcours */
+export const ringZeit = (s: number) => ergebnis('ring', s);
+function ergebnis(key: 'ring' | 'schuss', s: number) {
+  const a = ak(), best = a[key], m = med(key, s), had = a.med[key] || 0;
   const neu = !best || s < best;
   if (neu) a[key] = Math.round(s * 10) / 10;
   let lohn = 0;
@@ -233,7 +223,8 @@ export function updateAkademie(dt: number) {
     if (!P.akademie) radio('AKADEMIE', 'Willkommen auf dem Übungsgelände der Flottenakademie. Ringparcours im Norden: durch den Startring fliegen. Schießstand zur Bastion hin: einfach eine Zieldrohne treffen. Die Drohnen schießen nicht zurück.');
   }
   // Ringparcours: Durchflug durch den nächsten Ring (bzw. den Startring, solange keine Übung läuft)
-  const want = A.run?.kind === 'ring' ? A.run.next % N_RING : !A.run ? 0 : -1;
+  if (RINGRENNEN.an && A.run) A.run = null;
+  const want = RINGRENNEN.an ? -1 : A.run?.kind === 'ring' ? A.run.next % N_RING : !A.run ? 0 : -1;
   if (want >= 0 && live) {
     const r = A.rings[want];
     _a.set(P.x - C.x - r.p.x, P.y - C.y - r.p.y, P.z - C.z - r.p.z);
@@ -259,13 +250,14 @@ export function updateAkademie(dt: number) {
   }
   // Lichter der Ringe: nächster Ring blinkt hell, der übernächste ruhig, durchflogene sind aus
   const col = A.col!;
-  const nx = A.run?.kind === 'ring' ? A.run.next % N_RING : 0, ringRun = A.run?.kind === 'ring';
+  const lauf = RINGRENNEN.an ? RINGRENNEN.next : A.run?.kind === 'ring' ? A.run.next : -1;
+  const nx = lauf >= 0 ? lauf % N_RING : 0, ringRun = lauf >= 0;
   for (let i = 0; i < N_RING; i++) {
     let c: [number, number, number];
     if (ringRun) {
-      const passed = i !== 0 ? i < A.run!.next : false;
+      const passed = i !== 0 ? i < lauf : false;
       if (i === nx) c = Math.sin(t * 9) > 0 ? [0.55, 1, 0.65] : [0.12, 0.25, 0.14];
-      else if (i === (nx + 1) % N_RING && A.run!.next < N_RING) c = [0.9, 0.62, 0.25];
+      else if (i === (nx + 1) % N_RING && lauf < N_RING) c = [0.9, 0.62, 0.25];
       else if (passed) c = [0.04, 0.03, 0.02];
       else c = [0.3, 0.2, 0.08];
     } else if (i === 0) c = Math.sin(t * 4) > 0 ? [0.85, 1, 0.85] : [0.25, 0.3, 0.25];
@@ -300,7 +292,7 @@ export function updateAkademie(dt: number) {
 
 // ---------- Anzeige ----------
 orteHud.push((h: HudKit) => {
-  if (!A.root || world.def?.id !== 'heimstatt' || world.surface) return;
+  if (!A.root || world.def?.id !== 'heimstatt' || world.surface || RINGRENNEN.an) return;
   const dC = d3(P.x, P.y, P.z, C.x, C.y, C.z);
   if (dC > R_ORT + 2500 && !A.run) return;
   drawAk(h);

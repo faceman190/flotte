@@ -28,6 +28,7 @@ import type { ShipSlot } from '../data/gear';
 import { shipMods } from '../game/inventory';
 import { abwerfen } from '../game/kisten';
 import { radio } from './radio';
+import { rennApp, rennAppLaden } from './rennApp';
 
 // =====================================================================================
 // Flottenband: der Armbandrechner, den die Flotte jedem Piloten mitgibt.
@@ -35,7 +36,7 @@ import { radio } from './radio';
 // Seit 2026-12-02 im Glasstil des HUD (docs/flottenband.md): Apps links in einer Leiste, Tasten 1–9 wählen, Tab blättert; die Übersicht ordnet nach
 // Wichtigkeit (was jetzt ansteht, Schiff, Standort, Aufträge, Ruf, Funk, Bilanz).
 // =====================================================================================
-export type App = 'start' | 'inventar' | 'auftraege' | 'karte' | 'fuhrpark' | 'fracht' | 'ruf' | 'handel' | 'funk';
+export type App = 'start' | 'inventar' | 'auftraege' | 'karte' | 'fuhrpark' | 'fracht' | 'ruf' | 'handel' | 'funk' | 'rennen';
 const APPS: { id: App; n: string; sub: string; ico: string }[] = [
   { id: 'start', n: 'Übersicht', sub: 'Pilot, Standort und Schiff', ico: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>' },
   { id: 'inventar', n: 'Ausrüstung', sub: 'Was du trägst und was im Rucksack liegt', ico: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5.5" y="7" width="13" height="14" rx="3"/>' },
@@ -46,6 +47,7 @@ const APPS: { id: App; n: string; sub: string; ico: string }[] = [
   { id: 'ruf', n: 'Ruf', sub: 'Ansehen bei Flottenrat, Grenzwacht und Bergbaugilde', ico: '<path d="M12 2l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.2 1.3-6.6L2.5 9l6.6-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
   { id: 'handel', n: 'Handel', sub: 'Waren und Credits mit anderen Piloten tauschen', ico: '<path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' },
   { id: 'funk', n: 'Funk', sub: 'Verlauf der Funkmeldungen', ico: '<path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2"/>' },
+  { id: 'rennen', n: 'Rennen', sub: 'Strecken, Bestzeiten und Bestenlisten', ico: '<path d="M5 3v18M5 4h14v9H5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 4h4.7v4.5H5zM14.3 4H19v4.5h-4.7zM9.7 8.5h4.6V13H9.7z"/>' },
 ];
 let app: App = 'start', prevMode: Mode = 'play', fleetSel = 0, hudWasOn = false, dockWasOn = false;
 export const bandHooks = { closed: (_m: Mode) => {}, openTab: (_t: string) => {} };
@@ -53,12 +55,12 @@ export const bandOpen = () => G.mode === 'map';
 export const bandApp = () => app;
 
 // App-Leiste einmal aufbauen
-$('bandApps').innerHTML = APPS.map((a, i) => `<button data-app="${a.id}"><svg viewBox="0 0 24 24" fill="currentColor">${a.ico}</svg>${a.n}<kbd>${i + 1}</kbd></button>`).join('');
-// Tasten im offenen Band: 1–9 wählen die App, Tab blättert weiter (Umschalt+Tab zurück). Nicht beim Schreiben (Chat, Credits im Handel).
+$('bandApps').innerHTML = APPS.map((a, i) => `<button data-app="${a.id}"><svg viewBox="0 0 24 24" fill="currentColor">${a.ico}</svg>${a.n}<kbd>${(i + 1) % 10}</kbd></button>`).join('');
+// Tasten im offenen Band: 1–9 und 0 wählen die App, Tab blättert weiter (Umschalt+Tab zurück). Nicht beim Schreiben (Chat, Credits im Handel).
 addEventListener('keydown', e => {
   if (!bandOpen() || e.ctrlKey || e.altKey || e.metaKey) return;
   const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
-  if (/^Digit[1-9]$/.test(e.code)) { const a = APPS[+e.code.slice(5) - 1]; if (a && a.id !== app) { setApp(a.id); snd(760, 0.04, 'sine', 0.02, 120); } e.preventDefault(); }
+  if (/^Digit[0-9]$/.test(e.code)) { const a = APPS[(+e.code.slice(5) + 9) % 10]; if (a && a.id !== app) { setApp(a.id); snd(760, 0.04, 'sine', 0.02, 120); } e.preventDefault(); }
   else if (e.code === 'Tab') { const i = APPS.findIndex(x => x.id === app); setApp(APPS[(i + (e.shiftKey ? APPS.length - 1 : 1)) % APPS.length].id); snd(760, 0.04, 'sine', 0.02, 120); e.preventDefault(); }
 });
 $('bandApps').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b?.dataset.app) setApp(b.dataset.app as App); });
@@ -107,7 +109,7 @@ export function setApp(a: App) {
   const lageF = G.dockedAt ? '#9be3ad' : world.surface ? '#ffcf70' : '#9fd8ff';
   $('bandNote').innerHTML = `<div class="bChip"><i style="background:${lageF}"></i>${esc(where())}</div><div class="bChip"><span class="m">${esc(SECTOR[P.sector].name)}</span><span class="m" style="color:${FACTION[SECTOR[P.sector].faction].c}">${esc(FACTION[SECTOR[P.sector].faction].n)}</span></div><div class="bChip"><span class="m">Bordzeit</span><span class="z">${hm}</span></div>`;
   if (a === 'karte') { $('bandBody').innerHTML = ''; showMap(); }
-  else { hideMap(); render(); }
+  else { hideMap(); if (a === 'rennen') rennAppLaden(); render(); }
 }
 // pro Bild (nur Karte und Fuhrpark zeichnen laufend)
 export function drawBand() {
@@ -131,7 +133,7 @@ const hms = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor(s / 
 function render() {
   const b = $('bandBody');
   if (app !== 'inventar') hideFig();
-  b.innerHTML = app === 'start' ? startApp() : app === 'inventar' ? invApp() : app === 'auftraege' ? jobsApp() : app === 'fuhrpark' ? fleetApp() : app === 'fracht' ? cargoApp() : app === 'handel' ? tradeApp() : app === 'ruf' ? repApp() : funkApp();
+  b.innerHTML = app === 'start' ? startApp() : app === 'inventar' ? invApp() : app === 'auftraege' ? jobsApp() : app === 'fuhrpark' ? fleetApp() : app === 'fracht' ? cargoApp() : app === 'handel' ? tradeApp() : app === 'ruf' ? repApp() : app === 'rennen' ? rennApp() : funkApp();
   b.querySelectorAll<HTMLElement>('[data-a]').forEach(el => el.onclick = () => act(el.dataset.a!, el.dataset.k || ''));
   // Figur mit der angelegten Ausrüstung. Nicht, solange die Garderobe offen ist: Sie liegt über dem Band und hat ihre eigene Vorschau
   // (der Klick auf „Garderobe“ baut das Band neu auf – das lenkte die Vorschau zurück auf die verdeckte Fläche, die Garderobe blieb leer).
@@ -156,7 +158,7 @@ function render() {
 }
 // Online-Liste oder neue Funkmeldung: Übersicht und Funk neu zeichnen (ohne eine angefangene Nachricht zu verlieren)
 const prevNet = netHooks.changed;
-netHooks.changed = () => { prevNet(); if (bandOpen() && (app === 'start' || (app === 'handel' && !TRADE.open))) render(); };
+netHooks.changed = () => { prevNet(); if (bandOpen() && (app === 'start' || app === 'rennen' || (app === 'handel' && !TRADE.open))) render(); };
 // Handel: Fenster neu zeichnen (ohne eine angefangene Credit-Eingabe zu verlieren); angenommener Handel öffnet die App
 tradeHooks.changed = () => {
   if (!bandOpen() || (app !== 'handel' && app !== 'start')) return;
