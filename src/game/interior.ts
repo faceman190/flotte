@@ -13,7 +13,7 @@ import { buildShipModel, type ShipModel } from '../models/playerShips';
 import { shipsAt, board } from './fleet';
 import { SHIPS, hasInterior } from '../data/ships';
 import { SECTORS, FACTION } from '../data/galaxy';
-import { nahHaken, SCHIFFSLICHT, RAMP, rampenVon, doorProgress, setGear, setDoors, inStandlage, type Paint } from '../models/gltfShips';
+import { modelFrame, nahHaken, SCHIFFSLICHT, RAMP, rampenVon, doorProgress, setGear, setDoors, inStandlage, type Paint } from '../models/gltfShips';
 import { HB, buchtFremd, buchtEinladungen, buchtHooks } from './hangarbucht';
 import { hasChar, charInstance, animInit, animStep, animTalk, animTurn, animTurning, animHasTurn, type CharAnim } from '../models/charModels';
 import { buildShipRoom, type ShipRoom, type ShipSpot } from './shipInterior';
@@ -25,6 +25,7 @@ import { SECTOR } from '../data/galaxy';
 import { sectorOres } from '../data/ores';
 import { world } from './world';
 import { saveGame } from './state';
+import { hatBordlift, blStart, blEnde, blBoden, blSperrt, blUpdate, blSpots, blPultY, blHinaus, blHinein, blVorBuehne, blRufDraussen, liftFahren, liftStand, rufText } from './bordlift';
 import { hatAufzug, azStart, azEnde, azBoden, azSperrt, azUpdate, azSpots, azPultY, azTaste } from './aufzug';
 import { hasMeshRoom, meshRoomReady, loadMeshRoom, buildMeshRoom, interiorEnv } from './meshRoom';
 import { stationTemplate } from '../models/stationModels';
@@ -717,6 +718,7 @@ function disposeParked() {
 // Hochbeinige Schiffe (Krake): Unter dem Rumpf kann man gehen, gesperrt ist nur, was unter 2,3 m herunterhängt (Beine, Klappen, Bauchturm).
 // Kästen [x0, x1, z0, z1] im Bild der GLB-Datei (Nase +z), gemessen am Blender-Modell mit offener Rampe und ausgefahrenem Fahrwerk
 const UNTERM_RUMPF: Record<string, Rect[]> = {
+  steinbeisser: [[1.35, 2.95, 5.2, 6.2], [2.1, 2.75, 2.7, 6.05], [1.35, 2.95, -5.35, -4.35], [2.1, 2.75, -7.77, -4.5], [-2.95, -1.35, 5.2, 6.2], [-2.75, -2.1, 2.7, 6.05], [-2.95, -1.35, -5.35, -4.35], [-2.75, -2.1, -7.77, -4.5]],
   krake: [[-1.4, 1.4, 34.7, 35.7], [10.8, 13.1, -13.1, -11.9], [13.7, 16, -13.1, -12.2], [-13.1, -10.8, -13.1, -11.9], [-16, -13.7, -13.1, -12.2],
     [3.9, 4.4, -14.9, -1.4], [8.4, 9.3, -14.9, -4.4], [-11, -10.6, -20.5, -12.3], [10.6, 11, -20.5, -12.3], [-3.6, 3.6, -32.7, -25.1]],
 };
@@ -732,8 +734,8 @@ function park(m: ShipModel, px: number, pz: number, name: string, art: ShipId, o
   // Sperrzone unter dem Rumpf: kleine Schiffe nur der schmale Mittelteil (unter den Flügeln kann man durch), große Schiffe breiter
   const hw = Math.max(1.2, w * (w > 30 ? 0.3 : 0.16)), hl = l * 0.44;
   if (!shipObs.length) parkHw = hw;
-  const frei = UNTERM_RUMPF[art];
-  if (frei) for (const b of frei) shipObs.push([px + b[0], px + b[1], pz + b[2] + 0.5, pz + b[3] + 0.5]);
+  const frei = UNTERM_RUMPF[art], mz = modelFrame(SHIPS[art].model)?.innerPos.z || 0;      // Mitte des Modells in der Datei
+  if (frei) for (const b of frei) shipObs.push([px + b[0], px + b[1], pz + b[2] - mz, pz + b[3] - mz]);
   else shipObs.push([px - hw, px + hw, pz - hl, pz + hl]);
   shipLabels.push({ p: new THREE.Vector3(px, y + (b.max.y - b.min.y) / 2 + 1.5, pz), text: `${name} · ${cls}`, col: '#e8e2d6' });
   onUse.x = px; onUse.z = pz; onUse.r = Math.max(hw, hl) + 3.5;
@@ -772,7 +774,11 @@ export function refreshHangarShips() {
   shipPad.y = park(SHIP, 0, shipPad.z, P.shipName, P.cls, { x: 0, z: 0, r: 0, label: () => hasInterior(P.cls) ? `An Bord der ${P.shipName} gehen` : `In die ${P.shipName} steigen und ablegen`, act: () => hasInterior(P.cls) ? enterShip({ cls: P.cls, uid: P.uid, name: P.shipName, ctx: 'hangar' }, SHIP) : interiorHooks.undock() });
   for (const re of activeRamps()) {      // Rampenschalter außen am Fuß jeder Rampe (Wisent; Möwe auch am Bug)
     SHIP.g.updateMatrixWorld(true); const p = group!.worldToLocal(SHIP.g.localToWorld(new THREE.Vector3((re.x || 0) + re.hw + 1.2, 0, re.foot - re.s * 0.6)));
-    shipInters.push({ x: p.x, z: p.z, r: 1.8, label: () => RAMP.want ? 'Laderampe schließen' : 'Laderampe öffnen', act: () => { RAMP.want = !RAMP.want; sfx('gear', 0.6, 1, () => snd(140, 0.5, 'sawtooth', 0.03, RAMP.want ? -40 : 40)); say('SYSTEM', RAMP.want ? 'Laderampe fährt aus.' : 'Laderampe fährt ein.'); } } as Inter);
+    shipInters.push({ x: p.x, z: p.z, r: 1.8, label: () => RAMP.want ? rampeN() + ' schließen' : rampeN() + ' öffnen', act: () => { RAMP.want = !RAMP.want; sfx('gear', 0.6, 1, () => snd(140, 0.5, 'sawtooth', 0.03, RAMP.want ? -40 : 40)); say('SYSTEM', RAMP.want ? rampeN() + ' fährt aus.' : rampeN() + ' fährt ein.'); } } as Inter);
+  }
+  const ruf = blRufDraussen(P.cls); if (ruf) {      // Steinbeißer: Bodenlift von draußen rufen
+    SHIP.g.updateMatrixWorld(true); const p = group!.worldToLocal(SHIP.g.localToWorld(new THREE.Vector3(ruf.x, 0, ruf.z)));
+    shipInters.push({ x: p.x, z: p.z, r: 1.5, label: () => rufText(SHIP.g), act: () => liftFahren(SHIP.g, liftStand(SHIP.g) < 0.5) } as Inter);
   }
   const breit = SHIPS[P.cls].len > 100 ? 1 : 0;      // Krake (70 m breit, 125 m lang): daneben ist nur für schmale Schiffe Platz
   const others = shipsAt(st.id).filter(r => !breit || SHIPS[r.cls].len < 45).slice(0, 2);
@@ -803,7 +809,7 @@ function seqOffset() {
 // Krake: langes Fahrwerk (4,5 s) und lange Rampe (6,5 s). Landung und Start dauern länger, die Beine fahren schon im Tor aus, die Rampe schließt mit dem Abheben
 const grossesSchiff = () => SHIPS[P.cls].len > 100;
 export const hangarGearDown = () => SEQ.t < 0 || seqP() < (SEQ.dir < 0 && grossesSchiff() ? 0.97 : 0.3);
-export const hangarRampeFrei = () => SEQ.t < 0 || (seqP() < 0.3 && !grossesSchiff());
+export const hangarRampeFrei = () => SEQ.t < 0 || (seqP() < 0.3 && !grossesSchiff() && !hatBordlift(P.cls));      // Steinbeißer: Die Treppe schwenkt weit aus, sie schließt mit dem Abheben und öffnet nach dem Aufsetzen
 function beginSeq(dir: number, dur: number, done: null | (() => void)) {
   SEQ.t = 0; SEQ.dur = dur; SEQ.dir = dir; SEQ.done = done; SEQ.gear = dir > 0;   // Start: Fahrwerk noch draußen, Landung: noch eingezogen
   IN.panel = null; IN.target = null;
@@ -1248,6 +1254,7 @@ export const ebeneSetzen = (e: Ebene) => { deck?.ebenen?.set(e); return !!deck?.
 /** der Besitzer der besuchten Bucht hat abgelegt oder ein anderes Schiff genommen (net.ts) */
 export function buchtSchiff(cls: string, paint: string) { if (!buchtFremd() || room) return; HB.cls = cls; HB.paint = paint; refreshHangarShips(); }
 /** zu Gast in einer Bucht: Rampe und Fahrwerk am Schiff des Besitzers so stellen, wie er sie gerade hat (net.ts, jedes Bild) */
+const rampeN = () => (hatBordlift(P.cls) ? 'Hecktreppe' : 'Laderampe');
 export function buchtRampe(offen: boolean, dt: number) { const pm = buchtFremd() ? parked.find(q => q.uid === -HB.id) : null; if (pm) { setGear(pm.m.g, true, dt); setDoors(pm.m.g, offen, dt); } }
 // Aufzug fahren: ins Quartier (owner = Besitzer) oder zurück auf Deck 3 (owner leer)
 export function quartierFahrt(owner: string, deko: QDeko | null) {
@@ -1333,7 +1340,8 @@ export function enterShip(info: ShipInfo, m: ShipModel, at?: { x: number; z: num
   // Heckrampe begehbar, wo die Laufkarte sie nicht hat (Kormoran, Dohle; der Wisent hat sie in der Karte): über sie geht es zu Fuß hinein und hinaus
   const begehbar = rampenVon(SHIPS[info.cls as ShipId]?.model || ''), rls = mesh && (active || info.gast) ? rampenLokal(active ? undefined : SHIPS[info.cls as ShipId]?.model || '').filter(r => begehbar.some(e => e.s === r.s)) : [];      // auch für Gäste (seit 2026-12-01): sie laufen in der Hangarbucht über die Rampe      // Heck und (Möwe) Bug
   const mdl = SHIPS[info.cls as ShipId]?.model || '';
-  if (mesh && hatKlappBoden(mdl)) mesh.boden((x, z) => klappBoden(mdl, x, z, doorProgress(m.g, 'rampe')));
+  if (mesh && hatBordlift(info.cls)) mesh.boden(blBoden);      // Steinbeißer: Hecktreppe und Bodenlift (bordlift.ts)
+  else if (mesh && hatKlappBoden(mdl)) mesh.boden((x, z) => klappBoden(mdl, x, z, doorProgress(m.g, 'rampe')));
   else for (const rl of rls) if (mesh!.floorAt(rl.x, (rl.z0 + rl.z1) / 2, (rl.y0 + rl.y1) / 2) === null) mesh!.rampe(rl, () => doorProgress(m.g, 'rampe') >= 0.999);
   vorf = planet && active ? rls.map(vorfeldLokal).filter(v => !!v) as Vorfeld[] : [];
   for (const v of vorf) mesh!.rampe(v, () => doorProgress(m.g, 'rampe') >= 0.999);
@@ -1346,6 +1354,10 @@ export function enterShip(info: ShipInfo, m: ShipModel, at?: { x: number; z: num
   if (mesh && hatAufzug(info.cls) && azStart(info.cls, m.g, at ? 0 : 1)) {
     mesh.boden(azBoden);
     for (const s of azSpots(() => IN.pitch)) inters.push(s.mit ? Object.defineProperty(Object.assign({}, s), 'y', { get: azPultY }) as any : s as any);
+  }
+  if (mesh && blStart(info.cls, m.g)) {
+    const frei = () => (!active ? 'nur am eigenen, aktiven Schiff' : flug || IN.mitflug ? 'nur am Boden' : '');
+    for (const s of blSpots(frei)) inters.push(s.mit ? Object.defineProperty(Object.assign({}, s), 'y', { get: blPultY }) as any : s as any);
   }
   IN.ship = info; IN.panel = null; IN.target = null;
   const yaw0 = IN.yaw + (saved?.group ? saved.group.rotation.y : 0) - room.g.rotation.y, pitch0 = IN.pitch;
@@ -1390,7 +1402,7 @@ export function leaveShip(exitWorld?: THREE.Vector3) {
   const yawW = room.g.rotation.y + IN.yaw;
   scene.remove(room.g);
   room.g.traverse((c: any) => { if (c.geometry && !c.userData.shared) c.geometry.dispose(); });   // Modell-Räume teilen die Geometrie mit der Vorlage
-  mesh = null; IN.fy = 0; IN.jy = IN.jv = 0; azEnde();
+  mesh = null; IN.fy = 0; IN.jy = IN.jv = 0; azEnde(); blEnde();
   for (const d of room.disposables) d.dispose();
   undimRoomGlow();
   if (roomModel) roomModel.visible = true;
@@ -1473,12 +1485,12 @@ function shipInter(sp: ShipSpot, info: ShipInfo): Inter {
       },
     };
     case 'ramp': return {
-      ...base, label: () => flug ? 'Rampenschalter: Außenbord (Schiff muss stehen)' : !active ? 'Rampenschalter (nur am aktiven Schiff)' : RAMP.want ? 'Laderampe schließen' : 'Laderampe öffnen',
-      act: () => { if (flug) { interiorHooks.ausBord(); return; } if (!active) return; RAMP.want = !RAMP.want; sfx('gear', 0.6, 1, () => snd(140, 0.5, 'sawtooth', 0.03, RAMP.want ? -40 : 40)); say('SYSTEM', RAMP.want ? 'Laderampe fährt aus.' : 'Laderampe fährt ein.'); },
+      ...base, label: () => flug ? 'Rampenschalter: Außenbord (Schiff muss stehen)' : !active ? 'Rampenschalter (nur am aktiven Schiff)' : RAMP.want ? rampeN() + ' schließen' : rampeN() + ' öffnen',
+      act: () => { if (flug) { interiorHooks.ausBord(); return; } if (!active) return; RAMP.want = !RAMP.want; sfx('gear', 0.6, 1, () => snd(140, 0.5, 'sawtooth', 0.03, RAMP.want ? -40 : 40)); say('SYSTEM', RAMP.want ? rampeN() + ' fährt aus.' : rampeN() + ' fährt ein.'); },
     };
     case 'hatch': if (info.gast && info.ctx === 'hangar') return { ...base, label: () => 'Von Bord gehen', act: () => { interiorHooks.gastVonBord(); leaveShip(); } };
       if (info.gast) return { ...base, label: () => IN.mitflug ? 'Heckrampe (im Flug geschlossen)' : 'Über die Rampe von Bord gehen', act: () => IN.mitflug ? say('SYSTEM', 'Aussteigen geht erst, wenn das Schiff gelandet ist.') : interiorHooks.gastRaus() };
-      return { ...base, label: () => flug ? 'Heckrampe: Außenbord (Schiff muss stehen)' : planet ? 'Über die Rampe zum Rover' : 'Von Bord gehen', act: () => flug ? interiorHooks.ausBord() : planet ? interiorHooks.toRover() : leaveShip() };
+      return { ...base, label: () => flug ? (hatBordlift(info.cls) ? 'Hecktür' : 'Heckrampe') + ': Außenbord (Schiff muss stehen)' : planet ? (hatBordlift(info.cls) ? 'Von Bord gehen' : 'Über die Rampe zum Rover') : 'Von Bord gehen', act: () => flug ? interiorHooks.ausBord() : planet ? interiorHooks.toRover() : leaveShip() };
     case 'log': return {
       ...base, label: () => 'Logbuch lesen',
       act: () => openPanel(`Logbuch · ${info.name}`, active ? logLines() : [{ h: 'Geparktes Schiff · Ladung' }, ...cargoLines(P.fleet.find(f => f.uid === info.uid)?.cargo || {})]),
@@ -1552,7 +1564,7 @@ export function interact() {
 
 // ---------- Laufen ----------
 function free(x: number, z: number) {
-  if (mesh) { if (azSperrt(x, z, IN.fy)) return false;
+  if (mesh) { if (azSperrt(x, z, IN.fy) || blSperrt(x, z)) return false;
     if (roomRamps().some(e => !e.boden && e.s * (z - e.door) > -0.3) && doorProgress(roomModel!, 'rampe') < 0.999) return false; if (mesh.floorAt(x, z, IN.fy + IN.jy, IN.jy > 0.05) === null) return false;   // Modell-Raum: Laufkarte (im Sprung: Boden unter den Füßen); Rampe nur offen begehbar
     for (const o of obstacles) if (x > o[0] - 0.3 && x < o[1] + 0.3 && z > o[2] - 0.3 && z < o[3] + 0.3) return false;      // Kisten und Fahrzeug im Laderaum
     return true; }
@@ -1593,14 +1605,17 @@ function rampSideBlock(x: number, z: number) {      // offene Rampe im Hangar: n
   const p = hangarToShip(x, z, hs.m.g); return es.some(e => Math.abs(p.x - (e.x || 0)) < e.hw + 0.5 && e.s * p.z > e.s * e.door - 0.5 && e.s * p.z < e.s * e.foot - 1.1);
 }
 let rampPrev = 0;
+const wunsch = { z: 0 };      // gewünschter Schritt dieses Bildes (auch wenn eine Kante ihn aufhält)
 function rampTransit() {
   if (G.mode !== 'walk' || IN.panel) return;
   if (!room) {
     const hs = hangarSchiff(); if (!hs) { rampPrev = NaN; return; }
     const es = rampenVon(SHIPS[hs.cls]?.model || '');
     if (hs.gast && es.length && hasMeshRoom(hs.cls) && !meshRoomReady(hs.cls)) void loadMeshRoom(hs.cls);      // Innenraum des fremden Schiffs im Hintergrund laden (mehrfach rufen schadet nicht)
-    if (!es.length || !hangarBuild || !hs.m.g.visible || doorProgress(hs.m.g, 'rampe') < 0.999 || !hasMeshRoom(hs.cls) || !meshRoomReady(hs.cls)) { rampPrev = NaN; return; }
+    if (!es.length || !hangarBuild || !hs.m.g.visible || !hasMeshRoom(hs.cls) || !meshRoomReady(hs.cls)) { rampPrev = NaN; return; }
     const p = hangarToShip(IN.x, IN.z, hs.m.g), dz = p.z - rampPrev; rampPrev = p.z;
+    const bl = hs.gast ? null : blHinein(hs.cls, SHIP.g, p.x, p.z, dz); if (bl) { enterShip({ cls: P.cls, uid: P.uid, name: P.shipName, ctx: 'hangar' }, SHIP, bl); return; }
+    if (doorProgress(hs.m.g, 'rampe') < 0.999) return;
     for (const e of es) {
       const u = e.s * p.z, F = e.s * e.foot;
       if (e.s * dz < -1e-4 && Math.abs(p.x - (e.x || 0)) < e.hw - 0.3 && u > F - 1.0 && u < F + 0.6) {
@@ -1616,6 +1631,11 @@ function rampTransit() {
   } else if (mesh && IN.ship && (IN.ship.uid === P.uid ? !!saved?.group || IN.ship.ctx === 'planet' : !!IN.ship.gast && IN.ship.ctx === 'hangar' && !!saved?.group && !IN.mitflug)) {
     const es = roomRamps(); if (!es.length) return;
     const dz = IN.z - rampPrev; rampPrev = IN.z;
+    const bl = IN.ship.gast ? 0 : blHinaus(IN.x, IN.z, wunsch.z); if (bl) {      // unten vom Bodenlift herunter
+      const w = room.g.localToWorld(new THREE.Vector3(IN.x, IN.fy, blVorBuehne(bl))); rampPrev = NaN;
+      if (saved?.group) leaveShip(w); else interiorHooks.zuFuss(w.x, w.z, room.g.rotation.y + IN.yaw, IN.pitch);
+      return;
+    }
     for (const e of es) {
       const outward = e.s * dz > 1e-4, u = e.s * IN.z, vf = IN.ship.ctx === 'planet' ? vorf.find(v => v.s === e.s) : undefined;
       // Planet: Steckt die Rampe vor dir im Gelände, steigst du dort aus, wo sie im Boden verschwindet (sonst liefe man unter dem Gelände weiter)
@@ -1646,9 +1666,11 @@ function vorfeldLokal(rl: { x: number; hw: number; z1: number; y1: number; s: 1 
  *  Dann an Bord an derselben Stelle (wie das Fahrzeug, das einfach hinauffährt). wy: Bodenhöhe der Figur, yaw/pitch: Blick in der Welt. */
 export function rampeHinein(nx: number, nz: number, ox: number, oz: number, wy: number, yaw: number, pitch: number) {
   if (G.mode !== 'rover' || room || !world.surface) return null;
-  const es = activeRamps(); if (!es.length || !SHIP.g.visible || doorProgress(SHIP.g, 'rampe') < 0.999 || !hasMeshRoom(P.cls) || !meshRoomReady(P.cls)) return null;
+  const es = activeRamps(); if (!es.length || !SHIP.g.visible || !hasMeshRoom(P.cls) || !meshRoomReady(P.cls)) return null;
   SHIP.g.updateMatrixWorld(true);
   const az = SHIP.g.worldToLocal(_rv.set(ox, wy, oz)).z, b = SHIP.g.worldToLocal(_rv.set(nx, wy, nz)), rls = rampenLokal();
+  const bl = blHinein(P.cls, SHIP.g, b.x, b.z, b.z - az); if (bl && Math.abs(b.y - bl.y) < 1.3) return { ...bl, yaw, pitch };      // Bodenlift des Steinbeißers
+  if (doorProgress(SHIP.g, 'rampe') < 0.999) return null;
   for (const e of es) {      // Heck- oder Bugrampe (Möwe)
     const vf = vorfeldLokal(rls.find(r => r.s === e.s)), F = e.s * e.foot, ub = e.s * b.z, zMax = vf ? e.s * vf.z1 - 0.1 : F + 0.25;      // Rampe endet über dem Gelände: schon auf der Trittfläche davor an Bord
     if (ub < e.s * az - 1e-4 && Math.abs(b.x - (e.x || 0)) < e.hw - 0.25 && ub < zMax && ub > F - 2.5) return { x: b.x, z: vf ? b.z : e.s * Math.min(ub, F - 0.35), y: b.y, yaw, pitch };
@@ -1711,6 +1733,7 @@ export function updateWalk(dt: number) {
     walkV.x += ((-sy * f + cy * s) * sp - walkV.x) * k; walkV.z += ((-cy * f - sy * s) * sp - walkV.z) * k;
     if (Math.hypot(walkV.x, walkV.z) < 0.05) walkV.x = walkV.z = 0;
     const dx = walkV.x * dt, dzz = walkV.z * dt, ox = IN.x, oz = IN.z;
+    wunsch.z = dzz;
     if (dx || dzz) {
       if (free(IN.x + dx, IN.z + dzz)) { IN.x += dx; IN.z += dzz; }
       else if (free(IN.x + dx, IN.z)) { IN.x += dx; walkV.z = 0; }
@@ -1728,6 +1751,7 @@ export function updateWalk(dt: number) {
   // Modell-Raum: Bodenhöhe folgen (Treppen, Rampen, Decks); im Sprung bleibt die Höhe über alles erhalten, der Boden darunter wechselt
   if (mesh) {
     mesh.licht(IN.x, IN.fy, IN.z, dt);
+    IN.fy += blUpdate(IN.x, IN.z, IN.fy);      // Schiebetüren und Bodenlift des Steinbeißers
     IN.fy += azUpdate(dt, IN.x, IN.z, IN.fy);      // auf der Aufzugsbühne: genau mitfahren
     const air = IN.jy > 0.05, fy = mesh.floorAt(IN.x, IN.z, IN.fy + IN.jy, air);
     if (fy !== null) {
@@ -1800,7 +1824,8 @@ export function updateWalk(dt: number) {
     if (d > lim) continue;
     if ((it as any).y !== undefined && Math.abs((it as any).y - IN.fy) > 1.6) continue;   // anderes Deck
     if (d > 0.8 && (dx * vx + dzz * vz) / d < 0.25) continue;
-    if (d < bd) { bd = d; best = it; }
+    const dd = bx && d < 0.01 ? 1.6 : d;      // unter dem Rumpf (Steinbeißer, Krake) geht eine Bedienstelle neben dir vor „An Bord gehen“
+    if (dd < bd) { bd = dd; best = it; }
   }
   IN.target = best;
   updateRoomLife(dt);

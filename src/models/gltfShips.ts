@@ -46,6 +46,7 @@ export async function loadShipModels() {
       const g = await loader.loadAsync(url);
       const inner = g.scene;
       werkstoffe(inner);
+      if (g.animations.length) clipsMerken(name, 'fern', g.animations);
       inner.rotation.y = Math.PI;                 // Nase von +Z nach −Z
       inner.userData.glbRoot = true;              // Koordinaten der GLB-Datei (Gelenke beweglicher Teile, setDoors)
       const wrap = new THREE.Group(); wrap.add(inner);
@@ -156,7 +157,7 @@ export function modelInstance(name: string, length: number, paint: Paint = 'Oran
 // fliegt; bis dahin steht das Fernmodell da. Es trägt den Bereich im Materialnamen („T_ifloor ~haupt|lift“): Von innen zeichnet das Spiel nur die
 // Räume, die man sehen kann, von außen nur die Außenhaut, die Brücke hinter dem Glas und den Laderaum über der offenen Rampe.
 // Kästen in den Koordinaten der GLB-Datei. fern: ab so vielen Schiffslängen das Fernmodell. laden: Abstand der Kamera (m), ab dem geladen wird.
-interface NahCfg { fern: number; laden: number; bereiche: Record<string, { box: number[]; sieht: string[] }>; aussen: (d: number, rampe: boolean) => string[]; tor?: string }
+interface NahCfg { fern: number; laden: number; bereiche: Record<string, { box: number[]; sieht: string[] }>; aussen: (d: number, rampe: boolean, p: Record<string, number>) => string[]; tor?: string }
 const NAH: Record<string, NahCfg> = {
   Krake: {
     fern: 3, laden: 900, tor: 'rampe',
@@ -172,6 +173,17 @@ const NAH: Record<string, NahCfg> = {
     },
     aussen: (d, rampe) => [...(d < 400 ? ['bruecke'] : []), ...(rampe && d < 90 ? ['unten'] : [])],
   },
+  // Steinbeißer: vier Räume hintereinander, dazwischen Schiebetüren (d1 bis d4), die nur in der Nähe aufgehen; es reicht der jeweils nächste Raum
+  Steinbeisser: {
+    fern: 5, laden: 700, tor: 'rampe',
+    bereiche: {
+      bruecke: { box: [-2.6, 2.6, 2.9, 6.6, 7.37, 12.6], sieht: ['d1', 'kabine'] },
+      kabine: { box: [-2.2, 2.2, 2.9, 5.6, 1.84, 7.37], sieht: ['d1', 'd2', 'bruecke', 'anlage'] },
+      anlage: { box: [-2.2, 2.2, 2.9, 5.6, -3.36, 1.84], sieht: ['d2', 'd3', 'kabine', 'schleuse', 'lift'] },
+      schleuse: { box: [-2.2, 2.2, 2.9, 5.6, -8.3, -3.36], sieht: ['d3', 'd4', 'anlage', 'lift'] },
+    },
+    aussen: (d, _r, p) => ['bruecke', 'd1', 'lift', ...(((p.rampe || 0) > 0.02 || (p.lift || 0) > 0.02) && d < 70 ? ['schleuse', 'd3', 'd4'] : [])],
+  },
 };
 const nahTpl: Record<string, THREE.Group> = {}, nahLauf: Record<string, Promise<boolean>> = {}, nahWartet = new Map<string, Set<THREE.LOD>>();
 export const nahBereit = (name: string) => !NAH[name] || !!nahTpl[name] || !(window as any).NAHDATA?.[name];
@@ -184,6 +196,7 @@ export function nahLaden(name: string): Promise<boolean> {
       const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), inner = g.scene, fr = TPL[name].frame;
       werkstoffe(inner);
       inner.traverse((o: any) => { if (o.isMesh) o.userData.bereich = / ~(\w+)/.exec(o.material.name)?.[1] || 'aussen'; });
+      if (g.animations.length) clipsMerken(name, 'nah', g.animations); inner.userData.nahGlb = true;
       inner.rotation.y = Math.PI; inner.userData.glbRoot = true; inner.position.copy(fr.innerPos);
       const wrap = new THREE.Group(); wrap.add(inner); const norm = new THREE.Group(); norm.scale.setScalar(fr.s); norm.add(wrap); norm.updateMatrixWorld(true);
       try { await nahHaken.vorbereiten?.(norm); } catch (e) { console.warn('Nahmodell vorwärmen:', name, e); }
@@ -199,19 +212,20 @@ function nahEinsetzen(lod: THREE.LOD) {
   near.scale.multiplyScalar(length); lod.levels.length = 0; lod.add(near); lod.levels.push({ object: near, distance: 0, hysteresis: 0 }, { object: fo, distance: length * NAH[name].fern, hysteresis: 0 });
   lod.userData.nahTeile = undefined; const teile: THREE.Mesh[] = []; near.traverse((o: any) => { if (o.isMesh) teile.push(o); }); lod.userData.nahTeile = teile;
   let gr: THREE.Object3D | null = null; near.traverse(o => { if (!gr && o.userData.glbRoot) gr = o; }); lod.userData.glb = gr;
+  if (DOORS[name]?.clips) { drehSammeln(lod, near); drehSammeln(lod, fo); }
   // Gelenke des Nahmodells an die schon laufenden Antriebe hängen (Fahrwerk, Rampe, Aufzug)
   for (let p: THREE.Object3D | null = lod; p; p = p.parent) {
-    for (const k of ['doors', 'gearRig'] as const) { const r = p.userData[k] as DoorRig | null | undefined; if (r) { r.parts.push(...rigParts(near, r.cfg.parts.filter(d => (d.grp === 'fw') === (k === 'gearRig')))); posieren(r); } }
+    for (const k of ['doors', 'gearRig'] as const) { const r = p.userData[k] as DoorRig | null | undefined; if (r) { r.parts.push(...rigParts(near, r.cfg.parts.filter(d => (d.grp === 'fw') === (k === 'gearRig')))); if (r.cfg.clips) { r.spuren!.push(...spurenVon(near, r.cfg.clips.filter(g => (g === 'fw') === (k === 'gearRig')), name)); r.lp = {}; } posieren(r); } }
     if (p.userData.aufzug !== undefined) p.userData.aufzug = undefined;
   }
 }
 const _nk = new THREE.Vector3();
 const inBox = (b: number[], p: THREE.Vector3, r = 0.3) => p.x > b[0] - r && p.x < b[1] + r && p.y > b[2] - r && p.y < b[3] + r && p.z > b[4] - r && p.z < b[5] + r;
-function sichtbar(c: NahCfg, p: THREE.Vector3, d: number, rampe: boolean): Set<string> {
+function sichtbar(c: NahCfg, p: THREE.Vector3, d: number, rampe: boolean, tp: Record<string, number> = {}): Set<string> {
   const out = new Set<string>(['aussen']);
   let innen = false;
   for (const [k, b] of Object.entries(c.bereiche)) if (inBox(b.box, p, k === 'lift' ? 0 : 0.3)) { innen = true; out.add(k); for (const s of b.sieht) out.add(s); if (k === 'lift') out.add(p.y < -1.9 ? 'unten' : p.y < 1.6 ? 'haupt' : 'minen'); }
-  if (!innen) for (const s of c.aussen(d, rampe)) out.add(s);
+  if (!innen) for (const s of c.aussen(d, rampe, tp)) out.add(s);
   return out;
 }
 // Bei jedem Zeichnen (LOD.update ruft der Renderer mit seiner Kamera): Nahmodell anfordern und die Bereiche schalten
@@ -223,8 +237,8 @@ THREE.LOD.prototype.update = function (this: THREE.LOD, camera: THREE.Camera) {
   if (!nahTpl[n.name]) { if (!nahLauf[n.name] && _nk.setFromMatrixPosition(this.matrixWorld).distanceTo(_pc.setFromMatrixPosition(camera.matrixWorld)) < c.laden) void nahLaden(n.name); return; }
   const gr = this.userData.glb as THREE.Object3D | null, teile = this.userData.nahTeile as THREE.Mesh[] | undefined; if (!gr || !teile || !this.levels[0].object.visible) return;
   const d = _nk.setFromMatrixPosition(this.matrixWorld).distanceTo(_pc.setFromMatrixPosition(camera.matrixWorld)); gr.worldToLocal(_pc);
-  let offen = false; if (c.tor) for (let p: THREE.Object3D | null = this; p; p = p.parent) if (p.userData.doors) { offen = (p.userData.doors.p?.[c.tor] ?? 0) > 0.02; break; }
-  const s = sichtbar(c, _pc, d, offen);
+  let offen = false, tp: Record<string, number> = {}; if (c.tor) for (let p: THREE.Object3D | null = this; p; p = p.parent) if (p.userData.doors) { tp = p.userData.doors.p || {}; offen = (tp[c.tor] ?? 0) > 0.02; break; }
+  const s = sichtbar(c, _pc, d, offen, tp);
   for (const m of teile) m.visible = s.has(m.userData.bereich);
 };
 const _pc = new THREE.Vector3();
@@ -248,7 +262,9 @@ export function setAufzug(root: THREE.Object3D, dy: number, tuer: number[]) {
 // ausgefahren, slide ist der Weg beim Einfahren. ax: schräge Drehachse als Einheitsvektor (Krake: Klappen an der schrägen Unterseite). boden: Gruppen, die sich nur bei ausgefahrenem Fahrwerk öffnen (Bordleiter).
 // Modelle mit Fernmodell (LOD) bekommen je Fassung eigene Gelenke, sonst hingen die Teile des Fernmodells im Nahmodell.
 interface DoorPart { tag: string; grp: string; t0: number; t1: number; hinge?: number[]; angle?: number; axis?: 'x' | 'y' | 'z'; inv?: boolean; slide?: number[]; under?: string; retract?: boolean; ax?: number[] }
-interface DoorCfg { dur: Record<string, number>; parts: DoorPart[]; boden?: string[] }
+// clips: Gruppen, deren Bewegung als Spur in der GLB-Datei liegt (Steinbeißer: die Bewegungen des Entwurfs, m_bau.mjs; Zeit 0 … 1 = Fortschritt der Gruppe).
+// eigen: Gruppen, die nicht mit der Rampe laufen, sondern einzeln gestellt werden (setZiel). weg: Teile, die im Stand p der Gruppe nicht zu sehen sind.
+interface DoorCfg { dur: Record<string, number>; parts: DoorPart[]; boden?: string[]; clips?: string[]; eigen?: string[]; weg?: [string, number, RegExp][] }
 const DOORS: Record<string, DoorCfg> = {
   // Wisent (asset-src/neu/wisent/wis_rampe.py): Tor oben klappt 97° hoch, Rampe schwenkt von senkrecht bis zum Boden, drei Auszüge fahren nacheinander aus
   Wisent: {
@@ -416,6 +432,13 @@ const DOORS: Record<string, DoorCfg> = {
       { tag: 'gk5', grp: 'fw', t0: 0.7, t1: 0.98, hinge: [16.35, -5.1885, -12.2725], ax: [-0.0001, -0.0446, 0.999], angle: 1.64061, inv: true },
     ],
   },
+  // Steinbeißer (Entwurf und Modell des Nutzers, expedition-tern/miner): alle Bewegungen stammen aus der Datei. rampe = Hecktreppe samt Hecktür,
+  // lift = Bodenlift mit Klappen, d1 bis d3 und nass = Schiebetüren, arm = Bergbauarm unter dem Bug, fw = vier Beine mit Klappen und die Kühler oben
+  Steinbeisser: {
+    dur: { rampe: 4.6, fw: 4.2, lift: 4.2, d1: 0.5, d2: 0.5, d3: 0.5, nass: 0.7, arm: 2.2 }, parts: [],
+    clips: ['fw', 'rampe', 'lift', 'd1', 'd2', 'd3', 'nass', 'arm'], eigen: ['lift', 'd1', 'd2', 'd3', 'nass', 'arm'],
+    weg: [['fw', 1, /^PIV_(Bein|Fuss|Strebe[AB])_/], ['rampe', 0, /^PIV_(Stufe|Pfosten|Handlauf)\d/]],
+  },
   // Dohle (asset-src/neu/dohle, doh-gelenke.json): Heckrampe bis zum Boden, Tür mit Treppe (nur bei ausgefahrenem Fahrwerk), Fahrwerk
   Dohle: {
     dur: { rampe: 3.5, tuer: 2.4, fw: 3.6 }, boden: ['tuer'],
@@ -450,7 +473,30 @@ const DOORS: Record<string, DoorCfg> = {
     ],
   },
 };
-interface DoorRig { cfg: DoorCfg; p: Record<string, number>; init: boolean; parts: { d: DoorPart; pivot: THREE.Object3D }[] }
+interface Spur { g: string; n: THREE.Object3D; pf: 'position' | 'quaternion' | 'scale'; itp: any }
+interface DoorRig { cfg: DoorCfg; p: Record<string, number>; init: boolean; parts: { d: DoorPart; pivot: THREE.Object3D }[]; spuren?: Spur[]; lp?: Record<string, number> }
+// ---------- Bewegungen aus der Datei (Steinbeißer) ----------
+const CLIPS: Record<string, { fern?: THREE.AnimationClip[]; nah?: THREE.AnimationClip[] }> = {};
+function clipsMerken(name: string, art: 'fern' | 'nah', a: THREE.AnimationClip[]) { (CLIPS[name] = CLIPS[name] || {})[art] = a; }
+function spurenVon(root: THREE.Object3D, gruppen: string[], name = modelOf(root)): Spur[] {
+  const c = CLIPS[name], out: Spur[] = []; if (!c) return out;
+  root.traverse(gr => {
+    if (!gr.userData.glbRoot) return; const clips = gr.userData.nahGlb ? c.nah : c.fern; if (!clips) return;
+    const by = new Map<string, THREE.Object3D>(); gr.traverse(o => { if (o.name && !by.has(o.name)) by.set(o.name, o); });
+    for (const cl of clips) if (gruppen.includes(cl.name)) for (const t of cl.tracks) { const i = t.name.lastIndexOf('.'), n = by.get(t.name.slice(0, i)); if (n) out.push({ g: cl.name, n, pf: t.name.slice(i + 1) as Spur['pf'], itp: (t as any).createInterpolant() }); }
+  });
+  return out;
+}
+/** einzeln gestellte Gruppe (Lift, Tür, Bergbauarm): Ziel 0 … 1; fährt mit setDoors im Takt des Spiels dorthin */
+export function setZiel(root: THREE.Object3D, grp: string, z: number) { (root.userData.ziele = root.userData.ziele || {})[grp] = z; }
+/** Höhe eines Gelenks im Nahmodell gegen die Datei (Bühne des Bodenlifts), null = Nahmodell nicht da */
+export function gelenkHoehe(root: THREE.Object3D, name: string): number | null { const rig = root.userData.doors as DoorRig | null | undefined, q = rig?.spuren?.find(x => x.n.name === name && x.pf === 'position'); return q ? q.n.position.y : null; }
+function drehSammeln(lod: THREE.Object3D, root: THREE.Object3D) { for (const [k, re] of [['dreh', /^PIV_(Rotor|Walze)_/], ['gondeln', /^PIV_Triebwerk_/]] as const) { const l = (lod.userData[k] = lod.userData[k] || []) as THREE.Object3D[]; root.traverse(o => { if (re.test(o.name) && !l.includes(o)) l.push(o); }); } }
+/** Triebwerksrotoren und Erzwalzen drehen (Steinbeißer), Drehzahlen in rad/s */
+export function setDrehteile(root: THREE.Object3D, rotor: number, walze: number, dt: number) {
+  let lod = root.userData.drehLod as THREE.Object3D | undefined; if (!lod?.userData.dreh) { lod = undefined; root.traverse(o => { if (!lod && o.userData.dreh) lod = o; }); if (!lod) return; root.userData.drehLod = lod; }
+  for (const n of lod.userData.dreh as THREE.Object3D[]) { if (n.name.startsWith('PIV_Rotor')) { if (rotor) n.rotateX((n.name.endsWith('P') ? 1 : -1) * rotor * dt); } else if (walze) n.rotateZ((n.name.endsWith('L') ? 1 : -1) * walze * dt); }
+}
 const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const modelOf = (root: THREE.Object3D) => { let name = ''; root.traverse(o => { if (!name && o.userData.model) name = o.userData.model; }); return name; };
 const glbRootOf = (o: THREE.Object3D) => { let p = o.parent; while (p && !p.userData.glbRoot) p = p.parent; return p; };
@@ -483,6 +529,7 @@ function rigParts(root: THREE.Object3D, parts: DoorPart[]) {
 }
 function rigDoors(root: THREE.Object3D, fw = false): DoorRig | null {
   const cfg = DOORS[modelOf(root)]; if (!cfg) return null;
+  if (cfg.clips) { const gs = cfg.clips.filter(g => (g === 'fw') === fw); if (fw) fahrwerkTiefe(root); return { cfg, p: {}, init: false, parts: [], spuren: spurenVon(root, gs), lp: {} }; }
   const parts = cfg.parts.filter(d => (d.grp === 'fw') === fw); if (!parts.length) return null;
   if (fw) fahrwerkTiefe(root);      // Landehöhe messen, solange das Fahrwerk noch in der gebauten Lage hängt
   return { cfg, p: {}, init: false, parts: rigParts(root, parts) };
@@ -497,6 +544,10 @@ function stellen(rig: DoorRig, target: (grp: string) => number, dt: number) {
 }
 const _ax = new THREE.Vector3();
 function posieren(rig: DoorRig) {
+  if (rig.spuren) {
+    const lp = rig.lp!, neu = new Set<string>(); for (const g of rig.cfg.clips!) { const p = rig.p[g]; if (p !== undefined && p !== lp[g]) { neu.add(g); lp[g] = p; } }
+    if (neu.size) for (const q of rig.spuren) if (neu.has(q.g)) { const v = q.itp.evaluate(rig.p[q.g]); if (q.pf === 'quaternion') q.n.quaternion.set(v[0], v[1], v[2], v[3]).normalize(); else q.n[q.pf].set(v[0], v[1], v[2]); const w = rig.cfg.weg?.find(w => w[0] === q.g && w[2].test(q.n.name)); if (w) q.n.visible = rig.p[q.g] !== w[1]; }
+  }
   for (const { d, pivot } of rig.parts) {
     const k = ease(((rig.p[d.grp] ?? 0) - d.t0) / (d.t1 - d.t0));
     if (d.angle !== undefined) { const a = d.angle * (d.inv ? 1 - k : k); if (d.ax) pivot.quaternion.setFromAxisAngle(_ax.set(d.ax[0], d.ax[1], d.ax[2]), a); else { pivot.rotation.set(0, 0, 0); pivot.rotation[d.axis || 'x'] = a; } }
@@ -542,7 +593,7 @@ export function doorProgress(root: THREE.Object3D, grp: string) { const rig = ro
 // Heckrampen, über die man zu Fuß hinein- und hinausgeht (Hangar und gelandet auf Planeten, interior.ts rampTransit): door Innenkante, foot Rampenspitze (z, Schiffskoordinaten), hw halbe Breite
 // x: Mitte der Rampe quer (Krake: im Backbord-Laderaum). boden: geschlossen ist die Rampe ein Stück Laderaumboden, auf dem man läuft
 export interface RampeEintritt { door: number; foot: number; hw: number; x?: number; boden?: boolean }
-export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 }, Neuntoeter: { door: 7.495, foot: 10.977, hw: 1 }, Krake: { door: 1.3, foot: 15.665, hw: 1.75, x: -6.3, boden: true } };
+export const RAMP_ENTRY: Record<string, RampeEintritt> = { Wisent: { door: 41.39, foot: 49.9, hw: 3.7 }, Kormoran: { door: 21.4, foot: 27.6, hw: 2.1 }, Kranich: { door: 15.37, foot: 19.96, hw: 1.5 }, Moewe: { door: 11.839, foot: 20.5, hw: 2.85 }, Harpyie: { door: 13.397, foot: 20.4, hw: 2.15 }, Vesper: { door: 11.122, foot: 17.27, hw: 1.63 }, Neuntoeter: { door: 7.495, foot: 10.977, hw: 1 }, Krake: { door: 1.3, foot: 15.665, hw: 1.75, x: -6.3, boden: true }, Steinbeisser: { door: 9.16, foot: 13.92, hw: 0.8 } };
 // Bugrampen (seit 2026-11-26, Möwe): zweite begehbare Rampe nach vorn. door (Scharnier) und foot (Spitze) liegen bei −Z, foot < door.
 // Die Möwe öffnet Haube, Bugrampe und Heckrampe zusammen (Gruppe „rampe“); hinein und hinaus geht es über beide.
 export const RAMP_BUG: Record<string, RampeEintritt> = { Moewe: { door: -17.56, foot: -25.1, hw: 2.8 } };
@@ -562,7 +613,8 @@ export function setDoors(root: THREE.Object3D, open: boolean, dt = 0) {
   if (rig === undefined) rig = root.userData.doors = rigDoors(root);
   if (!rig) return;
   const boden = rig.cfg.boden || [], unten = gearDown(root);
-  stellen(rig, g => (g === 'fw' ? 0 : open && (!boden.includes(g) || unten) ? 1 : 0), dt);
+  const eig = rig.cfg.eigen, zl = root.userData.ziele as Record<string, number> | undefined;
+  stellen(rig, g => (g === 'fw' ? 0 : eig?.includes(g) ? zl?.[g] ?? 0 : open && (!boden.includes(g) || unten) ? 1 : 0), dt);
 }
 
 // Koordinatensystem eines Modells im Spiel (für Innenmodelle, die deckungsgleich zum Außenmodell sitzen sollen):
@@ -685,6 +737,7 @@ export function kanzelInfo(root: THREE.Object3D): { box: THREE.Box3; p: number }
 /** tiefster Punkt des Fahrwerks (ausgefahren) in Schiffskoordinaten, als positive Höhe über dem Boden; null = Modell ohne Fahrwerk */
 export function fahrwerkTiefe(root: THREE.Object3D): number | null {
   if (root.userData.fwTiefe !== undefined) return root.userData.fwTiefe;
+  if (DOORS[modelOf(root)]?.clips) return (root.userData.fwTiefe = -modelFrame(modelOf(root))!.innerPos.y);      // Steinbeißer: Das Modell steht in der Datei auf den Füßen (y = 0)
   const list: THREE.Mesh[] = []; root.traverse((o: any) => { if (o.isMesh && (o.material?.name === 'gear' || /\|fw/.test(o.material?.name || '')) && !o.parent?.name?.startsWith('Gelenk')) list.push(o); });
   if (!list.length) return (root.userData.fwTiefe = null);
   root.updateMatrixWorld(true);

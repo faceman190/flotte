@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { laserZeigen, laserEinschlag, laserFremd, felsTreffer, brockenZerfall, erzStrom, strahlenWarm } from './strahl';
 import { scene, glowMat, compileFor } from '../core/engine';
 import { rand, d3 } from '../core/util';
 import { snd, laserSound, sfx, boom } from '../core/audio';
@@ -8,12 +9,13 @@ import { world, pickOre, removeAst, makeAst, dropPick, astHooks, type Asteroid }
 import { SHARED } from './shared';
 import { burst, puff, floatText } from './fx';
 import { SHIP, hurtPlayer } from './player';
+import { armBereit } from './bergarm';
 import { hitEnemy } from './combat';
 import { buildDrone } from '../models/playerShips';
 import { radio } from '../ui/radio';
 import { aufgabeAbbau } from './aufgaben';
 
-const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _h = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const shipPos = () => new THREE.Vector3(P.x, P.y, P.z);
 
 // =============== Gemeinsam: Erz entnehmen, Asteroid schrumpft und zerfällt ===============
@@ -31,9 +33,7 @@ function extractOne(a: Asteroid, to: THREE.Vector3, from: THREE.Vector3) {
   if (SHARED.client) astHooks.yld(a);
   snd(1000 + Math.random() * 200, 0.05, 'sine', 0.02, 300);
   floatText(from.x, from.y, from.z, 1, ITEMS[k].short, ITEMS[k].c, 'ore:' + k);
-  const dir = new THREE.Vector3().subVectors(to, from), len = dir.length();
-  dir.normalize().multiplyScalar(len / 0.45);
-  for (let i = 0; i < 6; i++) puff(from.x, from.y, from.z, dir.x + rand(-8, 8), dir.y + rand(-8, 8), dir.z + rand(-8, 8), ITEMS[k].c, 0.45);
+  erzStrom(from, to, ITEMS[k].c);
   const f = Math.max(0, a.yld / a.max), sc = 0.45 + 0.55 * Math.cbrt(f);
   a.mesh.scale.setScalar(sc);
   a.r = a.r0 * sc;
@@ -44,8 +44,7 @@ export function crumble(a: Asteroid, remote = false) {
   const i = world.asteroids.indexOf(a);
   if (i < 0) return;
   if (SHARED.client && !remote) astHooks.gone(a, 'mined');
-  burst(a.x, a.y, a.z, ITEMS[a.comp[0].k].c, 40, a.r0 * 1.4, 1.1);
-  burst(a.x, a.y, a.z, '#8a8f9a', 24, a.r0, 1.4);
+  brockenZerfall(a.x, a.y, a.z, a.r, '#9a948c');
   sfx('rock' + Math.floor(Math.random() * 3), 0.6, 0.85 + Math.random() * 0.3, () => snd(120, 0.4, 'triangle', 0.05, -60));
   removeAst(i);
   if (MINE.target === a) MINE.target = null;
@@ -55,7 +54,7 @@ export function crumble(a: Asteroid, remote = false) {
 // Der beschossene Asteroid bekommt eine eigene Kopie seines Gesteinsmaterials mit einem Rissmuster (Zellrauschen im Objektraum).
 // Die Risse wachsen vom Einschlagpunkt aus, je weiter der Brocken abgebaut ist; nahe am Laser glühen sie, solange er brennt.
 const CRK_VS_HEAD = 'varying vec3 vCrk;\n';
-const CRK_FS_HEAD = `uniform float uDmg; uniform float uHeat; uniform vec3 uHit; uniform float uR; varying vec3 vCrk;
+const CRK_FS_HEAD = `uniform float uDmg; uniform float uHeat; uniform vec3 uHit; uniform float uR; uniform vec4 uGl[10]; uniform float uGr; varying vec3 vCrk;
 vec3 crkH(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 float crkE(vec3 p) {
   vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -78,8 +77,18 @@ crk += (1.0 - smoothstep(0.0, crkW * 0.55, crkE(crkQ * 6.5 + 3.1))) * smoothstep
 crk = clamp(crk, 0.0, 1.0) * step(0.005, uDmg) * step(0.001, crkF);
 diffuseColor.rgb *= 1.0 - crk * 0.8;
 float crkGlow = crk * uHeat * smoothstep(0.55, 0.0, crkD);`;
-const CRK_EMI = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * crkGlow * 1.6;';
-interface Crack { set?: boolean; a: Asteroid; u: { uDmg: { value: number }; uHeat: { value: number }; uHit: { value: THREE.Vector3 }; uR: { value: number } }; mat: THREE.Material; base: THREE.Material }
+// Schmelzfleck und Schmelzspur (seit 2026-12-24, beim Abbau mit dem Bergbaulaser): uGl = Orte im Fels mit ihrer Hitze, uGr = Halbmesser
+const GL_N = 10;
+const CRK_EMI = `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * crkGlow * 1.6;
+float glT = 0.0, glR = 0.0, glN = crkE(vCrk / uGr * 1.1 + 5.0);
+for (int i = 0; i < ${GL_N}; i++) if (uGl[i].w > 0.004) {
+  float d = distance(vCrk, uGl[i].xyz) / uGr + (glN - 0.3) * 0.5, w = uGl[i].w;
+  glT = max(glT, w * (1.0 - smoothstep(0.0, 0.35 + 0.95 * w, d))); glR = max(glR, min(1.0, w * 5.0) * (1.0 - smoothstep(0.6, 2.1, d)));
+}
+diffuseColor.rgb *= 1.0 - 0.9 * glR;                             // verrußt um den Fleck
+totalEmissiveRadiance += (vec3(2.6, 0.0, 0.0) * smoothstep(0.0, 0.5, glT) + vec3(0.0, 1.5, 0.0) * smoothstep(0.2, 1.0, glT) + vec3(0.0, 0.0, 0.7) * smoothstep(0.65, 1.0, glT)) * (0.55 + 0.45 * smoothstep(0.02, 0.35, glN));`;
+interface Crack { set?: boolean; a: Asteroid; u: { uDmg: { value: number }; uHeat: { value: number }; uHit: { value: THREE.Vector3 }; uR: { value: number }; uGl: { value: THREE.Vector4[] }; uGr: { value: number } }; gi: number; mat: THREE.Material; base: THREE.Material }
 const cracks: Crack[] = [];
 function crackMat(base: THREE.MeshStandardMaterial, u: Crack['u']) {
   const m = base.clone(), bc = base.onBeforeCompile, key = base.customProgramCacheKey();
@@ -92,7 +101,7 @@ function crackMat(base: THREE.MeshStandardMaterial, u: Crack['u']) {
   m.customProgramCacheKey = () => key + '|crk';
   return m;
 }
-const newU = (r: number): Crack['u'] => ({ uDmg: { value: 0 }, uHeat: { value: 0 }, uHit: { value: new THREE.Vector3() }, uR: { value: r } });
+const newU = (r: number): Crack['u'] => ({ uDmg: { value: 0 }, uHeat: { value: 0 }, uHit: { value: new THREE.Vector3() }, uR: { value: r }, uGl: { value: Array.from({ length: GL_N }, () => new THREE.Vector4()) }, uGr: { value: 1 } });
 function crackOf(a: Asteroid) {
   let c = cracks.find(k => k.a === a);
   if (c) return c;
@@ -100,13 +109,14 @@ function crackOf(a: Asteroid) {
   if (!base || !base.isMeshStandardMaterial) return null;
   const u = newU(a.r0), mat = crackMat(base, u);
   a.mesh.material = mat;
-  cracks.push(c = { a, u, mat, base });
+  cracks.push(c = { a, u, mat, base, gi: 0 });
   return c;
 }
 // Shader vorab übersetzen: je Gesteinsmaterial des Sektors eine Kopie, die bleibt (sonst gäbe der Treiber den Shader wieder frei)
 const crkWarm = new Map<THREE.Material, THREE.Material>();
 let crkSector = '';
 function warmCracks() {
+  strahlenWarm();
   const id = world.def?.id || '';
   if (id === crkSector || !world.asteroids.length) return;
   crkSector = id;
@@ -124,29 +134,24 @@ function updateCracks(dt: number, a: Asteroid | null, hit: THREE.Vector3 | null)
   for (let i = cracks.length - 1; i >= 0; i--) {
     const c = cracks[i];
     if (!world.asteroids.includes(c.a)) { c.mat.dispose(); cracks.splice(i, 1); continue; }
+    for (const q of c.u.uGl.value) q.w = Math.max(0, q.w - dt * (0.09 + 0.3 * q.w));      // kühlt erst schnell, dann langsam ab
     c.u.uDmg.value = Math.min(1, (1 - c.a.yld / Math.max(1, c.a.max)) * 1.15 + 0.08);
     if (c.a === a && hit) {
       c.u.uHeat.value = Math.min(1, c.u.uHeat.value + dt * 4);
       c.a.mesh.updateMatrixWorld();
       // Mitte des Rissfelds wandert nur langsam mit dem Laserpunkt (sonst springen die Risse beim Schwenken)
       c.a.mesh.worldToLocal(_hl.copy(hit));
+      // Schmelzspur: Der Fleck folgt dem Laser sofort; ist er weit genug gewandert, bleibt der alte als auskühlende Spur zurück
+      c.u.uGr.value = Math.min(2.4, 0.9 + c.a.r * 0.09) / (c.a.mesh.scale.x || 1); let q = c.u.uGl.value[c.gi];
+      if (q.w > 0 && Math.hypot(q.x - _hl.x, q.y - _hl.y, q.z - _hl.z) > c.u.uGr.value * 0.55) { c.gi = (c.gi + 1) % GL_N; q = c.u.uGl.value[c.gi]; q.w = 0.35; }
+      q.set(_hl.x, _hl.y, _hl.z, Math.min(1, q.w + dt * 3.2 + dt * 0.24));
       if (!c.set) { c.u.uHit.value.copy(_hl); c.set = true; } else c.u.uHit.value.lerp(_hl, Math.min(1, dt * 0.6));
     } else c.u.uHeat.value = Math.max(0, c.u.uHeat.value - dt * 1.2);
   }
 }
 
 // =============== Bergbaulaser (ein oder zwei Strahlen) ===============
-function makeBeam() {
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const g = new THREE.Group(); g.add(outer, core); g.visible = false; scene.add(g);
-  return { g, outer };
-}
-const beams = [makeBeam(), makeBeam()];
-const hitGlow = new THREE.Sprite(glowMat(0xffa040, 1));
-hitGlow.visible = false;
-scene.add(hitGlow);
-
+const _fn = new THREE.Vector3(), _lp = new THREE.Vector3(), _dv = new THREE.Vector3(), _dt = new THREE.Vector3(), _dn = new THREE.Vector3();
 export const MINE = { target: null as Asteroid | null, dist: 0, firing: false, acc: 0, hum: 0, vent: 0 };
 export const COOL_WIN = [72, 94];   // Kühlfenster in % Hitze (siehe updateMining)
 
@@ -165,15 +170,6 @@ function aimTarget(range: number) {
   }
   return { a: best, t: bt };
 }
-function setBeam(b: { g: THREE.Group; outer: THREE.Mesh }, from: THREE.Vector3, to: THREE.Vector3) {
-  b.g.position.copy(from).add(to).multiplyScalar(0.5);
-  b.g.quaternion.setFromUnitVectors(_y, _h.copy(to).sub(from).normalize());
-  b.g.scale.set(1, from.distanceTo(to), 1);
-  const fl = 0.85 + Math.random() * 0.3;
-  b.outer.scale.set(fl, 1, fl);
-  b.g.visible = true;
-}
-function hideBeams() { for (const b of beams) b.g.visible = false; hitGlow.visible = false; }
 
 export function updateMining(dt: number, wantFire: boolean) {
   const st = stats();
@@ -181,7 +177,7 @@ export function updateMining(dt: number, wantFire: boolean) {
   const aim = P.tool === 'laser' || P.tool === 'charge' ? aimTarget(P.tool === 'charge' ? 500 : st.laserRange) : { a: null, t: 0 };
   MINE.target = aim.a;
   MINE.dist = aim.t;
-  const fire = P.tool === 'laser' && st.laser && wantFire && !G.overheat && !G.dead;
+  const fire = P.tool === 'laser' && st.laser && wantFire && armBereit() && !G.overheat && !G.dead;
   // Kühlfenster (seit 2026-11-18): Wer den Laser kurz vor dem Überhitzen loslässt (72 bis 94 % Hitze), löst eine Schnellkühlung aus –
   // 0,7 s lang kühlt er dreimal so schnell (rund 1,7 statt 3 s bis kalt). Aus dem Dauerfeuer wird so ein Rhythmus: feuern, im Fenster loslassen, weiter.
   if (MINE.firing && !fire && !wantFire && !G.overheat && G.heat >= COOL_WIN[0] && G.heat <= COOL_WIN[1]) {
@@ -197,7 +193,6 @@ export function updateMining(dt: number, wantFire: boolean) {
     G.heat = Math.max(0, G.heat - st.laserCool * dt * (G.overheat ? 0.8 : MINE.vent > 0 ? 3 : 1));
     MINE.vent = Math.max(0, MINE.vent - dt);
     if (G.overheat && G.heat <= 35) { G.overheat = false; snd(700, 0.15, 'sine', 0.03, 200); }
-    hideBeams();
     laserSound(false);
     return;
   }
@@ -209,10 +204,10 @@ export function updateMining(dt: number, wantFire: boolean) {
   }
   _e.set(P.pitch, P.yaw, G.roll);
   const to = new THREE.Vector3().copy(_o).addScaledVector(_d, aim.a ? aim.t : st.laserRange);
-  SHIP.laserPts.forEach((lp, i) => { if (beams[i]) setBeam(beams[i], new THREE.Vector3(lp[0], lp[1], lp[2]).applyEuler(_e).add(shipPos()), to); });
-  hitGlow.visible = !!aim.a;
-  hitGlow.position.copy(to);
-  hitGlow.scale.setScalar((14 + Math.random() * 8) * (st.beams > 1 ? 1.5 : 1));
+  if (aim.a) felsTreffer(aim.a, _o, _d, to, _fn);
+  const breit = Math.min(1.7, Math.max(0.75, st.radius / 10));      // größere Schiffe, dickerer Strahl
+  SHIP.laserPts.forEach((lp, i) => laserZeigen(i, _lp.set(lp[0], lp[1], lp[2]).applyEuler(_e).add(shipPos()), to, G.heat, breit));
+  if (aim.a) laserEinschlag(to, _fn, dt, '#9a948c');
   // Lasergeräusch (eigene Aufnahme); Ersatz-Brummen, falls die Datei fehlt
   if (!laserSound(true, G.heat)) {
     MINE.hum -= dt;
@@ -222,7 +217,6 @@ export function updateMining(dt: number, wantFire: boolean) {
   updateCracks(dt, a, a ? to : null);
   if (a) crackOf(a);
   if (!a) return;
-  for (let i = 0; i < 2 * st.beams; i++) puff(to.x, to.y, to.z, rand(-40, 40), rand(-40, 40), rand(-40, 40), Math.random() < 0.5 ? '#ffd27a' : '#ff8a30', 0.35);
   MINE.acc += st.laserRate * st.beams * dt;
   while (MINE.acc >= 1 && a.yld > 0) {
     if (!extractOne(a, shipPos(), to)) { MINE.acc = 0; break; }
@@ -324,8 +318,7 @@ function updateCharges(dt: number) {
 export const chargeCount = () => charges.length;
 
 // =============== Bergbaudrohnen (Pfeil) ===============
-interface Drone { i: number; mesh: THREE.Group | null; line: THREE.Line; state: 'dock' | 'fly' | 'mine' | 'back'; target: Asteroid | null; x: number; y: number; z: number; acc: number }
-const LINE_M = new THREE.LineBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
+interface Drone { i: number; mesh: THREE.Group | null; state: 'dock' | 'fly' | 'mine' | 'back'; target: Asteroid | null; x: number; y: number; z: number; acc: number }
 const drones: Drone[] = [];
 export const droneInfo = () => drones.map(d => d.state);
 
@@ -335,9 +328,7 @@ function dockPos(i: number) {
 }
 function ensureDrones(n: number) {
   while (drones.length < n) {
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), LINE_M);
-    line.visible = false; line.frustumCulled = false; scene.add(line);
-    drones.push({ i: drones.length, mesh: null, line, state: 'dock', target: null, x: 0, y: 0, z: 0, acc: 0 });
+    drones.push({ i: drones.length, mesh: null, state: 'dock', target: null, x: 0, y: 0, z: 0, acc: 0 });
   }
 }
 function pickDroneTarget(d: Drone) {
@@ -352,7 +343,7 @@ function pickDroneTarget(d: Drone) {
   return best;
 }
 export function resetDrones() {
-  for (const d of drones) { if (d.mesh) scene.remove(d.mesh); d.mesh = null; d.state = 'dock'; d.target = null; d.line.visible = false; }
+  for (const d of drones) { if (d.mesh) scene.remove(d.mesh); d.mesh = null; d.state = 'dock'; d.target = null; }
   SHIP.drones.forEach(m => (m.visible = true));
 }
 function updateDrones(dt: number) {
@@ -388,21 +379,19 @@ function updateDrones(dt: number) {
     d.mesh!.position.set(d.x, d.y, d.z);
     d.mesh!.rotation.y += dt * 2;
     if (d.state === 'back' && dist < 4) {
-      scene.remove(d.mesh!); d.mesh = null; d.state = 'dock'; d.line.visible = false;
+      scene.remove(d.mesh!); d.mesh = null; d.state = 'dock';
       continue;
     }
     if (d.state === 'fly' && dist < 6) d.state = 'mine';
     if (d.state === 'mine' && d.target) {
-      const a = d.target, pos = d.line.geometry.attributes.position as THREE.BufferAttribute;
-      pos.setXYZ(0, d.x, d.y, d.z); pos.setXYZ(1, a.x, a.y, a.z); pos.needsUpdate = true;
-      d.line.visible = Math.random() > 0.1;
-      if (Math.random() < 0.5) puff(a.x + (d.x - a.x) * (a.r / (a.r + 10)), a.y + (d.y - a.y) * (a.r / (a.r + 10)), a.z + (d.z - a.z) * (a.r / (a.r + 10)), rand(-20, 20), rand(-20, 20), rand(-20, 20), '#ffd27a', 0.3);
+      const a = d.target; _lp.set(d.x, d.y, d.z); _dv.set(a.x - d.x, a.y - d.y, a.z - d.z).normalize(); _dt.set(a.x, a.y, a.z).addScaledVector(_dv, -a.r);
+      felsTreffer(a, _lp, _dv, _dt, _dn); laserFremd('drohne' + n, _lp, _dt, 0.4, _dn, dt);
       d.acc += st.droneRate * dt;
       while (d.acc >= 1 && a.yld > 0) {
         d.acc -= 1;
         if (!extractOne(a, shipPos(), new THREE.Vector3(d.x, d.y, d.z))) { d.state = 'back'; break; }
       }
-    } else d.line.visible = false;
+    }
   }
 }
 
@@ -442,7 +431,6 @@ export function updateScan(dt: number) {
   if (k >= 1) { SCAN.t = -1; pulse.visible = false; }
 }
 export function hideMiningFx() {
-  hideBeams();
   laserSound(false);
   pulse.visible = false; SCAN.t = -1;
   for (const c of charges) scene.remove(c.mesh);

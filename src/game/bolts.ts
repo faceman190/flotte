@@ -22,19 +22,19 @@ export interface BoltStyle {
 export type BoltId = 'p1' | 'p2' | 'p3' | 'p4' | 'w' | 'e' | 'rot' | 'gauss' | 'zwil' | 'lanze';
 export const BOLTS: Record<BoltId, BoltStyle> = {
   // eigene Kanonen, nach Stärke
-  p1: { n: 'Leichter Laser', core: 0xfff1d0, halo: 0xff9a2e, w: 0.2, len: 26, glow: 1.1, muzzle: 2.2, impact: 1, pitch: 1.08 },
-  p2: { n: 'Laser', core: 0xfff4dc, halo: 0xff7a1e, w: 0.27, len: 32, glow: 1.2, muzzle: 3, impact: 1.3, pitch: 1 },
-  p3: { n: 'Schwerer Laser', core: 0xfff8ec, halo: 0xff4a24, w: 0.36, len: 38, glow: 1.15, muzzle: 4, impact: 1.7, pitch: 0.9 },
-  p4: { n: 'Plasmalaser', core: 0xf2f8ff, halo: 0x4aa8ff, w: 0.48, len: 46, glow: 1.3, muzzle: 5.2, impact: 2.2, pitch: 0.8 },
+  p1: { n: 'Leichter Laser', core: 0xfff1d0, halo: 0xff9a2e, w: 0.17, len: 17, glow: 1.1, muzzle: 2.6, impact: 1, pitch: 1.08 },
+  p2: { n: 'Laser', core: 0xfff4dc, halo: 0xff7a1e, w: 0.22, len: 20, glow: 1.2, muzzle: 3.2, impact: 1.3, pitch: 1 },
+  p3: { n: 'Schwerer Laser', core: 0xfff8ec, halo: 0xff4a24, w: 0.29, len: 24, glow: 1.15, muzzle: 4, impact: 1.7, pitch: 0.9 },
+  p4: { n: 'Plasmalaser', core: 0xf2f8ff, halo: 0x4aa8ff, w: 0.38, len: 28, glow: 1.3, muzzle: 5, impact: 2.2, pitch: 0.8 },
   // Waffenmodule mit eigenem Geschoss (data/gear.ts, bolt): Sie geben die Stufe fest vor, unabhängig vom Schaden
-  rot: { n: 'Schnellfeuer-Bolzen', core: 0xfffbe6, halo: 0xffc23a, w: 0.17, len: 18, glow: 1.0, muzzle: 1.8, impact: 0.8, pitch: 1.22 },
-  gauss: { n: 'Gauss-Geschoss', core: 0xf4ffff, halo: 0x1ff4ff, w: 0.18, len: 64, glow: 0.85, muzzle: 3.6, impact: 1.9, pitch: 0.72, speed: 1.35 },
-  zwil: { n: 'Zwillingsbolzen', core: 0xfff0dc, halo: 0xff5a26, w: 0.31, len: 30, glow: 1.25, muzzle: 3.2, impact: 1.4, pitch: 0.95 },
-  lanze: { n: 'Ferrit-Lanze', core: 0xfff0ff, halo: 0xd070ff, w: 0.52, len: 42, glow: 1.4, muzzle: 5, impact: 2.4, pitch: 0.7 },
+  rot: { n: 'Schnellfeuer-Bolzen', core: 0xfffbe6, halo: 0xffc23a, w: 0.15, len: 13, glow: 1.0, muzzle: 2.2, impact: 0.8, pitch: 1.22 },
+  gauss: { n: 'Gauss-Geschoss', core: 0xf4ffff, halo: 0x1ff4ff, w: 0.16, len: 56, glow: 0.85, muzzle: 3.6, impact: 1.9, pitch: 0.72, speed: 1.35 },
+  zwil: { n: 'Zwillingsbolzen', core: 0xfff0dc, halo: 0xff5a26, w: 0.25, len: 20, glow: 1.25, muzzle: 3.2, impact: 1.4, pitch: 0.95 },
+  lanze: { n: 'Ferrit-Lanze', core: 0xfff0ff, halo: 0xd070ff, w: 0.42, len: 27, glow: 1.4, muzzle: 4.8, impact: 2.4, pitch: 0.7 },
   // Patrouillen und Mitspieler
-  w: { n: 'Patrouille', core: 0xfffbe8, halo: 0xffd27a, w: 0.18, len: 22, glow: 0.7, muzzle: 1.6, impact: 0.8, pitch: 1.1 },
+  w: { n: 'Patrouille', core: 0xfffbe8, halo: 0xffd27a, w: 0.16, len: 16, glow: 0.7, muzzle: 2.4, impact: 0.8, pitch: 1.1 },
   // Ferrox: violettes Geschoss, etwas dicker und kürzer (langsamer)
-  e: { n: 'Ferrox', core: 0xf6e8ff, halo: 0xa040ff, w: 0.3, len: 18, glow: 1.1, muzzle: 0, impact: 1, pitch: 1 },
+  e: { n: 'Ferrox', core: 0xf6e8ff, halo: 0xa040ff, w: 0.26, len: 15, glow: 1.1, muzzle: 2.6, impact: 1, pitch: 1 },
 };
 const IDS = Object.keys(BOLTS) as BoltId[];
 
@@ -71,7 +71,7 @@ const mat = new THREE.ShaderMaterial({
     void main() {
       // Mindestbreite knapp 3 Bildpunkte: In der Ferne würde der Kern sonst zwischen den Pixeln verschwinden. Breiter heißt dafür etwas dunkler.
       float dist = length(cameraPosition - aHead), w0 = aPar.y, w = max(w0, 1.4 * uPx * dist), len = aPar.x;
-      float span = max(w * 2.6, 9.0 * uPx * dist);                  // Fläche breiter als der Kern: Platz für Saum und Kopfleuchten (mind. 9 Bildpunkte)
+      float span = max(w * 5.0, 9.0 * uPx * dist);                  // Fläche breiter als der Kern: Platz für Saum und Kopfleuchten (mind. 9 Bildpunkte)
       vec3 view = normalize(cameraPosition - aHead);
       vec3 side = cross(aDir, view);
       float sl = length(side);
@@ -87,20 +87,23 @@ const mat = new THREE.ShaderMaterial({
     void main() {
       float len = vPar.x, w = vPar.y;
       float s = vQ.y, t = clamp(s / len, 0.0, 1.0);
-      float thin = mix(1.0, 0.4, smoothstep(0.1, 1.0, t));         // Schweif läuft dünn aus
+      // Dichter Bolzen: Das vordere Drittel ist weißheiß und dick, dahinter reißt der Schweif dünn und farbig ab
+      float heiss = exp(-t * 5.5), korn = 0.82 + 0.18 * sin(s * 3.1 + 2.0 * sin(s * 1.3));
+      float thin = mix(1.0, 0.28, smoothstep(0.05, 0.75, t));
       float dx = abs(vQ.x) / (w * thin);
-      float dz = s < 0.0 ? -s / w : 0.0;                             // runde Spitze
+      float dz = s < 0.0 ? -s / (w * 2.2) : 0.0;                     // leicht zugespitzte Nase
       float r = sqrt(dx * dx + dz * dz);
-      float fade = 1.0 - pow(t, 2.2);
-      float core = smoothstep(1.0, 0.25, r) * fade;
-      float halo = exp(-r * r * 0.32) * fade * vPar.w * 0.55 * (1.0 - smoothstep(0.55 * vS, vS, abs(vQ.x)));   // Saum läuft vor dem Flächenrand aus
+      float fade = pow(1.0 - t, 1.4);
+      float core = exp(-pow(r, 2.6)) * (1.5 * heiss + 0.3 * fade * korn);
+      float saum = sqrt(dx * dx * thin * thin + dz * dz);
+      float halo = exp(-saum * 1.25) * (0.95 * heiss + 0.3 * fade * korn) * vPar.w * (1.0 - smoothstep(0.55 * vS, vS, abs(vQ.x)));   // Saum läuft vor dem Flächenrand aus
       if (s > len) { core = 0.0; halo *= max(0.0, 1.0 - (s - len) / vS); }
+      halo *= 1.0 - smoothstep(0.5 * vS, vS, -s);
       // rundes Leuchten um die Spitze: So bleibt der Schuss auch sichtbar, wenn man ihn von hinten oder vorn sieht (Verfolgerkamera)
-      float dh = length(vec2(vQ.x, s)) / (vS * 0.42);
-      float head = exp(-dh * dh);
-      core = max(core, head * 0.55);
-      halo += head * vPar.w * 0.6;
-      vec3 col = (vCore * core * 1.6 + vHalo * halo) * vPar.z;
+      float dh = length(vec2(vQ.x, s)) / (vS * 0.34), head = exp(-dh * dh);
+      core = max(core, head * 0.7);
+      halo += head * vPar.w * 0.45;
+      vec3 col = (vCore * core * 2.1 + vHalo * halo * 1.5) * vPar.z;
       gl_FragColor = vec4(col, max(core, halo));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

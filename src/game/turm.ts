@@ -10,7 +10,6 @@ import { P, G, stats, settings, emptyUp } from './state';
 import { world } from './world';
 import { ZIELE } from './orte';
 import { fireBullet } from './combat';
-import { flash } from './fx';
 import { SHARED } from './shared';
 import { playerBolt, BOLTS } from './bolts';
 import { coopSend, onCoop, coopNet } from './coop';
@@ -70,10 +69,9 @@ function schuss(def: TurmDef, dmg: number, cls: string, vx: number, vy: number, 
   const bolt = playerBolt(dmg, SHIPS[cls as ShipId] as any, GUN.gast ? undefined : gearDef(P.shipGear?.waffe || '')?.bolt), bs = BOLTS[bolt], sp = bs.speed || 1;
   TS.seite ^= 1; const s = TS.seite ? 1 : -1;
   turmPunkt(def, (def.m[0] - def.w[0]) * s, def.m[1] - def.w[1], def.m[2] - def.w[2], _a); rohrRichtung(_d);
-  const b = fireBullet(world.bullets, _a.x, _a.y, _a.z, _d.x + rand(-0.004, 0.004), _d.y + rand(-0.004, 0.004), _d.z + rand(-0.004, 0.004), RW * sp, 0.75 / sp, dmg, 'p', { bolt });
+  const b = fireBullet(world.bullets, _a.x, _a.y, _a.z, _d.x + rand(-0.004, 0.004), _d.y + rand(-0.004, 0.004), _d.z + rand(-0.004, 0.004), RW * sp, 0.75 / sp, dmg, 'p', { bolt, mv: [vx, vy, vz] });
   b.vx += vx * 0.5; b.vy += vy * 0.5; b.vz += vz * 0.5;
   if (SHARED.online && SHARED.pshots.length < 60) SHARED.pshots.push([Math.round(_a.x * 10) / 10, Math.round(_a.y * 10) / 10, Math.round(_a.z * 10) / 10, Math.round(b.vx), Math.round(b.vy), Math.round(b.vz), b.life, bolt]);
-  if (bs.muzzle) flash(_a.x + _d.x * 1.2, _a.y + _d.y * 1.2, _a.z + _d.z * 1.2, '#' + bs.halo.toString(16).padStart(6, '0'), bs.muzzle * 1.2, 0.05);
   if (!gunSound(0.85, bs.pitch * 0.9)) snd(120, 0.05, 'square', 0.02, -50);
 }
 // Richtung zu einem Ziel mit Vorhalt, im Rahmen des Schiffs als Seite und Höhe; false: außer Reichweite

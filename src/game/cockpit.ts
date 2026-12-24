@@ -77,8 +77,10 @@ export const COCKPIT = { an: false, sicht: false, schirme: false };      // an: 
 // Große Schiffe, deren Brücke in voller Auflösung im Nahmodell steckt (gltfShips.ts NAH, Bereich „bruecke“): kein eigenes Cockpitmodell. Die Kamera sitzt
 // am Steuerstand in der Mitte zwischen beiden Pulten (vom linken Sitz aus verdeckte dessen Schirm das Fadenkreuz), die Teile der Brücke wandern solange in den Nahdurchgang (BODY_LAYER). Kabinenlicht: neutrale Innenumgebung, gedämpfte Leuchten.
 // auge: Schiffskoordinaten (Nase −z). Eigene Hände und laufende Bildschirme gibt es hier nicht, die Anzeigen am Bildrand bleiben an.
-const BRUECKEN: Record<string, { name: string; auge: [number, number, number]; laenge: number; licht: number }> = {
+export const BRUECKEN: Record<string, { name: string; auge: [number, number, number]; laenge: number; licht: number; aussen?: number }> = {      // aussen: Anteil des Sonnen- und Außenlichts in der Brücke
   krake: { name: 'Krake', auge: [0, -0.35, -49.9], laenge: 125, licht: 1 },
+  // Steinbeißer: Cockpit des Entwurfs (Bereich „bruecke“ im Nahmodell), Auge über dem Sitz
+  steinbeisser: { name: 'Steinbeisser', auge: [0, 1.0, -7.6], laenge: 22.6, licht: 2, aussen: 0.9 },
 };
 const BR_LEUCHTEN: Record<string, number> = { M_e_white: 0.2, M_e_orange: 0.2, M_e_blue: 0.12, M_e_cyan: 0.3, M_e_red: 0.35, M_ui: 0.26 };
 let brTeile: THREE.Mesh[] = [], brVon: THREE.Object3D | null = null, brMats: [THREE.MeshStandardMaterial, number, number, THREE.Texture | null, number][] = [];
@@ -593,7 +595,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent, Neuntöter und Krake.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent, Neuntöter, Steinbeißer und Krake.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && (COCKPITS[P.cls] ? !decoVorlage(COCKPITS[P.cls].datei) : !nahBereit(BRUECKEN[P.cls].name))) radio('SYSTEM', 'Cockpit wird geladen …');
 }
@@ -605,7 +607,7 @@ export function cockpitUpdate(dt: number, flug: boolean) {
     if (!nahBereit(B.name)) void nahLaden(B.name);
     if (nahBereit(B.name) && brueckeAn(B.licht)) {
       if (grp) grp.visible = false; if (!COCKPIT.sicht) document.body.classList.add('cockpit');
-      COCKPIT.sicht = true; COCKPIT.schirme = false; bodyPass.on = true; bodyPass.aussen = 0.22; return;
+      COCKPIT.sicht = true; COCKPIT.schirme = false; bodyPass.on = true; bodyPass.aussen = B.aussen ?? 0.22; return;
     }
   } else if (brVon) { brueckeAus(); bodyPass.aussen = 1; }
   const C = COCKPITS[P.cls], will = COCKPIT.an && flug && !!C;

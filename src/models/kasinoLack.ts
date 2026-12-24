@@ -13,8 +13,8 @@ export const KLACK: Record<string, KLack> = {
 };
 KLACK.Salonrot = KLACK.Neonpink;      // Name der ersten Fassung (Testserver): Schiffe, die ihn noch tragen, bekommen den neuen Lack
 export const istKLack = (p: string) => Object.prototype.hasOwnProperty.call(KLACK, p);
-/** Die Krake trägt ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
-export const kLackPasst = (cls: string) => cls !== 'krake';
+/** Krake und Steinbeißer tragen ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
+export const kLackPasst = (cls: string) => cls !== 'krake' && cls !== 'steinbeisser';
 
 const HAUT = /^(ext_pan_(?!innen)|Lack |Rumpf |S_Haupt|N_Haupt|S_Zweit|S_Akzent|N_Gelb|V_Lack|main_mat|secondary_mat|paint_blue)/;
 const passt = (m: any) => m?.color && !m.map && HAUT.test(m.name) && !/ ~/.test(m.name) && !/innen/i.test(m.name);

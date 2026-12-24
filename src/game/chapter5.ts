@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { triebwerkeAn } from './strahl';
 import { scene, glowMat } from '../core/engine';
 import { d3, rng, hashStr } from '../core/util';
 import { snd, sfx } from '../core/audio';
@@ -603,7 +604,8 @@ function battle(dt: number) {
     if (!arrived && !dead) continue;
     const i = world.traffic.indexOf(t); if (i >= 0) world.traffic.splice(i, 1);
     t.alive = false; B.meshes.push(t.mesh);
-    for (const gl of t.parts.glows) { gl.visible = !dead; gl.scale.setScalar(2.5 * (gl.userData.base || 1)); }
+    for (const gl of t.parts.glows) gl.visible = !dead;
+    triebwerkeAn(t.parts.glows, 0.05, true);
     s.state = dead ? 'down' : 'home';
     const home = B.ships.filter(q => q.state === 'home').length, down = B.ships.filter(q => q.state === 'down').length;
     if (dead) { burst(t.x, t.y, t.z, '#ffb060', 120, 120, 1.6); radio('LEITSTELLE', `Die „${EIGHT[s.i].name}“ treibt antriebslos. Schlepper kommen erst nach dem Gefecht. ${down} von höchstens 2.`, '#ff6b5b'); snd(120, 0.6, 'sawtooth', 0.06, -60); }
@@ -648,12 +650,12 @@ function anchored(type: CivType, k: number, at: number[], from: number[]) {
   const b = buildStoryShip(type, k);
   b.g.position.set(at[0], at[1], at[2]);
   b.g.lookAt(from[0], at[1], from[2]);      // das Heck zeigt dorthin, woher das Schiff kam
-  for (const gl of b.glows) gl.scale.setScalar(2.5 * (gl.userData.base || 1));
+  triebwerkeAn(b.glows, 0.05, true);
   return b.g;
 }
 function buildAnna(dark: boolean) {
   const g = new THREE.Group(), b = buildStoryShip('liner', 2.6);
-  if (dark) for (const gl of b.glows) gl.visible = false; else for (const gl of b.glows) gl.scale.setScalar(2.5 * (gl.userData.base || 1));
+  if (dark) for (const gl of b.glows) gl.visible = false; else triebwerkeAn(b.glows, 0.05, true);
   g.add(b.g); g.position.set(AN[0], AN[1], AN[2]); g.rotation.set(dark ? 0.12 : 0, 0.5, dark ? -0.08 : 0);
   if (dark) { const s = new THREE.Sprite(glowMat(0x9fd8ff, 0.8)); s.name = 'ruf'; s.scale.setScalar(120); g.add(s); }
   return g;

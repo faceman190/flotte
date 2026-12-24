@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { glowMat, basicAdd } from '../core/engine';
+import { triebwerkAn } from '../game/strahl';
+import { glowMat } from '../core/engine';
 import { std, texMat, boxUV } from '../core/textures';
 import { mesh, alongZ } from './helpers';
 import { buildFighter, GM, DK, LT, CIV, MK } from './ships';
@@ -17,32 +18,46 @@ export interface ShipModel {
   gunPts: number[][];       // je Seite gespiegelt (x positiv angeben)
   extraGunPts: number[][];  // ab Kanonen-Stufe 2
   laserPts: number[][];     // Ursprung der Laserstrahlen
-  enginePts: number[][];    // für Abgasspuren
   drones: THREE.Group[];    // angedockte Drohnen (Bergbaudrohnen)
 }
 
 function shieldFor(r: number) {
   return new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
 }
-// Triebwerksstrahl: kurzer, weicher, blassblauer Schweif direkt an der Düse (zwei Lagen: breiter Schleier, heller Kern).
-// Hängt am Glühpunkt und wächst mit ihm (Schub), zeigt nach hinten (+Z).
-const cone = (r: number, len: number) => { const c = new THREE.ConeGeometry(r, len, 14, 1, true); c.rotateX(Math.PI / 2); c.translate(0, 0, len / 2); return c; };
-const JET_OUTER = cone(0.36, 1.25), JET_CORE = cone(0.17, 0.8);
-function addJet(sp: THREE.Sprite) {
-  const mo = basicAdd(0x8fc8ff); mo.opacity = 0.26; mo.side = THREE.DoubleSide;
-  const mc = basicAdd(0xeaf6ff); mc.opacity = 0.5; mc.side = THREE.DoubleSide;
-  for (const [g, m] of [[JET_OUTER, mo], [JET_CORE, mc]] as const) { const j = new THREE.Mesh(g, m); j.userData.shared = true; sp.add(j); }
+// Schubdüsen: [x, y, z des Düsenendes, Halbachse x, Halbachse y] in Schiffskoordinaten (m), je Modell von hinten und von der Seite ausgemessen
+// (2026-12-24). s = −1 und 1 gespiegelt; der Strahl selbst steht in game/strahl.ts.
+const DUESEN: Partial<Record<ShipId, number[][]>> = {
+  milan: [[0.8, 0.16, 7.9, 0.46, 0.46]],
+  dohle: [[2.95, 0.7, 8.15, 0.48, 0.48]],
+  elster: [[3.15, -0.01, 11.25, 0.82, 0.82]],
+  pfeil: [[14.02, -0.08, 45.1, 2.7, 1.2], [6.69, -0.38, 45.1, 2.7, 1.2], [2.17, -0.2, 45.1, 0.66, 1.05]],      // zwei breite Gitter und ein schmales je Seite
+  kormoran: [[4.8, 0.17, 23, 1.3, 0.7], [7.9, -0.43, 22.6, 0.5, 0.35]],
+  kranich: [[6.15, -0.535, 16.05, 0.95, 0.95]],
+  moewe: [[2.4, 1.58, 18.29, 0.68, 0.36]],
+  harpyie: [[7.7, -2.45, -6.7, 0.5, 0.5], [7.7, -0.95, -6.7, 0.5, 0.5], [8.6, 2.55, 9.5, 0.5, 0.5], [8.6, 4.05, 9.5, 0.5, 0.5]],      // je Gondel zwei Düsen übereinander, im Flug nach hinten
+  vesper: [[1.15, 0.214, 17.75, 0.75, 0.27], [7.7, 0.214, 17.9, 1.1, 0.38]],      // flach: unter dem Goldspiegel und in den Auslegern
+  neuntoeter: [[2.58, 0.709, 7, 0.5, 0.5]],
+  wuerger: [[3.05, -0.04, 11.95, 0.8, 0.48]],
+  wisent: [[17, -2.57, 34.2, 2.95, 2.15]],
+  krake: [[9.65, -3.1, 52, 1.35, 0.62], [6.75, -3.1, 52, 1.35, 0.62], [32.4, -0.82, 26.6, 1.5, 1.1]],      // breites Gitter im Heck (zwei Strahlen je Seite), Schwenkgondeln außen
+  steinbeisser: [[6.4, 1.64, 8.35, 0.86, 0.86]],
+};
+const HAR_GELENK = [[-1.7, -7.4], [3.3, 8.8]];      // Harpyie: Gelenke der vorderen und hinteren Gondeln [y, z]
+/** Triebwerke anbringen: je Düse Glühpunkt und Strahl, je Seite ein Licht an der größten Düse. laenge: Schiffslänge (Strahllänge) */
+function triebwerke(g: THREE.Group, glows: THREE.Sprite[], d: number[][], laenge: number, gondeln?: number[][]) {
+  const gross = d.reduce((a, b) => (b[3] * b[4] > a[3] * a[4] ? b : a)), gruppe = Math.sqrt(d.reduce((n, e) => n + e[3] * e[4], 0));
+  const lang = Math.min(2.2, Math.max(0.85, 0.28 * laenge / (8 * Math.sqrt(gross[3] * gross[4]))));
+  for (const e of d) for (const s of [-1, 1]) {
+    const sp = new THREE.Sprite(glowMat(0xbfe2ff, 0.2)), r = Math.sqrt(e[3] * e[4]), vor = 0.58 * r;
+    sp.position.set(s * e[0], e[1], e[2] + vor);
+    triebwerkAn(sp, e[3], e[4], { vor, lang, lichtR: e === gross ? gruppe : 0 });
+    const q = gondeln?.find(v => (v[1] < 0) === (e[2] < 0)); if (q) sp.userData.gondel = { y: q[0], z: q[1], dy: e[1] - q[0], dz: sp.position.z - q[1] };
+    g.add(sp); glows.push(sp);
+  }
 }
-function engine(g: THREE.Group, glows: THREE.Sprite[], x: number, y: number, z: number, r: number, len: number) {
+function engine(g: THREE.Group, x: number, y: number, z: number, r: number, len: number) {
   g.add(alongZ(mesh(new THREE.CylinderGeometry(r, r * 1.15, len, 16), DK, x, y, z)));
   g.add(mesh(new THREE.TorusGeometry(r * 1.02, r * 0.14, 6, 18), MK, x, y, z + len / 2));
-  g.add(mesh(new THREE.CircleGeometry(r * 0.82, 18), new THREE.MeshBasicMaterial({ color: 0xffd8a0 }), x, y, z + len / 2 + 0.03));
-  const sp = new THREE.Sprite(glowMat(0xbfe2ff, 0.8));
-  sp.position.set(x, y, z + len / 2 + r * 0.6);
-  sp.userData.base = r * 0.85;
-  sp.scale.setScalar(r * 3);
-  addJet(sp);
-  g.add(sp); glows.push(sp);
 }
 // Positionslichter (rot/grün) sind entfallen; die Funktion bleibt als leerer Platzhalter für die Aufrufer
 function nav(_g: THREE.Group, _navs: THREE.Sprite[], _x: number, _y: number, _z: number, _s = 2) { /* nichts */ }
@@ -76,15 +91,15 @@ function elster(): ShipModel {
     g.add(alongZ(mesh(new THREE.CylinderGeometry(0.25, 0.25, 3, 8), DK, s * 4.9, -2.4, -4.5)));
     nav(g, navs, s * 6.8, 1, 6);
   }
-  engine(g, glows, -2.3, -0.5, 8.6, 1.3, 4);
-  engine(g, glows, 2.3, -0.5, 8.6, 1.3, 4);
+  for (const s of [-1, 1]) engine(g, s * 2.3, -0.5, 8.6, 1.3, 4);
+  triebwerke(g, glows, [[2.3, -0.5, 10.6, 1.1, 1.1]], 28);
   // Scannerschüssel
   const dish = mesh(new THREE.ConeGeometry(1.8, 0.9, 16, 1, true), LT, 0, 3.8, 3.5); dish.rotation.x = -0.6; g.add(dish);
   g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 6), DK, 0, 3.3, 5.5));
   const shield = shieldFor(13); g.add(shield);
   boxUV(g, 1 / 8);
   g.rotation.order = 'YXZ';
-  return { g, glows, navs, shield, extraGuns: new THREE.Group(), gunPts: [[4.9, -2.4, -6]], extraGunPts: [], laserPts: [[0, -0.4, -14]], enginePts: [[-2.3, -0.5, 11], [2.3, -0.5, 11]], drones: [] };
+  return { g, glows, navs, shield, extraGuns: new THREE.Group(), gunPts: [[4.9, -2.4, -6]], extraGunPts: [], laserPts: [[0, -0.4, -14]], drones: [] };
 }
 
 // Schiff aus einem glTF-Modell: Triebwerke, Waffen und Laser werden aus den Abmessungen abgeleitet
@@ -93,46 +108,24 @@ function gltfShip(cls: ShipId, paint: Paint): ShipModel {
   if (istKLack(paint) && kLackPasst(cls)) lackieren(m.obj, paint);      // Lacke der „Feierabend“
   g.add(m.obj);
   const { w, h, l } = m, rear = l * 0.5, front = -l * 0.5;
-  const ex = w * 0.1;
-  // Pfeil: vier Triebwerke nebeneinander am Heck
-  // Kormoran: zwei Haupt- und zwei Hilfstriebwerke am Heck (Maße aus dem Blender-Modell, Schiffskoordinaten in Metern)
-  // Würger: zwei flache Schubdüsen am Ende der Gondeln (Blender: y ±3,05, z 2,45, Düsenende x −12,75; Mitte des Modells x −0,375, z 2,49)
-  // Elster: zwei Gondeln (Blender y ±2,35, z 3,15, Düsenende x −12,2; Mitte des Modells x −0,8, z 3,13)
-  // Wisent: zwei ovale Düsen am Ende der Gondeln (Blender: y ±17, z 7,6, x −32,9; Mitte des Modells x 1,33, z 10,17)
-  // Milan: zwei Schubdüsen im Heck (Blender: y ±0,8, z 2,3, Düsenende x −7,55; Mitte des Modells x 0,283, z 2,14; mil-gelenke.json)
-  // Dohle: zwei Gondeln an Pylonen (Blender: y ±2,95, z 3,45, Düsenende x −7,15; Mitte des Modells x 1,0, z 2,746)
-  // Kranich: zwei Gondeln an Stummelflügeln (Blender: y ±6,15, z 3,45, Düsenende x −16,0; Mitte des Modells x −0,062, z 3,985; kra-gelenke.json)
-  // Möwe: zwei Schubdüsen in der Heckfläche über der Rampe (Blender: y ±2,4, z 7,65, x −20,9; Mitte des Modells x −2,411, z 6,065; moe-gelenke.json)
-  // Harpyie: im Flug zeigen die Düsen der vier Gondeln nach hinten (har_kit.py gondel, DUESEN haupt)
-  // Vesper: zwei flache Hecktriebwerke unter dem Goldspiegel, zwei an den Auslegern (vesper-spiel.json, helper_triebwerk_*)
-  // Neuntöter: je eine Schubdüse in den Schultergondeln (neuntoeter-spiel.json „duesen“)
-  // Krake: vier Schubgitter in den beiden Heckgondeln, je eines hinten in den Schwenkgondeln außen (aus Krake.blend gemessen)
-  const enginePts = cls === 'krake' ? [[-9, -2.1, 50.5], [-6.2, -2.1, 50.5], [6.2, -2.1, 50.5], [9, -2.1, 50.5], [-32.4, -0.57, 26.6], [32.4, -0.57, 26.6]] : cls === 'neuntoeter' ? [[-2.58, 0.709, 6.745], [2.58, 0.709, 6.745]] : cls === 'vesper' ? [[-1.15, 0.214, 18.222], [1.15, 0.214, 18.222], [-7.7, 0.214, 17.822], [7.7, 0.214, 17.822]] : cls === 'harpyie' ? [[-7.7, -2.45, -6.59], [-8.6, 2.55, 9.61], [7.7, -2.45, -6.59], [8.6, 2.55, 9.61]] : cls === 'moewe' ? [[-2.4, 1.58, 18.49], [2.4, 1.58, 18.49]] : cls === 'kranich' ? [[-6.15, -0.535, 15.94], [6.15, -0.535, 15.94]] : cls === 'dohle' ? [[-2.95, 0.7, 8.15], [2.95, 0.7, 8.15]] : cls === 'milan' ? [[-0.8, 0.16, 7.83], [0.8, 0.16, 7.83]] : cls === 'wisent' ? [[-17, -2.57, 34.2], [17, -2.57, 34.2]] : cls === 'elster' ? [[-3.15, -0.01, 11.25], [3.15, -0.01, 11.25]] : cls === 'wuerger' ? [[-3.05, -0.04, 12.35], [3.05, -0.04, 12.35]] : cls === 'kormoran' ? [[-4.8, 0.17, 22.4], [4.8, 0.17, 22.4], [-7.9, -0.43, 22.1], [7.9, -0.43, 22.1]] : cls === 'pfeil' ? [-0.164, -0.055, 0.055, 0.164].map(f => [l * f, -h * 0.02, rear * 0.97])   /* an der Länge bemessen: die Seitenflügel machen das Modell breiter als das Heck */ : [[-ex, 0, rear * 0.96], [ex, 0, rear * 0.96]];
-  for (const e of enginePts) {
-    const sp = new THREE.Sprite(glowMat(0xbfe2ff, 0.8));
-    sp.position.set(e[0], e[1], e[2] + 0.5);
-    const gk = cls === 'krake' ? (Math.abs(e[0]) > 20 ? l / 52 : l / 38) : cls === 'neuntoeter' ? l / 19 : cls === 'vesper' ? l / 34 : cls === 'harpyie' ? l / 44 : cls === 'moewe' ? l / 34 : cls === 'kranich' ? l / 30 : cls === 'dohle' ? l / 30 : cls === 'milan' ? l / 26 : cls === 'pfeil' ? l / 36 : cls === 'wisent' ? l / 20 : cls === 'wuerger' ? l / 24 : cls === 'elster' ? l / 28 : cls === 'kormoran' ? (Math.abs(e[0]) > 6 ? l / 60 : l / 34) : l / 15;   // Pfeil: vier kleinere Leuchten statt zwei großer
-    sp.userData.base = gk;
-    sp.scale.setScalar(3 * gk);
-    addJet(sp);
-    g.add(sp); glows.push(sp);
-  }
+  triebwerke(g, glows, DUESEN[cls] || [[w * 0.1, 0, rear * 0.96, l / 40, l / 40]], l, cls === 'harpyie' ? HAR_GELENK : undefined);
   for (const s of [-1, 1]) nav(g, navs, s * w * 0.47, h * 0.05, l * 0.15, Math.max(0.9, l / 22));
   // Bergbaudrohnen hängen außen am Rumpf; die Pfeil trägt ihre im Rumpf (sonst schweben sie neben dem breiten Schiff), sie starten dann aus der Schiffsmitte
   if (c.drones && cls !== 'pfeil') for (const s of [-1, 1]) { const d = buildDrone(); d.position.set(s * (w * 0.5 + 1.8), 0, 0); g.add(d); drones.push(d); }
   const shield = shieldFor(Math.max(l, w) * 0.62); g.add(shield);
   g.rotation.order = 'YXZ';
   // Elster: der Strahl kommt aus dem Emitter des Laserturms unter dem Kinn
-  const laserPts = cls === 'dohle' ? [[0, -1.12, -7.74]] : cls === 'milan' ? [[0, -0.46, -5.74]] : cls === 'elster' ? [[0, -2.39, -11.09]] : c.beams > 1 ? [[-w * 0.22, -h * 0.15, front], [w * 0.22, -h * 0.15, front]] : c.laser ? [[0, -h * 0.15, front]] : [];
+  // Steinbeißer: Spitze des Laserkopfs am ausgefahrenen Arm
+  const laserPts = cls === 'steinbeisser' ? [[0, -2.27, -10.35]] : cls === 'dohle' ? [[0, -1.12, -7.74]] : cls === 'milan' ? [[0, -0.46, -5.74]] : cls === 'elster' ? [[0, -2.39, -11.09]] : c.beams > 1 ? [[-w * 0.22, -h * 0.15, front], [w * 0.22, -h * 0.15, front]] : c.laser ? [[0, -h * 0.15, front]] : [];
   return {
     g, glows, navs, shield, extraGuns: new THREE.Group(),
     // Würger: Flügelkanonen unter der Vorderkante, ab Stufe 2 dazu die Schienenkanone unter der Nase
     // Wisent: Flügeltürme, ab Stufe 2 dazu der große Turm oben vorn
     // Neuntöter: schwere Kanonen unter den Gondeln, ab Stufe 2 dazu die Flügelkanonen
     // Krake: Doppelkanone unter dem Bug, ab Stufe 2 dazu die Seitentürme
-    gunPts: cls === 'krake' ? [[3.4, -3.87, -61.6]] : cls === 'neuntoeter' ? [[2.62, -0.661, -4.555]] : cls === 'vesper' ? [[0.9, -1.45, -13.5]] : cls === 'harpyie' ? [[0.8, -3.143, -18.709]] : cls === 'moewe' ? [[3.98, 2.085, -17.361]] : cls === 'kranich' ? [[3.55, -0.94, 0.8]] : cls === 'dohle' ? [[1.0, -0.79, -6.81]] : cls === 'milan' ? [[1.04, 0.6, -2.6]] : cls === 'wisent' ? [[10.5, 3.8, -9.1]] : cls === 'kormoran' ? [[7.0, -2.54, -8.8]] : cls === 'elster' ? [[1.32, -0.74, -10.49]] : cls === 'wuerger' ? [[4.9, -0.52, -5.2]] : [[w * 0.16, -h * 0.05, front * 0.8]],
+    gunPts: cls === 'steinbeisser' ? [[0.95, -0.35, -11.2]] : cls === 'krake' ? [[3.4, -3.87, -61.6]] : cls === 'neuntoeter' ? [[2.62, -0.661, -4.555]] : cls === 'vesper' ? [[0.9, -1.45, -13.5]] : cls === 'harpyie' ? [[0.8, -3.143, -18.709]] : cls === 'moewe' ? [[3.98, 2.085, -17.361]] : cls === 'kranich' ? [[3.55, -0.94, 0.8]] : cls === 'dohle' ? [[1.0, -0.79, -6.81]] : cls === 'milan' ? [[1.04, 0.6, -2.6]] : cls === 'wisent' ? [[10.5, 3.8, -9.1]] : cls === 'kormoran' ? [[7.0, -2.54, -8.8]] : cls === 'elster' ? [[1.32, -0.74, -10.49]] : cls === 'wuerger' ? [[4.9, -0.52, -5.2]] : [[w * 0.16, -h * 0.05, front * 0.8]],
     extraGunPts: cls === 'krake' ? [[25.8, -0.92, -16.8]] : cls === 'neuntoeter' ? [[6.03, 1.819, -1.805]] : cls === 'wisent' ? [[0.6, 6.6, -16.1]] : cls === 'wuerger' ? [[0, -1.1, -12.3]] : [],
-    laserPts, enginePts, drones,
+    laserPts, drones,
   };
 }
 
@@ -147,10 +140,9 @@ export function buildShipModel(cls: ShipId, paint: Paint = 'Orange'): ShipModel 
   if (hasModel(SHIPS[cls].model)) return gltfShip(cls, paint);
   if (cls === 'elster') return elster();
   const f = buildFighter(SHIPS[cls]?.col ?? SHIPS.milan.col);
-  for (const gl of f.glows) gl.userData.base = 1;
   return {
     g: f.g, glows: f.glows, navs: f.navs, shield: f.shield, extraGuns: f.extraGuns,
     gunPts: [[1.45, -0.55, -5.6]], extraGunPts: [[6.55, -0.06, -3.6]], laserPts: [[0, -0.55, -7.2]],
-    enginePts: [[-2.15, -0.15, 7], [2.15, -0.15, 7]], drones: [],
+    drones: [],
   };
 }

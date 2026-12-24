@@ -1,4 +1,6 @@
 import './core/boot';   // zuerst: Spieldaten laden (Ladebalken), alles Weitere wartet darauf
+import { strahlenTakt } from './game/strahl';
+import { kanonenTakt, STOSS } from './game/kanonen';
 import { initWeltLeben, updateWeltLeben } from './game/weltLeben';
 import { crewHooks, crewStadt } from './game/crewStimmen';
 import { dockBark } from './game/barks';
@@ -56,7 +58,7 @@ import { d3 } from './core/util';
 import { openBand, closeBand, drawBand, bandHooks, openModulPlatz } from './ui/band';
 import { updateControls } from './ui/controls';
 import { netUpdate, NET, isOnline, gastAusstieg, meldeFehler, gastSchiff, gastFahrt, gaestePflege, mitMelden, netSitz } from './game/net';
-import { cockpitUpdate, cockpitKamera, cockpitUmschalten, cockpitLaden, sitzFuer } from './game/cockpit';
+import { COCKPIT, cockpitUpdate, cockpitKamera, cockpitUmschalten, cockpitLaden, sitzFuer } from './game/cockpit';
 netSitz.fuer = sitzFuer;      // der Besitzer am Steuer, gesehen vom Gast an Bord (net.ts bordFiguren)
 import { TRADE, giftStart } from './game/trade';
 import { openChat } from './ui/mp';
@@ -67,6 +69,7 @@ import { SECTOR, FACTION } from './data/galaxy';
 import { loadShipModels, setGear, setDoors, setKanzel, kanzelInfo, eigeneLeiter, RAMP, type Paint } from './models/gltfShips';
 import { leiterZeigen } from './game/ausstieg';
 import { laderaumUpdate, hatLaderaum } from './game/laderaum';
+import { bergarm } from './game/bergarm';
 import { updateKisten, TRAKTOR, kistenLeeren } from './game/kisten';
 import { INNEN } from './models/innenFlaeche';
 import { schiffslicht } from './models/gltfShips';
@@ -933,7 +936,7 @@ function updateCamera(dt: number) {
     setFov(55);
     return;
   }
-  if (cockpitKamera(CAM.yaw, CAM.pitch)) { setFov(Math.max(settings.fov, 76)); return; }      // Cockpit-Sicht (Taste K, game/cockpit.ts): Kamera am Augpunkt, starr im Schiff
+  if (cockpitKamera(CAM.yaw, CAM.pitch)) { if (settings.rueckstoss && STOSS.k) camera.position.addScaledVector(fwd(), -0.005 * STOSS.k); setFov(Math.max(settings.fov, 76)); return; }      // Cockpit-Sicht (Taste K, game/cockpit.ts): Kamera am Augpunkt, starr im Schiff
   _e.set(clamp(P.pitch + CAM.pitch, -1.5, 1.5), P.yaw + CAM.yaw, 0);
   const cs = stats(), cm = cs.camBack / 24;
   _o.set(0, cs.camUp * CAM.zoom, cs.camBack * CAM.zoom).applyEuler(_e);
@@ -947,6 +950,7 @@ function updateCamera(dt: number) {
   // normal: Blick voraus; freie Kamera: Blick auf das Schiff
   const a = 40 * cm * (1 - CAM.w);
   camera.lookAt(P.x + f.x * a, P.y + f.y * a + cs.camUp * 0.3 * (1 - CAM.w * 0.6), P.z + f.z * a);
+  if (settings.rueckstoss && STOSS.k) camera.position.addScaledVector(f, -0.42 * cm * STOSS.k);      // Kanonen: kaum merklich gerade zurück, nie gedreht (Schalter in den Einstellungen)
   setFov(settings.fov);
   if (world.surface && camera.near === 0.5 && !NAH.aus) {
     const hoehe = camera.position.y - groundAt(camera.position.x, camera.position.z), frei = _o.length() - (SHIPS[P.cls as ShipId]?.len ?? 20) * 0.55;
@@ -1118,6 +1122,9 @@ function loop(now: number, manual = false) {
       for (const g2 of SHIP.glows) g2.visible = !draussen;      // im Flug an (am Boden aus: syncLandedShip; Außenbord aus)
       if (SHIP.g.visible) syncShip();
     }
+    bergarm(dt, !IN.active && !ROVER.active && G.mode !== 'eva' && !(G.mode === 'pause' && EVA.active), (IN.active && !hangarRampeFrei()) || BORD.aktiv);      // Steinbeißer: Arm, Walzen, Triebwerksgondeln (bergarm.ts)
+    strahlenTakt(dt, IN.active || COCKPIT.sicht);      // Düsenstrahlen und Bergbaulaser (strahl.ts)
+    kanonenTakt(dt, IN.active || COCKPIT.sicht);      // Mündungsfeuer, Einschläge, Rückstoß (kanonen.ts)
     setDustVisible(!IN.active);
     INNEN.amb.value = IN.active ? 1 : 0.45;      // Schiffsinnenräume von draußen: weniger Umgebungslicht (innenFlaeche.ts)
     schiffslicht(IN.active || !world.surface ? 1 : 0.6);
