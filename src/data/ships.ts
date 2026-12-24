@@ -109,6 +109,14 @@ export const SHIPS = {
     hull: 820, shield: 340, speed: 185, acc: 230, turn: 0.4, cargo: 300, ammo: 1000, rockets: 24, dmg: 1.9,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 2200, charges: 0, drones: 0, radius: 42, camUp: 48, camBack: 200, upMul: 2.4, col: 0xc23a2e, model: 'Krake', len: 125,
   },
+  // Entwurf und Modell des Nutzers (miner.glb, Aufbereitung in expedition-tern/miner, docs/steinbeisser.md): 22,6 × 15,2 × 7,2 m, Bergbauschiff.
+  // Bergbauarm unter dem Bug mit Laserkopf, zwei Erzschlünde mit Brechwalzen, vier Erzbehälter; innen Cockpit, Kabine, Erzanlage und Schleuse mit
+  // Bodenlift und Hecktreppe. Innen begehbar trotz unter 30 m Länge (KLEIN_BEGEHBAR). Spielwerte vorläufig.
+  steinbeisser: {
+    n: 'Steinbeißer', role: 'Bergbauschiff', price: 19500, desc: 'Schweres Bergbauschiff für eine Person auf langer Schicht: Laserkopf an einem ausfahrbaren Arm unter dem Bug, zwei Erzschlünde mit Brechwalzen, vier große Erzbehälter, starker Scanner und Sprengladungen. Innen Cockpit mit Rundumsicht, Kabine mit Koje, Kombüse und Nasszelle, Erzanlage mit Schmelze und eine Schleuse mit Bodenlift und Hecktreppe. Kaum bewaffnet. Innen begehbar.',
+    hull: 290, shield: 90, speed: 215, acc: 360, turn: 0.7, cargo: 160, ammo: 200, rockets: 0, dmg: 0.6,
+    laser: 2.4, beams: 1, laserRange: 300, heat: 0.75, scan: 2200, charges: 6, drones: 0, radius: 9.5, camUp: 11, camBack: 42, upMul: 1.45, col: 0xb23a32, model: 'Steinbeisser', len: 22.6,
+  },
 } satisfies Record<string, ShipClass>;
 export type ShipId = keyof typeof SHIPS;
 // Seit 2026-11-18 entfernt (Fremdmodelle aus dem alten Gratis-Paket), seit 2026-11-25 auch die Venom (gekauftes Modell, ersetzt durch den Milan):
@@ -117,8 +125,8 @@ export const STARTER = 'milan' as const;
 export const RETIRED: Record<string, { n: string; price: number }> = {
   falke: { n: 'Falke', price: 0 }, habicht: { n: 'Habicht', price: 9500 }, maulwurf: { n: 'Maulwurf', price: 14000 }, kaerrner: { n: 'Kärrner', price: 8000 }, venom: { n: 'Venom', price: 0 },
 };
-// Kleine Flieger (unter 30 m) haben keinen begehbaren Innenraum: man steigt ein und fliegt los. Ausnahme: der Neuntöter (19,3 m, Heckrampe und Räume bis zur Kanzel)
-const KLEIN_BEGEHBAR = ['neuntoeter'];
+// Kleine Flieger (unter 30 m) haben keinen begehbaren Innenraum: man steigt ein und fliegt los. Ausnahmen: der Neuntöter (19,3 m, Heckrampe und Räume bis zur Kanzel) und der Steinbeißer (22,6 m, vier Räume, Lift und Treppe)
+const KLEIN_BEGEHBAR = ['neuntoeter', 'steinbeisser'];
 export const hasInterior = (cls: string) => ((SHIPS as any)[cls]?.len || 0) >= 30 || KLEIN_BEGEHBAR.includes(cls);
 export const SHIP_IDS = Object.keys(SHIPS) as ShipId[];
 

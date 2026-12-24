@@ -1,3 +1,4 @@
+import { blRufZiel } from './bordlift';
 import * as THREE from 'three';
 import { GUN } from './footgun';
 import { ausArt, leiterFuss, treppenFuss, blende } from './ausstieg';
@@ -52,6 +53,7 @@ export const footTargets: { x: number; z: number; r: number; label: string; act:
 export const nearFootTarget = () => footTargets.find(t => Math.hypot(t.x - FOOT.x, t.z - FOOT.z) < t.r)
   || (CITY.st && cityDoorNear(FOOT.x, FOOT.z) ? { x: FOOT.x, z: FOOT.z, r: 4, label: `Promenade von ${CITY.st.name} betreten`, act: () => footHooks.enterCity() } : null)
   || cityTargets.find(t => Math.hypot(t.x - FOOT.x, t.z - FOOT.z) < t.r)
+  || (ROVER.active ? blRufZiel(P.cls, SHIP.g, FOOT.x, FOOT.y, FOOT.z) : null)      // Bodenlift des Steinbeißers
   || null;
 export function footAt(x: number, z: number, yaw: number) { place(x, z, yaw); }
 // Beim Betreten einer Planetenoberfläche (seit 2026-11-18): Rover und Spielfigur gleich bauen und ihre Shader und Bilder vorab übersetzen bzw.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { triebwerkeAn } from './strahl';
 import { crewAngriff } from './crewStimmen';
 import { scene, GLOW } from '../core/engine';
 import { rand, pick, d3, clamp } from '../core/util';
@@ -111,7 +112,6 @@ function spawnTraffic(initial: boolean) {
     for (const o of zonen()) { const od = d3(x, y, z, o.x, o.y, o.z); if (od < o.r * 1.05) { const k = o.r * 1.05 / (od || 1); x = o.x + (x - o.x) * k + (od ? 0 : o.r * 1.05); y = o.y + (y - o.y) * k; z = o.z + (z - o.z) * k; } }
   }
   const b = buildCivilian(type);
-  for (const gl of b.glows) gl.userData.base = gl.scale.x / 10;
   b.g.position.set(x, y, z);
   scene.add(b.g);
   _v.set(goal.x - x, goal.y - y, goal.z - z);
@@ -129,7 +129,7 @@ function spawnTraffic(initial: boolean) {
 
 // Schiff der Geschichte (Kapitel 4: die Weitsicht): ein vergrößertes Zivilschiff, das zum Tor fliegt und springt. Die Ferrox greifen es an wie
 // jeden Frachter. Es bleibt bei hp 1 stehen statt zu explodieren; `jumped` zeigt, dass es das Tor erreicht hat.
-export function buildStoryShip(type: CivType, scale: number) { const b = buildCivilian(type); for (const gl of b.glows) gl.userData.base = gl.scale.x / 10; b.g.scale.setScalar(scale); return b; }
+export function buildStoryShip(type: CivType, scale: number) { const b = buildCivilian(type); b.g.scale.setScalar(scale); return b; }
 export function spawnStoryShip(name: string, kind: string, type: CivType, scale: number, hp: number, spd: number, x: number, y: number, z: number, gate: Gate) {
   const d0 = SHIPDEF[type], def = { n: kind, hp, sph: d0.sph.map(s => s.map(v => v * scale)), R: d0.R * scale, spd };
   const b = buildStoryShip(type, scale);
@@ -291,7 +291,7 @@ function orientTraffic(t: any, dt: number) {
       const q1 = t.mesh.quaternion.clone();
       t.mesh.quaternion.copy(q0).slerp(q1, Math.min(1, dt * 1.5));
     }
-    for (const gl of t.parts.glows) gl.scale.setScalar(clamp(sp / 8, 3, 12) * (1 + Math.random() * 0.1) * (gl.userData.base || 1));
+    triebwerkeAn(t.parts.glows, clamp(sp / 90, 0.05, 1));
 }
 
 // =============== Patrouillen (befreundete Jäger) ===============
@@ -393,13 +393,13 @@ export function updateAllies(dt: number) {
         w.cool = 0.45;
         const lead = dd / 1300;
         _v.set(e.x + e.vx * lead - w.x + rand(-10, 10), e.y + e.vy * lead - w.y + rand(-10, 10), e.z + e.vz * lead - w.z + rand(-10, 10)).normalize();
-        fireBullet(world.ebullets, w.x + _v.x * 8, w.y + _v.y * 8, w.z + _v.z * 8, _v.x, _v.y, _v.z, 1300, 0.8, 0, 'w', { dmgP: 3 + stufe(), dmgS: 0, wacht: true });
+        fireBullet(world.ebullets, w.x + _v.x * 8, w.y + _v.y * 8, w.z + _v.z * 8, _v.x, _v.y, _v.z, 1300, 0.8, 0, 'w', { dmgP: 3 + stufe(), dmgS: 0, wacht: true, mv: [w.vx, w.vy, w.vz] });
         const ov = outVol(w.x, w.y, w.z, 250); if (ov > 0.04) gunSound(0.4 * ov);
       } else if (dd < 700 && _v.dot(_v2) > 0.94) {
         w.cool = 0.5;   // Verbündete halten Gegner beschäftigt, statt sie abzuräumen: seltener, ungenauer, schwächer
         const lead = dd / 1300;
         _v.set(e.x + e.vx * lead - w.x + rand(-16, 16), e.y + e.vy * lead - w.y + rand(-16, 16), e.z + e.vz * lead - w.z + rand(-16, 16)).normalize();
-        fireBullet(world.bullets, w.x + _v.x * 8, w.y + _v.y * 8, w.z + _v.z * 8, _v.x, _v.y, _v.z, 1300, 0.7, 4, 'w');
+        fireBullet(world.bullets, w.x + _v.x * 8, w.y + _v.y * 8, w.z + _v.z * 8, _v.x, _v.y, _v.z, 1300, 0.7, 4, 'w', { mv: [w.vx, w.vy, w.vz] });
         const ov = outVol(w.x, w.y, w.z, 250);                       // nach Entfernung zum Hörer (vorher zum Schiff: zu Fuß daneben voll laut)
         if (ov > 0.04) gunSound(0.4 * ov);
       }
@@ -410,7 +410,7 @@ function orientAlly(w: any) {
   w.mesh.position.set(w.x, w.y, w.z);
   const sp = Math.hypot(w.vx, w.vy, w.vz);
   if (sp > 20) w.mesh.lookAt(w.x - w.vx, w.y - w.vy, w.z - w.vz);
-  w.f.glows.forEach((g: THREE.Sprite) => g.scale.setScalar(2.5 + sp / 90));
+  triebwerkeAn(w.f.glows, Math.min(1, sp / 260));
 }
 
 // =====================================================================================
@@ -463,7 +463,6 @@ export function applyNpc(n: any, ev: any[]) {
     let t = world.traffic.find(o => o.nid === id);
     if (!t) {
       const type = CIV[ti] || CIV[0], def = SHIPDEF[type], b = buildCivilian(type);
-      for (const gl of b.glows) gl.userData.base = gl.scale.x / 10;
       b.g.position.set(x, y, z); scene.add(b.g);
       b.g.lookAt(x - vx, y - vy, z - vz);
       t = { type, def, name: String(name), x, y, z, vx, vy, vz, hp, maxhp, sph: def.sph, R: def.R, mesh: b.g, parts: b, goal: { x, y, z }, wait: 0, hitT: 0, alertT: 0, alive: true, spd: def.spd, nid: id };

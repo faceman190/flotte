@@ -21,6 +21,7 @@ interface Raum {
   boden: number; hw: number; z0: number; tuer: number;          // Laderaumboden (y), halbe Breite, vorderes Ende, Türebene (z)
   rampe: { y0: number; z1: number; y1: number; hw: number; x?: number; klapp?: Klapp };    // Rampe von der Tür (Boden) bis zur Spitze (z1, y1), halbe Breite, Mitte quer (x)
   fest?: boolean;                                               // Laufkarte ist vollständig: Boden nicht auffüllen (Krake: Raum mit Schacht und Rampenloch)
+  treppe?: boolean;                                             // Treppe statt Rampe (Steinbeißer): nicht befahrbar
   bug?: { tuer: number; z1: number; y0: number; y1: number; hw: number };      // Bugrampe (Möwe): Scharnier tuer, Spitze z1 (< tuer); offen mit der Heckrampe
   gasse: number;                                                 // halbe Breite der freien Fahrgasse zwischen den Kistenreihen
   decke: number;                                                 // lichte Höhe (für die Kamera)
@@ -57,6 +58,10 @@ const RAEUME: Record<string, Raum> = {
     reihen: [{ x: 7.75, z0: -0.4, z1: 10.8 }, { x: 6.5, z0: 0.5, z1: 6.4 }] },
   Neuntoeter: { boden: -1.111, hw: 1.4, z0: 3.995, tuer: 7.495, rampe: { y0: -1.211, z1: 10.977, y1: -3.01, hw: 1 }, gasse: 0.55, decke: 2.2, stell: [],
     reihen: [{ x: 1.02, z0: 4.65, z1: 5.95 }] },      // Neuntöter (neuntoeter-spiel.json, Laufkarte): kleiner Laderaum, Platz für eine Reihe Kisten, kein Fahrzeug
+  // Steinbeißer (expedition-tern/miner, Laufkarte): die Schleuse vor der Hecktreppe. Das Erz liegt in den vier Außenbehältern, deshalb keine Kistenreihen;
+  // die Treppe ist nur für Personen (treppe), ein Fahrzeug fährt nicht hinauf
+  Steinbeisser: { boden: -0.579, hw: 1.6, z0: 4.8, tuer: 9.16, rampe: { y0: -0.579, z1: 13.92, y1: -3.579, hw: 0.56 }, gasse: 0.6, decke: 2.3, stell: [], fest: true, treppe: true,
+    reihen: [] },
   // Vesper (asset-src/neu/vesper, vesper-spiel.json, Laufkarte): kein Frachtraum, nur das Heckfoyer vor der Rampe (Spinde backbord,
   // Werkbank steuerbord). Keine Kistenreihen und kein Stellplatz; der Eintrag macht Foyer und Rampe begehbar und befahrbar.
   Vesper: { boden: -0.686, hw: 2.6, z0: 5.92, tuer: 11.122, rampe: { y0: -0.686, z1: 17.27, y1: -3.021, hw: 1.63 }, gasse: 1.3, decke: 2.4, stell: [],
@@ -194,7 +199,7 @@ export const hatKlappBoden = (model: string) => !!RAEUME[model]?.rampe.klapp;
 /** Bug offen (Möwe): der Laderaum reicht vorn bis ans Scharnier der Bugrampe */
 const bugOffen = (R: Raum) => !!R.bug && doorProgress(SHIP.g, 'rampe') >= 0.95;
 export function imSchiff(x: number, z: number, s: Lage): { wo: 'raum' | 'rampe'; lx: number; lz: number; R: Raum; r: RampeL } | null {
-  const R = raum(); if (!R) return null;
+  const R = raum(); if (!R || R.treppe) return null;
   const { lx, lz } = lokal(x, z, s), vorn = bugOffen(R) ? R.bug!.tuer : R.z0;
   if (lz >= vorn && lz <= R.tuer && Math.abs(lx) <= R.hw) return { wo: 'raum', lx, lz, R, r: heckRampe(R) };
   if (doorProgress(SHIP.g, 'rampe') < 0.95) return null;      // Rampe nur offen befahrbar

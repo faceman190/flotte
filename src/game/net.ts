@@ -1,10 +1,10 @@
 import * as THREE from 'three';
+import { triebwerkStellen } from './strahl';
 import { scene } from '../core/engine';
 import { P, G, settings, saveGame, saveHooks, setSaveSlot, rawSave, writeRawSave, localSave } from './state';
 import { world, makeAst, removeAst, breakAst, astHooks, type Asteroid } from './world';
 import { crumble, blastAst, MINE } from './mining';
-import { burst, flash } from './fx';
-import { boltStyle } from './bolts';
+import { burst } from './fx';
 import { spawnEnemy, killEnemy, rewardKill, fireBullet, remoteTorp } from './combat';
 import { npcSnapshot, applyNpc, npcResync, npcBecameHost } from './npc';
 import { SHARED } from './shared';
@@ -285,7 +285,7 @@ export function netUpdate(dt: number) {
     koerper('rv' + r.id, world.surface && r.rover && r.rover.visible ? { art: 'kreis', x: r.rover.position.x, z: r.rover.position.z, r: 2.3 } : null);
     setGear(ship.g, !!(z & 1), dt); setDoors(ship.g, !!(z & 2), dt); setKanzel(ship.g, !!(z & 4), dt);
     leiterSetzen(r.leiter || (r.leiter = { g: null }), !!(z & 8) && boden && !!r.ls, r.ls ? { x: r.ls[0], y: r.ls[1], z: r.ls[2], yaw: r.ls[3], pitch: r.ls[4] || 0, roll: r.ls[5] || 0 } : undefined, ship.g);
-    for (const gl of ship.glows) { gl.visible = r.m === 'schiff'; gl.scale.setScalar((gl.userData.base || 1) * (0.5 + Math.min(1, r.s / 200) * 1.3)); }      // Triebwerke nur im Flug
+    for (const gl of ship.glows) { gl.visible = r.m === 'schiff'; triebwerkStellen(gl, Math.min(1, r.s / 200), false, !!world.surface); }      // Triebwerke nur im Flug
     if (r.vv) driveRemoteRover(r, dt, k);
     else if (r.rover) { r.rover.visible = r.m === 'rover' || r.m === 'fuss'; if (r.m === 'rover') { r.rover.position.lerp(r.tp, k); r.rover.quaternion.slerp(r.tq, k); } }
     // zu Fuß auf dem Planeten: Soldat mit Laufclips; an Bord eines gelandeten Schiffs (bw): dieselbe Figur im Schiff
@@ -620,9 +620,7 @@ onCoop('ps', m => {
   for (const e of m.l.slice(0, 60)) {
     const [x, y, z, vx, vy, vz, life, bolt] = e; if (![x, y, z, vx, vy, vz].every(Number.isFinite)) continue;
     const sp = Math.hypot(vx, vy, vz) || 1;
-    fireBullet(world.bullets, x, y, z, vx / sp, vy / sp, vz / sp, sp, Math.min(2, +life || 0.75), 0, 'q', { remote: true, bolt: String(bolt || 'p1') });
-    const bs = boltStyle(String(bolt));
-    if (bs.muzzle) flash(x + vx / sp * 1.5, y + vy / sp * 1.5, z + vz / sp * 1.5, '#' + bs.halo.toString(16).padStart(6, '0'), bs.muzzle, 0.05);
+    fireBullet(world.bullets, x, y, z, vx / sp, vy / sp, vz / sp, sp, Math.min(2, +life || 0.75), 0, 'q', { remote: true, bolt: String(bolt || 'p1'), mv: r?.tv ? [r.tv.x, r.tv.y, r.tv.z] : undefined });
   }
 });
 

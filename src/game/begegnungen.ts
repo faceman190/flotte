@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { triebwerkeAn } from './strahl';
 import { scene, glowMat } from '../core/engine';
 import { d3, rand, clamp } from '../core/util';
 import { snd, sfx } from '../core/audio';
@@ -75,7 +76,7 @@ function start(force?: Kind) {
     ev.objs.push({ g, x: x + g.position.x, y: y + g.position.y, z: z + g.position.z });
   }
   if (kind === 'panne' || kind === 'angriff') {
-    const b = buildCivilian(pick(['freighter', 'tanker'] as CivType[])); for (const gl of b.glows) { gl.userData.base = gl.scale.x / 10; gl.scale.setScalar(kind === 'panne' ? 0.2 : 3); }
+    const b = buildCivilian(pick(['freighter', 'tanker'] as CivType[])); if (kind === 'panne') for (const gl of b.glows) gl.visible = false; else triebwerkeAn(b.glows, 0.25, true);
     root.add(b.g); b.g.rotation.set(rand(-0.2, 0.2), rand(0, 6.28), rand(-0.3, 0.3)); ev.ship = b;
   }
   S.ev = ev;
@@ -138,7 +139,7 @@ export function updateBegegnungen(dt: number) {
       if (!ev.foes.length) ev.foes = world.enemies.filter((e: any) => d3(e.x, e.y, e.z, ev.x, ev.y, ev.z) < 600);
     }
     if (ev.spawned && ev.foes.length && ev.foes.every((e: any) => !world.enemies.includes(e) || e.hp <= 0)) {
-      ev.done = true; ev.leave = 25; if (ev.ship) for (const gl of ev.ship.glows) gl.scale.setScalar(8);
+      ev.done = true; ev.leave = 25; if (ev.ship) triebwerkeAn(ev.ship.glows, 0.9, true);
       lohn(Math.round(rand(700, 1000)), 'wacht', 10, `„${ev.name}“: Ihr habt uns rausgehauen. Wir fliegen weiter, danke!`);
     }
     if (ev.spawned && !ev.foes.length && ev.age > 30) { ev.done = true; ev.leave = 25; lohn(500, 'wacht', 5, `„${ev.name}“: Die Ferrox sind abgezogen. Danke fürs Kommen.`); }
@@ -156,7 +157,7 @@ export function updateBegegnungen(dt: number) {
     if (ev.hold >= need) {
       S.beam.visible = false; ev.hold = 0; ev.done = true;
       if (ev.kind === 'kapsel') { aufgabeKapsel(); ev.root.visible = false; ev.leave = 0.5; lohn(Math.round(rand(300, 500)), 'rat', 6, `${ev.who} ist an Bord. „Ich dachte, mich findet keiner mehr.“`); }
-      else { ev.leave = 22; if (ev.ship) for (const gl of ev.ship.glows) gl.scale.setScalar(6 * (gl.userData.base || 1)); burst(ev.x, ev.y, ev.z, '#9fd8ff', 30, 60, 0.8); lohn(Math.round(rand(450, 700)), 'gilde', 5, `„${ev.name}“: Antrieb läuft! Danke für die Starthilfe.`); }
+      else { ev.leave = 22; if (ev.ship) { for (const gl of ev.ship.glows) gl.visible = true; triebwerkeAn(ev.ship.glows, 0.7, true); } burst(ev.x, ev.y, ev.z, '#9fd8ff', 30, 60, 0.8); lohn(Math.round(rand(450, 700)), 'gilde', 5, `„${ev.name}“: Antrieb läuft! Danke für die Starthilfe.`); }
     }
   }
 }

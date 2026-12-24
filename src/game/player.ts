@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { triebwerkStellen } from './strahl';
 import { ZIELE } from './orte';
 import { scene, view } from '../core/engine';
 import { keys, mouse, actions, look, steer } from '../core/input';
@@ -10,16 +11,17 @@ import type { Paint } from '../models/gltfShips';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { flightMax, P, G, stats, cargoUsed, settings } from './state';
 import { world, SECTOR_RADIUS, SECTOR_HEIGHT, decoNear, shatterDeco } from './world';
-import { burst, puff, sparks, flash, shieldRipple, followRipples } from './fx';
+import { burst, puff, sparks, shieldRipple, followRipples } from './fx';
 import { fireBullet, launchRocket } from './combat';
 import { SHARED } from './shared';
-import { playerBolt, BOLTS } from './bolts';
+import { playerBolt, boltStyle, BOLTS } from './bolts';
+import { blitz, einschlag, rumpfTreffer, schildKraft } from './kanonen';
 import { gearDef } from '../data/gear';
 import { radio } from '../ui/radio';
 import { updateMining, throwCharge } from './mining';
 import { updateSchnellflug, SF, schnellflugHit } from './schnellflug';
 import { TESTF } from './testflags';
-import { hilfsduesen } from './hilfsduesen';
+import { hilfsduesen, HUB } from './hilfsduesen';
 import { turmAuto } from './turm';
 
 // Das Modell des aktiven Schiffs (wird beim Umsteigen ausgetauscht)
@@ -75,7 +77,7 @@ export function hurtPlayer(d: number) {
 }
 // Einschlag eines Feindschusses am eigenen Schiff (seit Alpha 1.40). Mit Schild: Welle über die Blase vom Einschlagpunkt aus, heller Kern und
 // der abgelenkte Schuss als Funken in der Abprallrichtung. Ohne Schild: Funken und Glut direkt aus der Hülle.
-const _bs = new THREE.Vector3();
+const _bs = new THREE.Vector3(), _it = new THREE.Vector3(), _in = new THREE.Vector3(), SCHILDBLAU = new THREE.Color(0.35, 0.7, 1);
 export function shieldRadius() {
   const g = SHIP.shield.geometry;
   if (!g.boundingSphere) g.computeBoundingSphere();
@@ -85,21 +87,18 @@ export function shieldRadius() {
 export function impactFx(b: { px: number; py: number; pz: number; vx: number; vy: number; vz: number; torp?: boolean }, shield: boolean) {
   let nx = b.px - P.x, ny = b.py - P.y, nz = b.pz - P.z;
   const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-  const big = b.torp ? 2 : 1;
+  const big = b.torp ? 2 : 1, fahrt = { x: P.vx, y: P.vy, z: P.vz };
   if (shield) {
     const R = Math.max(stats().radius * 0.8, shieldRadius()), x = P.x + nx * R, y = P.y + ny * R, z = P.z + nz * R;
-    shieldRipple(P.x, P.y, P.z, nx, ny, nz, R * big);
-    flash(x, y, z, '#bfe4ff', 9 * big, 0.12);
+    shieldRipple(P.x, P.y, P.z, nx, ny, nz, R, big * schildKraft());
+    blitz({ x, y, z }, SCHILDBLAU, 3.2 * big, 0.11, fahrt, schildKraft());
     // abgelenkt: Geschwindigkeit an der Blase gespiegelt
     const vl = Math.hypot(b.vx, b.vy, b.vz) || 1, vx = b.vx / vl, vy = b.vy / vl, vz = b.vz / vl, dn = vx * nx + vy * ny + vz * nz;
     const rx = vx - 2 * dn * nx, ry = vy - 2 * dn * ny, rz = vz - 2 * dn * nz;
-    sparks(x, y, z, rx, ry, rz, '#d8a8ff', 6 * big, 260, 0.35, 0.3, 0.05);
-    sparks(x, y, z, nx, ny, nz, '#9fd4ff', 5 * big, 120, 0.3, 0.9);
+    sparks(x, y, z, rx, ry, rz, '#d8a8ff', 6 * big, 150, 0.3, 0.3, 0.025, fahrt);
+    sparks(x, y, z, nx, ny, nz, '#9fd4ff', 6 * big, 70, 0.35, 0.9, 0.025, fahrt);
   } else {
-    const R = stats().radius * 0.55, x = P.x + nx * R, y = P.y + ny * R, z = P.z + nz * R;
-    flash(x, y, z, '#ffc080', 8 * big, 0.12);
-    sparks(x, y, z, nx, ny, nz, '#ffa040', 10 * big, 170, 0.45, 0.9);
-    burst(x, y, z, '#ffb347', 6, 25, 0.4);
+    rumpfTreffer(SHIP.g, b, _it, _in); einschlag('metall', _it, _in, boltStyle('e'), fahrt, big, true);
   }
 }
 function die() {
@@ -296,14 +295,13 @@ export function updatePlayer(dt: number) {
       G.gunSide ^= 1;
       const s = G.gunSide ? 1 : -1, pts: number[][] = SHIP.gunPts.map(q => [q[0] * s, q[1], q[2]]);
       if (P.up.guns >= 2) for (const q of SHIP.extraGunPts) pts.push([q[0] * s, q[1], q[2]]);
-      // Mündungsblitz an jeder feuernden Kanone
+      // Mündungsfeuer an jeder feuernden Kanone: fireBullet (kanonen.ts)
       for (const g of pts) {
         _v.set(g[0], g[1], g[2]).applyEuler(_e);
         const gx = P.x + _v.x, gy = P.y + _v.y, gz = P.z + _v.z;
-        const b = fireBullet(world.bullets, gx, gy, gz, dir.x + rand(-0.006, 0.006), dir.y + rand(-0.006, 0.006), dir.z + rand(-0.006, 0.006), 1400 * (bs.speed || 1), 0.75 / (bs.speed || 1), st.dmg, 'p', { bolt });   // schnellere Geschosse fliegen gleich weit
+        const b = fireBullet(world.bullets, gx, gy, gz, dir.x + rand(-0.006, 0.006), dir.y + rand(-0.006, 0.006), dir.z + rand(-0.006, 0.006), 1400 * (bs.speed || 1), 0.75 / (bs.speed || 1), st.dmg, 'p', { bolt, mv: [P.vx, P.vy, P.vz], eigen: true });   // schnellere Geschosse fliegen gleich weit
         b.vx += P.vx * 0.5; b.vy += P.vy * 0.5; b.vz += P.vz * 0.5;
         if (SHARED.online && SHARED.pshots.length < 60) SHARED.pshots.push([Math.round(gx * 10) / 10, Math.round(gy * 10) / 10, Math.round(gz * 10) / 10, Math.round(b.vx), Math.round(b.vy), Math.round(b.vz), b.life, bolt]);   // für die Mitspieler
-        if (bs.muzzle) flash(gx + f.x * 1.5, gy + f.y * 1.5, gz + f.z * 1.5, '#' + bs.halo.toString(16).padStart(6, '0'), bs.muzzle, 0.05);
       }
       P.ammo--;
       if (!gunSound(1, bs.pitch)) snd(150, 0.05, 'square', 0.02, -60);
@@ -382,10 +380,8 @@ export function syncShip() {
   SHIP.g.position.set(P.x, P.y, P.z);
   SHIP.g.rotation.set(P.pitch, P.yaw, G.roll);
   SHIP.extraGuns.visible = P.up.guns >= 2;
-  // Triebwerke: kleiner Glühpunkt mit kurzem Düsenstrahl, der mit dem Schub wächst (früher groß und blendend in der Verfolgeransicht)
-  // Größe des blauen Strahls: Leerlauf 0,8, voller Schub 1,7, Navigationsflug etwas mehr (vom Nutzer so bestätigt)
-  const gs = (0.8 + G.thrust * 0.9 + (G.cruise ? 0.35 : 0)) * (1 + P.up.engine * 0.05) * (1 + Math.random() * 0.1);
-  SHIP.glows.forEach(g => { g.scale.setScalar(gs * (g.userData.base || 1)); (g.material as THREE.SpriteMaterial).opacity = 0.32 + G.thrust * 0.28; });
+  // Triebwerke: Glühpunkt und Düsenstrahl wachsen mit dem Schub (strahl.ts); beim Schweben tragen die gekippten Gondeln des Steinbeißers mit
+  SHIP.glows.forEach(g => triebwerkStellen(g, Math.max(G.thrust, P.cls === 'steinbeisser' ? HUB.k * 0.6 : 0), G.cruise, !!world.surface, true));
   followRipples(P.x, P.y, P.z);
   const sm = SHIP.shield.material as THREE.MeshBasicMaterial;
   sm.opacity = Math.max(0, sm.opacity - 0.016 * 1.5);

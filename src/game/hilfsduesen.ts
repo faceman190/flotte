@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { glowMat, basicAdd } from '../core/engine';
+import { glowMat } from '../core/engine';
+import { machJet, stellJet, JET_REIN, type Jet } from './strahl';
 
 // =====================================================================================
 // Hub- und Steuerdüsen (seit 2026-11-26, mit dem Kranich). Nutzer: „Bisher haben alle nur Düsen nach hinten für den Schub, zum vertikalen
@@ -101,6 +102,21 @@ const D: Record<string, { hub: Duese[]; rcs: Duese[] }> = {
       [-6, -2.37, -51.69, 0, 0, -1], [6, -2.37, -51.69, 0, 0, -1],
     ],
   },
+  // Steinbeißer: Hubdüsen in der Unterseite (die Gondeln schwenken dazu nach unten, bergarm.ts), Steuerdüsen per Strahl auf die Haut gesetzt
+  // (expedition-tern/miner/skripte/m_duesen.mjs)
+  steinbeisser: {
+    hub: [
+      [-1.2, -1.48, -5.5, 0, -1, 0, 0.28], [1.2, -1.48, -5.5, 0, -1, 0, 0.28], [-1.7, -1.49, 0.7, 0, -1, 0, 0.28], [1.7, -1.49, 0.7, 0, -1, 0, 0.28],
+      [-4.2, -1.31, 3.5, 0, -1, 0, 0.28], [4.2, -1.31, 3.5, 0, -1, 0, 0.28],
+    ],
+    rcs: [
+      [-1.77, 0.02, -10, -1, 0, 0], [1.77, 0.02, -10, 1, 0, 0], [-0.9, -0.38, -11.16, 0, 0, -1], [0.9, -0.38, -11.16, 0, 0, -1],
+      [-1.9, -1.48, -6.9, 0, -1, 0], [1.9, -1.47, -6.9, 0, -1, 0], [-1.2, 2.6, -5.3, 0, 1, 0], [1.2, 2.6, -5.3, 0, 1, 0],
+      [-4.4, 2.16, -1.3, 0, 1, 0], [4.4, 2.16, -1.3, 0, 1, 0], [-4.4, -1.22, -1.3, 0, -1, 0], [4.4, -1.22, -1.3, 0, -1, 0],
+      [-2.58, 1.02, 9.3, -1, 0, 0], [2.58, 1.02, 9.3, 1, 0, 0], [-1.2, -1.41, 9.6, 0, -1, 0], [1.2, -1.41, 9.6, 0, -1, 0],
+      [-1, 2.67, 9.6, 0, 1, 0], [1, 2.67, 9.6, 0, 1, 0], [-2.1, 1.02, 10.25, 0, 0, 1], [2.1, 1.02, 10.25, 0, 0, 1],
+    ],
+  },
   // Neuntöter (asset-src/neu/neuntoeter, neuntoeter-spiel.json „hilfsduesen“): vier Hubdüsen unter den Gondeln, vier kleine unter dem Bug, 14 Paar Lagedüsen
   neuntoeter: {
     hub: [
@@ -124,26 +140,24 @@ const D: Record<string, { hub: Duese[]; rcs: Duese[] }> = {
 };
 export const hatHilfsduesen = (cls: string) => !!D[cls];
 
-interface Strahl { sp: THREE.Sprite; kegel: THREE.Mesh; kern: THREE.Mesh; k: number; tau: THREE.Vector3; F: THREE.Vector3; r: number; hub: boolean; ph: number }
+interface Strahl { sp: THREE.Sprite; k: number; tau: THREE.Vector3; F: THREE.Vector3; r: number; hub: boolean; jet: Jet }
 const _z = new THREE.Vector3(0, 0, 1);
-const kegelGeo = (() => { const c = new THREE.ConeGeometry(1, 1, 12, 1, true); c.rotateX(Math.PI / 2); c.translate(0, 0, 0.5); return c; })();      // breit an der Düse (z = 0), Spitze bei z = 1 in Strahlrichtung
 function bauen(cls: string) {
   const g = new THREE.Group(); g.name = 'Hilfsduesen'; g.userData.cls = cls; const list: Strahl[] = [];
   for (const [hub, arr] of [[true, D[cls].hub], [false, D[cls].rcs]] as const) for (const e of arr) {
     const p = new THREE.Vector3(e[0], e[1], e[2]), d = new THREE.Vector3(e[3], e[4], e[5]).normalize(), r = e[6] ?? 0.07;
     const sp = new THREE.Sprite(glowMat(hub ? 0xbfe2ff : 0xeef6ff, 0)); sp.position.copy(p).addScaledVector(d, hub ? 0.15 : 0.05); g.add(sp);
     const q = new THREE.Quaternion().setFromUnitVectors(_z, d);
-    const mo = basicAdd(hub ? 0x8fc8ff : 0xdfeeff); mo.opacity = 0; mo.side = THREE.DoubleSide;
-    const mc = basicAdd(0xf4faff); mc.opacity = 0; mc.side = THREE.DoubleSide;
-    const kegel = new THREE.Mesh(kegelGeo, mo), kern = new THREE.Mesh(kegelGeo, mc);
-    for (const m of [kegel, kern]) { m.position.copy(p); m.quaternion.copy(q); m.visible = false; m.frustumCulled = false; g.add(m); }
+    const jet = machJet(r, r, hub ? 'heiss' : 'kalt'); jet.m.position.copy(p).addScaledVector(d, -JET_REIN * r); jet.m.quaternion.copy(q); jet.m.visible = false; g.add(jet.m);
     const F = d.clone().negate(), tau = p.clone().cross(F);      // Rückstoß und Drehmoment (Schwerpunkt ≈ Modellmitte)
     if (tau.lengthSq() > 1e-6) tau.divideScalar(Math.max(1, p.length()));
-    list.push({ sp, kegel, kern, k: 0, tau, F, r, hub, ph: Math.random() * 6.3 });
+    list.push({ sp, k: 0, tau, F, r, hub, jet });
   }
   g.userData.list = list; return g;
 }
 let grp: THREE.Group | null = null, rollAlt = 0;
+/** Hubwunsch 0 … 1 dieses Bildes (Steigen, Bodennähe), für schwenkbare Triebwerke */
+export const HUB = { k: 0 };
 const _w = new THREE.Vector3(), _a = new THREE.Vector3();
 /** jedes Bild im Flug: g = Schiffsgruppe, Drehraten (rad/s, Gieren um +Y, Nicken um +X), Rolllage (für die Rollrate), Eingaben,
  *  Höhe über Grund (Infinity im All), glut = ein Glühpunkt der Haupttriebwerke: Die Düsen sind nur sichtbar, solange er es ist (am Boden,
@@ -161,7 +175,7 @@ export function hilfsduesen(g: THREE.Object3D, cls: string, dt: number, gier: nu
   _a.set(ein.sx, ein.sv, ein.brems);      // Schieben: rechts, hoch, Bremsen (= Schub nach hinten, +Z)
   const boden = Number.isFinite(hoehe) ? Math.max(0, Math.min(1, 1 - hoehe / 45)) : 0;
   const hubWunsch = Math.max(ein.sv > 0 ? 1 : ein.sv < 0 ? 0.2 : 0, boden * 0.9);
-  const t = performance.now() * 0.001;
+  HUB.k = hubWunsch;
   for (const s of grp.userData.list as Strahl[]) {
     let w = 0;
     if (s.hub) w = hubWunsch;
@@ -169,18 +183,9 @@ export function hilfsduesen(g: THREE.Object3D, cls: string, dt: number, gier: nu
     if (!an) w = 0;
     s.k += (w - s.k) * Math.min(1, dt * (w > s.k ? 30 : s.hub ? 4 : 12));
     const k = s.k, on = k > 0.02;
-    s.kegel.visible = s.kern.visible = on;
     const fl = 1 + (Math.random() - 0.5) * (s.hub ? 0.12 : 0.35);
-    // weich und durchscheinend (Nutzer: realistisch, nicht verspielt): blasser Schleier, kurzer heller Kern, Glühen an der Düse
-    (s.sp.material as THREE.SpriteMaterial).opacity = Math.min(1, k * (s.hub ? 0.45 : 0.7));
-    if (s.hub) {
-      s.sp.scale.setScalar(s.r * (2.0 + 1.8 * k) * fl);
-      const L = (0.7 + 1.3 * k) * fl; s.kegel.scale.set(s.r * 1.1, s.r * 1.1, L); s.kern.scale.set(s.r * 0.55, s.r * 0.55, L * 0.4);      // der Glanzfilter bläht helle Kegel auf: wenig Deckkraft
-      (s.kegel.material as THREE.MeshBasicMaterial).opacity = 0.045 * k; (s.kern.material as THREE.MeshBasicMaterial).opacity = 0.09 * k;
-    } else {
-      const L = (0.25 + 0.9 * k) * fl * (0.85 + 0.15 * Math.sin(t * 47 + s.ph));
-      s.sp.scale.setScalar((0.3 + 0.7 * k) * fl); s.kegel.scale.set(0.1, 0.1, L); s.kern.scale.set(0.05, 0.05, L * 0.5);
-      (s.kegel.material as THREE.MeshBasicMaterial).opacity = 0.08 * k; (s.kern.material as THREE.MeshBasicMaterial).opacity = 0.16 * k;
-    }
+    (s.sp.material as THREE.SpriteMaterial).opacity = on ? 0.22 * k : 0; s.sp.scale.setScalar(s.r * 3.2 * fl);
+    if (s.hub) stellJet(s.jet, on ? 0.75 * k : 0, s.r * (2 + 5.5 * k) * fl, Number.isFinite(hoehe) ? 1 : 0, 0.75);      // Hubdüsen heiß, Steuerdüsen als kurze Kaltgasstöße (strahl.ts)
+    else stellJet(s.jet, on ? 0.9 * k : 0, s.r * (5 + 13 * k) * fl, 0.4, 0.5);
   }
 }

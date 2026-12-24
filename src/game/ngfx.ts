@@ -127,7 +127,7 @@ function build(k: NgKind) {
 
 export interface NgOpt {
   vx?: number; vy?: number; vz?: number; drag?: number; grav?: number; s0: number; s1?: number; asp?: number; rot?: number; vrot?: number;
-  life: number; delay?: number; fps?: number; frame?: number; cell?: number; col?: string; a?: number; heat?: number; fin?: number; fout?: number;
+  life: number; delay?: number; fps?: number; frame?: number; cell?: number; col?: string; a?: number; heat?: number; fin?: number; fout?: number; hell?: number;      // hell: Farbe überhellt (glüht im Bloom)
   axis?: THREE.Vector3;
 }
 const _c = new THREE.Color();
@@ -144,7 +144,7 @@ export function ngSpawn(k: NgKind, x: number, y: number, z: number, o: NgOpt): b
     x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, drag: o.drag ?? 0.6, grav: o.grav || 0, s0: o.s0, s1: o.s1 ?? o.s0, asp: o.asp || 1,
     rot: o.rot ?? rand(0, 6.28), vrot: o.vrot ?? rand(-0.4, 0.4), t: 0, delay: o.delay || 0, life: o.life,
     f0: o.frame ?? (s.S.loop ? Math.floor(rand(0, N)) : 0), fps: o.fps ?? 20, cell: o.cell ?? Math.floor(rand(0, N)),
-    r: _c.r, g: _c.g, b: _c.b, a: o.a ?? 1, heat: o.heat ?? 1, fin: o.fin ?? 0.08, fout: o.fout ?? 0.35,
+    r: _c.r * (o.hell ?? 1), g: _c.g * (o.hell ?? 1), b: _c.b * (o.hell ?? 1), a: o.a ?? 1, heat: o.heat ?? 1, fin: o.fin ?? 0.08, fout: o.fout ?? 0.35,
     ax: o.axis ? o.axis.x : 0, ay: o.axis ? o.axis.y : 1, az: o.axis ? o.axis.z : 0, d: 0,
   });
   return true;
@@ -275,7 +275,11 @@ export function ngVmFlash(sp: THREE.Sprite) {
 
 // ---------- je Bild ----------
 const order: P[] = [];
+/** im Flug ruft strahl.ts den Takt, zu Fuß footfx.ts; lief sagt, ob er seit der letzten Frage schon gelaufen ist */
+export const NGT = { lief: false };
+export const ngLaden = (k: NgKind) => { load(k); };
 export function updateNg(dt: number) {
+  NGT.lief = true;
   for (const f of fires) {
     f.left -= dt; f.next -= dt;
     if (f.next <= 0 && f.left > 0) {
