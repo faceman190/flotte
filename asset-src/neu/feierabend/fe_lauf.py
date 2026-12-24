@@ -22,7 +22,7 @@ try:
     if views:
         ns['cycles'](int(os.environ.get('HK_SAMPLES', '48')))
         for v in (list(ns['CAMS']) if views == ['alle'] else views):
-            tv = time.time(); ns['view'](v, os.path.join(B, 'deck-' + v.split(' ')[0].lower() + '.jpg'))
+            tv = time.time(); ns['view'](v, os.path.join(B, 'deck-' + v.split(' ')[0].lower() + '.jpg'), (int(os.environ.get('HK_BREIT', '1600')), int(os.environ.get('HK_BREIT', '1600')) * 9 // 16))
             note('%s in %.0f s' % (v, time.time() - tv))
     if 'backen' in a:
         bpy.app.timers.register = lambda fn, first_interval=0, persistent=False: fn()

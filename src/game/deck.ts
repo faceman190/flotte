@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { interiorEnv } from './meshRoom';
+import { neonMaterial, neonMuster, type NeonAngabe, type MusterAngabe } from './neon';
+import { neonDeko } from './neonDeko';
 import { l2Noise } from '../core/rauschen';
 import { renderer, compileFor, warm } from '../core/engine';
 import { loadHangar3 } from './hangar3';
@@ -263,7 +265,7 @@ async function lmMaterials(prefix: string) {
 // selbst, nach der Lage der Fläche und beliebig scharf. Aus Blender kommen nur noch: das Modell mit dem Materialnamen je Fläche, eine grobe
 // Lichtkarte für die großen Flächen, Licht je Eckpunkt für die kleinen (ihre Abwicklung liegt bei x = −1) und im Alphakanal der Eckfarben
 // die Marke „schmaler Streifen“ (Fase an einer Kante: dort sitzt der Kantenabrieb).
-interface L2Mat { kind: string; fern?: number; col?: number[]; metal?: number; rough?: number; var?: number; rvar?: number; scale?: number; emit?: number[] | null; es?: number; grime?: boolean; wear?: number; bump?: number; bscale?: number; streak?: number; studs?: boolean; stripes?: boolean; a?: number[]; c?: number[]; duty?: number; dir?: string; k?: number; spot?: boolean }
+interface L2Mat { kind: string; fern?: number; col?: number[]; metal?: number; rough?: number; var?: number; rvar?: number; scale?: number; emit?: number[] | null; es?: number; grime?: boolean; wear?: number; bump?: number; bscale?: number; streak?: number; studs?: boolean; stripes?: boolean; a?: number[]; c?: number[]; duty?: number; dir?: string; k?: number; spot?: boolean; neon?: NeonAngabe; muster?: MusterAngabe }
 interface L2Json { raeume: { name: string; zellen: number[][]; lit: string }[]; mats: Record<string, L2Mat> }
 const LICHT2: Record<string, [string, string][]> = { bastion: [['lichtraum2_bastion', 'Lichtraum2Bastion']], eisenkrone: [['lichtraum2_huette_ek', 'Lichtraum2HuetteEk']], pumpwerk: [['lichtraum2_pumpwerk', 'Lichtraum2Pumpwerk']], feierabend: [['lichtraum2_feierabend', 'Lichtraum2Feierabend']] };
 // Seit Alpha 1.31 teilen sich die Materialien wenige Shader: Ihre Angaben sind Uniformen, keine festen Zahlen im Quelltext. Vorher hatte
@@ -276,7 +278,11 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
   for (const [name, p] of Object.entries(mats)) {
     if (name === 'Ausblick') { out[name] = ausblickMat(); continue; }      // Quartier: Himmel nach der Blickrichtung (Sterne, Planet)
     if (p.kind === 'stars') { out[name] = M.stars; continue; }
-    if (p.kind === 'glass') { const g = (M.glass as THREE.MeshStandardMaterial).clone(); g.userData.env = [env, g.envMapIntensity, 2.2]; out[name] = g; continue; }
+    const bewegt = neonMaterial(p, GLOW, LMCAP); if (bewegt) { out[name] = bewegt; continue; }      // bewegtes Licht der „Feierabend“ (neon.ts)
+    if (p.kind === 'glass') { const g = (M.glass as THREE.MeshStandardMaterial).clone(); g.userData.env = [env, g.envMapIntensity, 2.2]; out[name] = g;
+      // Glanz der Lampen auf dem Glas: auf der „Feierabend“ aus (LMSPEC 0), sonst unverändert
+      g.onBeforeCompile = sh => { sh.uniforms.lmSpec = LMSPEC; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmSpec;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= min(1.0, lmSpec);'); };
+      continue; }
     if (p.kind === 'screen' && p.stripes) {
       // Bildschirm: waagerechte Zeilen in zwei Farben (bk_lib.stripes, Wellenbänder entlang der Höhe); in der Ferne fließen sie zur Mischfarbe
       const A = p.a || [0.1, 0.7, 0.7], Cc = p.c || [0, 0.05, 0.06], gain = (p.es || 1) * 0.4, mx = Math.max(A[0], A[1], A[2], 0.001);
@@ -394,8 +400,9 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
           'l2R *= min(1.0, ' + LM_MAX.toFixed(2) + ' * lmCap / max(0.001, max(l2R.r, max(l2R.g, l2R.b))));',
           'totalEmissiveRadiance = l2R * lmShade;',
           'if (l2Dbg > 0.5) { reflectedLight.indirectSpecular *= step(2.5, l2Dbg); reflectedLight.directSpecular *= step(2.5, l2Dbg); totalEmissiveRadiance = l2Dbg < 1.5 ? l2I * 0.15 : l2Dbg < 2.5 ? l2alb : vec3(0.0); }'].join('\n'));
+      if (p.muster) neonMuster(sh, p.muster);
     };
-    m.customProgramCacheKey = () => 'l2lit' + (S ? '-s' : '') + (F ? '-f' : '');
+    m.customProgramCacheKey = () => 'l2lit' + (S ? '-s' : '') + (F ? '-f' : '') + (p.muster ? '-n' : '');
     m.name = name;      // Name des Materials aus Blender (Fehlersuche, Strahl durch einen Bildpunkt)
     out[name] = m;
   }
@@ -850,6 +857,7 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   if (lm) {
     // Modell in Planlage (glTF: x, oben, −y) → Innenraum, wie ein Baustein bei (0, 0) ohne Drehung
     const T = lmT = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(gx(0), 0, gz(0));
+    if (id === 'feierabend') group.add(neonDeko(D.stellen || [], T));      // Schirme der Automaten, Hologramme
     const inBlock = (x: number, z: number) => blocks.some(b => x > b[0] - 0.3 && x < b[1] + 0.3 && z > b[2] - 0.3 && z < b[3] + 0.3);
     for (const R of lmUse) {
       const zn = zoneOf(R.cells[0][0], R.cells[0][1]), ms: THREE.Mesh[] = [];
@@ -945,7 +953,7 @@ export function buildDeck(id: string, hz0: number): Deck | null {
       sp.color.setRGB(r, g, b); sp.position.set(gx(-z), y, gz(x)); sp.target.position.set(gx(-z) + dz * 3, y + dy * 3, gz(x) - dx * 3); sp.intensity = deckTune.side;
     });
     lmLive = !!q;
-    LMSHADE.value = hy ? deckTune.shade : 0; LMSPEC.value = deckTune.spec;
+    LMSHADE.value = hy ? deckTune.shade : 0; LMSPEC.value = id === 'feierabend' ? 0 : deckTune.spec;      // „Feierabend“: Die mitgehende Lampe des Decks stünde sonst als weißer Punkt in den glänzenden Wänden
   };
   // Personal, Wege, Gruppen
   const yaw = (deg: number) => { const f = deg * Math.PI / 180; return Math.atan2(-Math.sin(f), -Math.cos(f)); };

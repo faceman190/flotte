@@ -91,8 +91,8 @@ export const GEAR = {
   stiefel_kampf: { n: 'Kampfstiefel', kind: 'stiefel', rar: 0, val: 260, desc: 'Schwere Schnürstiefel mit dicker Sohle.', st: { schutz: 3 }, shop: 0, immer: true, teil: 'stiefel_01', img: 'aus_stiefel_01' },
   stiefel_raum: { n: 'Raumstiefel', kind: 'stiefel', rar: 1, val: 780, desc: 'Olivfarbene Stiefel mit harter Schale und Magnetsohle.', st: { schutz: 5, tempo: 2 }, shop: 0, immer: true, teil: 'stiefel_02', img: 'aus_stiefel_02' },
   // ----- Schaustücke der „Feierabend“ (docs/kasino.md): reine Kleidung ohne Werte, nur für Marken -----
-  anzug_feierabend: { n: 'Bordoverall „Feierabend“', kind: 'anzug', rar: 1, val: 0, desc: 'Weinroter Overall der Decksmannschaft auf der „Feierabend“. Reine Kleidung ohne Schutz.', teil: 'overall_01', img: 'aus_overall_01', ton: [3.8, 0.7, 0.78], kasino: true },
-  weste_feierabend: { n: 'Geberweste', kind: 'weste', rar: 1, val: 0, desc: 'Dunkelrote Weste der Leute am Kartentisch. Die Platten sind draußen, sie schützt nicht.', teil: 'weste_01', img: 'aus_weste_01', ton: [2.7, 0.5, 0.54], kasino: true },
+  anzug_feierabend: { n: 'Bordoverall „Feierabend“', kind: 'anzug', rar: 1, val: 0, desc: 'Der Overall der Decksmannschaft auf der „Feierabend“ in kräftigem Pink. Reine Kleidung ohne Schutz.', teil: 'overall_01', img: 'aus_overall_01', ton: [6.4, 0.75, 3.0], kasino: true },
+  weste_feierabend: { n: 'Geberweste', kind: 'weste', rar: 1, val: 0, desc: 'Violette Weste der Leute am Kartentisch. Die Platten sind draußen, sie schützt nicht.', teil: 'weste_01', img: 'aus_weste_01', ton: [1.7, 0.55, 3.8], kasino: true },
   // ----- Ältere Anzüge: nicht mehr im Laden, nur noch als Fund oder aus alten Spielständen -----
   anzug_overall: { n: 'Bordoverall', kind: 'anzug', rar: 0, val: 90, desc: 'Der Overall, den früher jeder Pilot der Crew bekam.', st: { schutz: 3 }, teil: 'overall_01' },
   anzug_druck: { n: 'Druckanzug', kind: 'anzug', rar: 1, val: 650, desc: 'Dicht, gefüttert, für Arbeiten im Vakuum.', st: { schutz: 12 }, teil: 'overall_02', vakuum: true },

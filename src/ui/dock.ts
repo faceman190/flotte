@@ -666,7 +666,7 @@ function render() {
   const s = st(), def = world.def!;
   if (!tabs().includes(tab) && tab !== 'quartier' && !istKa(tab)) tab = tabs()[0];
   const v = VIEWS[tab](), others = tabs().filter(t => t !== tab).map(t => TAB_N[t]);
-  $('dockCard').innerHTML = `<div class="tm${opening ? ' in' : ''}">
+  $('dockCard').innerHTML = `<div class="tm${opening ? ' in' : ''}${tab.startsWith('ka_') ? ' ka' : ''}" data-t="${tab}">
     <header class="tmH"><div class="tmPlate">${esc(plate(s.name))}</div>
       <div class="tmT"><h1>${tab === 'ausruester' && shop.nurSpind ? 'Spind · Quartier' : TAB_T[tab]}</h1><p class="lb">${esc(s.name)} · Sektor ${esc(def.name)} · ${FACTION[def.faction].n}</p></div>
       <div class="tmK">${v.k}</div><button class="tmX" data-a="close">Terminal verlassen · Esc</button></header>
