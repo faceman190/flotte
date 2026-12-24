@@ -49,6 +49,7 @@ Größere Brocken, die auf den Meilenstein folgen. Reihenfolge offen.
 
 ## Später
 
+- **Die Welt als Treffpunkt** (`docs/konzept-feierabend.md`, Entwurf vom 24.12., nicht freigegeben): Rennen, Freizeitschiff mit Kasino, Gesten, Ereignisse, große Suche. Stufe 1 „Rennabend“ ist klein genug, um früher zu kommen.
 - Weitere große Sektoren (bisher ist nur Heimstatt 60 km groß)
 - Städte aus dem Hochhaus-Baukasten (liegt nur in Blender vor)
 - Gelände mit ausgewaschenen Höhenkarten statt der heutigen Form
