@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { interiorEnv } from './meshRoom';
-import { neonMaterial, neonMuster, type NeonAngabe, type MusterAngabe } from './neon';
+import { neonMaterial, neonMuster, bildLeuchte, ladeBilder, kastenSpiegel, type RaumKasten, type NeonAngabe, type MusterAngabe } from './neon';
 import { neonDeko } from './neonDeko';
 import { l2Noise } from '../core/rauschen';
 import { renderer, compileFor, warm } from '../core/engine';
@@ -170,11 +170,13 @@ interface LmJson { raeume: { name: string; zellen: number[][]; teile: Record<str
 const LICHT: Record<string, [string, string][]> = { eisenkrone: [['lichtraum_eisenkrone', 'LichtraumEisenkrone']], bastion: [['lichtraum_bastion', 'LichtraumBastion']] };
 // Nebenstrahler der Mischform je Deck und Raum, in Modelllage (x Ost, y oben, z Süd): Ort, Richtung, Farbe. Eisenkrone: der Glutschein
 // der Öfen, der durch die drei Fenster des Leitstands fällt (im Baukasten die Flächenleuchten „Glutschein“ innen vor den Scheiben).
-const LM_SIDE: Record<string, Record<string, number[][]>> = { eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
+// feierabend: weiches Licht von schräg vorn für die Leute hinter den Theken und Tischen (LMSPEC 0: es trifft nur Figuren, nicht die Wände)
+const vorn = (x: number, z: number) => [x + 0.7, 2.7, z + 2.5, -0.7, -1.05, -2.5, 2.3, 1.85, 1.45];
+const LM_SIDE: Record<string, Record<string, number[][]>> = { feierabend: { feierabend_kasse: [vorn(12, 0.2)], feierabend_preise: [vorn(36, -0.2)], feierabend_bar: [vorn(57.4, 17.4)], feierabend_spieldeck: [vorn(28, 19.75), vorn(34.2, 26.15), vorn(40.2, 19.75)] }, eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
 const SPOTS_MAX = 9;     // so viele Schlüssellampen höchstens (jeder Strahler wird in jedem beleuchteten Material der Szene mitgerechnet)
 const KEYS_MAX = 6;      // so viele Strahler werfen Schatten (je Strahler eine Schattenkarte in jedem beleuchteten Material der Szene)
 interface LmMesh { geo: THREE.BufferGeometry; mat: THREE.Material; mw: THREE.Matrix4; tris: number }
-interface LmRoom { name: string; cells: number[][]; meshes: LmMesh[]; mats: THREE.MeshStandardMaterial[]; tex: THREE.Texture[]; env: THREE.Texture | null; keep?: boolean; welt?: boolean }      // keep: nie freigeben (Lichtraum 2: Lichtkarte und Spiegelung sind klein)
+interface LmRoom { name: string; cells: number[][]; meshes: LmMesh[]; mats: THREE.MeshStandardMaterial[]; tex: THREE.Texture[]; env: THREE.Texture | null; keep?: boolean; welt?: boolean; kasten?: RaumKasten | null }      // keep: nie freigeben (Lichtraum 2: Lichtkarte und Spiegelung sind klein)
 const LM: Record<string, { rooms: LmRoom[]; rooms2: LmRoom[] }> = {}, LMLOADING: Record<string, Promise<boolean>> = {};
 async function loadLichtSet(dj: string, mu: string): Promise<LmRoom[]> {
   const [data, gltf] = await Promise.all([fetch(dj).then(r => r.json()) as Promise<LmJson>, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(mu)]);
@@ -265,20 +267,21 @@ async function lmMaterials(prefix: string) {
 // selbst, nach der Lage der Fläche und beliebig scharf. Aus Blender kommen nur noch: das Modell mit dem Materialnamen je Fläche, eine grobe
 // Lichtkarte für die großen Flächen, Licht je Eckpunkt für die kleinen (ihre Abwicklung liegt bei x = −1) und im Alphakanal der Eckfarben
 // die Marke „schmaler Streifen“ (Fase an einer Kante: dort sitzt der Kantenabrieb).
-interface L2Mat { kind: string; fern?: number; col?: number[]; metal?: number; rough?: number; var?: number; rvar?: number; scale?: number; emit?: number[] | null; es?: number; grime?: boolean; wear?: number; bump?: number; bscale?: number; streak?: number; studs?: boolean; stripes?: boolean; a?: number[]; c?: number[]; duty?: number; dir?: string; k?: number; spot?: boolean; neon?: NeonAngabe; muster?: MusterAngabe }
+interface L2Mat { kind: string; fern?: number; col?: number[]; metal?: number; rough?: number; var?: number; rvar?: number; scale?: number; emit?: number[] | null; es?: number; grime?: boolean; wear?: number; bump?: number; bscale?: number; streak?: number; studs?: boolean; stripes?: boolean; a?: number[]; c?: number[]; duty?: number; dir?: string; k?: number; spot?: boolean; neon?: NeonAngabe; muster?: MusterAngabe; schein?: number }
 interface L2Json { raeume: { name: string; zellen: number[][]; lit: string }[]; mats: Record<string, L2Mat> }
 const LICHT2: Record<string, [string, string][]> = { bastion: [['lichtraum2_bastion', 'Lichtraum2Bastion']], eisenkrone: [['lichtraum2_huette_ek', 'Lichtraum2HuetteEk']], pumpwerk: [['lichtraum2_pumpwerk', 'Lichtraum2Pumpwerk']], feierabend: [['lichtraum2_feierabend', 'Lichtraum2Feierabend']] };
 // Seit Alpha 1.31 teilen sich die Materialien wenige Shader: Ihre Angaben sind Uniformen, keine festen Zahlen im Quelltext. Vorher hatte
 // jedes der 49 Materialien einen eigenen Shader, und jeder kostete beim ersten Anblick bis zu einer halben Sekunde Übersetzen (mal zwei:
 // einmal für das Bild, einmal für die Aufnahme der Raumspiegelung). Jetzt sind es drei für beleuchtete Flächen (einfach, mit Schraffur,
 // mit Laufspuren/Abrieb/Korn/Noppen), einer für Leuchten und einer für Bildschirme.
-function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
+function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture, kasten: RaumKasten | null = null, metall = [0.7, 0.15]) {      // kasten: Spiegelung zur Raumgröße; metall: Anteil Glanz und Abzug vom gebackenen Licht („Feierabend“: mehr Glanz)
   const env = interiorEnv(), M = materials(), [nA, nN] = l2Noise(), out: Record<string, THREE.Material> = {};
   const V3 = (c: number[]) => ({ value: new THREE.Vector3(c[0], c[1], c[2]) }), V4 = (a: number, b: number, c: number, d: number) => ({ value: new THREE.Vector4(a, b, c, d) });
   for (const [name, p] of Object.entries(mats)) {
     if (name === 'Ausblick') { out[name] = ausblickMat(); continue; }      // Quartier: Himmel nach der Blickrichtung (Sterne, Planet)
     if (p.kind === 'stars') { out[name] = M.stars; continue; }
-    const bewegt = neonMaterial(p, GLOW, LMCAP); if (bewegt) { out[name] = bewegt; continue; }      // bewegtes Licht der „Feierabend“ (neon.ts)
+    const bewegt = neonMaterial(p, GLOW, LMCAP); if (bewegt) { out[name] = bewegt; continue; }
+    const stein = bildLeuchte(p, GLOW, LMCAP); if (stein) { out[name] = stein; continue; }      // bewegtes Licht der „Feierabend“ (neon.ts)
     if (p.kind === 'glass') { const g = (M.glass as THREE.MeshStandardMaterial).clone(); g.userData.env = [env, g.envMapIntensity, 2.2]; out[name] = g;
       // Glanz der Lampen auf dem Glas: auf der „Feierabend“ aus (LMSPEC 0), sonst unverändert
       g.onBeforeCompile = sh => { sh.uniforms.lmSpec = LMSPEC; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmSpec;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= min(1.0, lmSpec);'); };
@@ -348,11 +351,11 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
       l2S: V4(p.studs ? 1 : 0, (p.scale || 9) * 10, p.duty ?? 0.5, 0),                          // Noppen; Schraffur: Bänder je Meter, Anteil
     };
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, vertexColors: true, envMap: env, envMapIntensity: 0.3 });
-    m.userData.env = [env, 0.3, 0.9];
+    m.userData.env = [env, 0.3, kasten && (p.metal ?? 0) > 0.8 ? 1.5 : kasten && (p.rough ?? 1) < 0.2 ? 1.7 : 0.9];
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.uniforms.bkLight = LIGHT; sh.uniforms.lmCap = LMCAP; sh.uniforms.lmShadeK = LMSHADE; sh.uniforms.lmSpec = LMSPEC; sh.uniforms.l2Dbg = L2DBG;
-      sh.uniforms.l2Lit = { value: lit }; sh.uniforms.l2NoiseA = { value: nA }; sh.uniforms.l2NoiseN = { value: nN };
+      sh.uniforms.l2Met = { value: new THREE.Vector2(metall[0], metall[1]) }; sh.uniforms.l2Lit = { value: lit }; sh.uniforms.l2NoiseA = { value: nA }; sh.uniforms.l2NoiseN = { value: nN };
       // vL2Uv als centroid (seit 2026-12-01): Mit Kantenglättung rechnet die Grafikkarte einen Bildpunkt auch dann, wenn nur ein Teil von ihm im Dreieck
       // liegt, und nimmt die Werte in der Mitte des Bildpunkts, also außerhalb des Dreiecks. Am Rand einer Abwicklungsinsel landet die Lage in der
       // Lichtkarte dann neben der Insel, bei flachem Blick auf den Hangarboden um Meter: Der Bildpunkt holt sich das Licht einer fremden Fläche. Das
@@ -361,7 +364,7 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VAR)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL2P = position; vL2N = normal; vL2Uv = uv; vL2X = normalMatrix * vec3(1.0, 0.0, 0.0); vL2Y = normalMatrix * vec3(0.0, 1.0, 0.0); vL2Z = normalMatrix * vec3(0.0, 0.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float l2Dbg; uniform float bkLight; uniform float lmCap; uniform float lmShadeK; uniform float lmSpec; uniform sampler2D l2Lit; uniform sampler2D l2NoiseA; uniform sampler2D l2NoiseN; uniform vec3 l2Col; uniform vec3 l2ColB; uniform vec4 l2V; uniform vec4 l2Rg; uniform vec4 l2F; uniform vec4 l2S; ' + VAR)
+        .replace('#include <common>', '#include <common>\nuniform float l2Dbg; uniform float bkLight; uniform float lmCap; uniform float lmShadeK; uniform float lmSpec; uniform sampler2D l2Lit; uniform sampler2D l2NoiseA; uniform sampler2D l2NoiseN; uniform vec3 l2Col; uniform vec3 l2ColB; uniform vec4 l2V; uniform vec4 l2Rg; uniform vec4 l2F; uniform vec4 l2S; uniform vec2 l2Met; ' + VAR)
         // Lage der Fläche: Muster entlang der beiden Achsen, die in der Fläche liegen (l2T, l2B: dieselben Achsen im Blickraum, für das Relief)
         .replace('#include <color_fragment>', [
           'vec3 l2an = abs(vL2N); vec2 l2q; vec3 l2T; vec3 l2B;',
@@ -384,7 +387,7 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
           // Noppenblech: ein Raster von 42 Noppen je Meter, jede ein kleiner Ring aus Gefälle; in der Ferne ausgeblendet
           + '{ vec2 l2c = fract(l2q * 42.0) - 0.5; float l2d = length(l2c); float l2k = smoothstep(0.34, 0.22, l2d) * smoothstep(0.06, 0.2, l2d) * clamp(1.0 - fwidth(l2q.x) * 63.0, 0.0, 1.0) * l2S.x; normal = normalize(normal + (l2T * l2c.x + l2B * l2c.y) / max(l2d, 0.001) * l2k * 0.6); }'
           : ''))
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(0.0); material.specularColor = mix(vec3(0.04), l2alb, l2metal * 0.7); material.specularF90 = 1.0;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(0.0); material.specularColor = mix(vec3(0.04), l2alb, l2metal * l2Met.x); material.specularF90 = 1.0;')
         .replace('#include <lights_fragment_begin>', LM_LIGHTS)
         .replace('#include <lights_fragment_end>', [
           '#include <lights_fragment_end>',
@@ -396,13 +399,14 @@ function l2Materials(mats: Record<string, L2Mat>, lit: THREE.Texture) {
           // Fläche ein Bildpunkt deckt (l2pw in Metern: unter 25 cm unverändert, ab 1,2 m höchstens 4), und an der Entfernung (ab 22 m, voll ab 42 m):
           // Die senkrechten Ränder der Fassungen decken wenig Fläche und blitzten weiter. Was nicht heller als 4 ist, bleibt überall unverändert.
           'if (vL2Uv.x < -0.5) { float l2pw = max(length(dFdx(vL2P)), length(dFdy(vL2P))); float l2cap = 4.0 / max(0.004, max(smoothstep(0.25, 1.2, l2pw), smoothstep(22.0, 42.0, length(vViewPosition)))); l2I *= min(1.0, l2cap / max(0.001, max(l2I.r, max(l2I.g, l2I.b)))); }',
-          'vec3 l2R = l2alb * (1.0 - 0.15 * l2metal) * l2I * bkLight;',
+          'vec3 l2R = l2alb * (1.0 - l2Met.y * l2metal) * l2I * bkLight;',
           'l2R *= min(1.0, ' + LM_MAX.toFixed(2) + ' * lmCap / max(0.001, max(l2R.r, max(l2R.g, l2R.b))));',
           'totalEmissiveRadiance = l2R * lmShade;',
           'if (l2Dbg > 0.5) { reflectedLight.indirectSpecular *= step(2.5, l2Dbg); reflectedLight.directSpecular *= step(2.5, l2Dbg); totalEmissiveRadiance = l2Dbg < 1.5 ? l2I * 0.15 : l2Dbg < 2.5 ? l2alb : vec3(0.0); }'].join('\n'));
       if (p.muster) neonMuster(sh, p.muster);
+      if (kasten) kastenSpiegel(sh, kasten);
     };
-    m.customProgramCacheKey = () => 'l2lit' + (S ? '-s' : '') + (F ? '-f' : '') + (p.muster ? '-n' : '');
+    m.customProgramCacheKey = () => 'l2lit' + (S ? '-s' : '') + (F ? '-f' : '') + (p.muster ? (p.muster.t === 'bild' ? '-b' : '-n') : '') + (kasten ? '-k' : '');
     m.name = name;      // Name des Materials aus Blender (Fehlersuche, Strahl durch einen Bildpunkt)
     out[name] = m;
   }
@@ -477,18 +481,25 @@ function ausblickMat(deck = false) {
 // Kein MeshoptDecoder.useWorkers: Sein Hilfsfaden wird aus dem Quelltext zweier Funktionen gebaut und sucht sie unter ihrem
 // ursprünglichen Namen. Der Verkleinerer der gebauten Fassung benennt sie um, der Faden antwortet dann nie, und danach hängt jedes
 // weitere Laden eines Modells (Alpha 1.31: online ließ sich kein Spiel mehr starten; im Entwicklungsmodus fällt es nicht auf).
+// Quader eines Raums aus seinen Zellen (6 m, Wände 0,7 m innerhalb der Zellgrenze); knickt der Raum ab, gibt es keinen
+function raumKasten(z: number[][]): RaumKasten {
+  const r = z.map(q => q[0]), c = z.map(q => q[1]), r0 = Math.min(...r), r1 = Math.max(...r), c0 = Math.min(...c), c1 = Math.max(...c);
+  const gang = r0 === r1 || c0 === c1 || (r1 - r0 + 1) * (c1 - c0 + 1) !== z.length;      // abknickender Gang: Kasten um beide Schenkel, Decke und Außenwände stimmen
+  return { min: { value: new THREE.Vector3(c0 * 6 - 2.3, 0, r0 * 6 - 2.3) }, max: { value: new THREE.Vector3(c1 * 6 + 2.3, gang ? 4.2 : 5.9, r1 * 6 + 2.3) }, mitte: { value: new THREE.Vector3((c0 + c1) * 3, 1.7, (r0 + r1) * 3) } };
+}
 async function loadLicht2Set(dj: string, mu: string): Promise<LmRoom[]> {
   const [data, gltf] = await Promise.all([fetch(dj).then(r => r.json()) as Promise<L2Json>, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(mu)]);
   const TD = (window as any).TEXDATA || {}, ld = new THREE.TextureLoader(), rooms: LmRoom[] = [], by: Record<string, { set: Record<string, THREE.Material>; i: number }> = {};
+  const bilder = await ladeBilder(data.mats), fe = mu.includes('Feierabend');
   for (const R of data.raeume) {
     const u = TD[R.lit] as string | undefined; if (!u) throw new Error('Bild fehlt: ' + R.lit);
     const lit = await ld.loadAsync(u); lit.flipY = false; lit.colorSpace = THREE.NoColorSpace; lit.anisotropy = 4;
     // Große Lichtkarten (Hangar seit 2026-11-27: 3072 und 4096) ohne Verkleinerungsstufen: Das Licht ändert sich weich, und die Stufen kosteten ein Drittel mehr Grafikspeicher
     if ((lit.image as { width?: number })?.width! > 2048) { lit.generateMipmaps = false; lit.minFilter = THREE.LinearFilter; }
     lit.needsUpdate = true;
-    const set = l2Materials(data.mats, lit);
+    const kasten = fe ? raumKasten(R.zellen) : null, set = l2Materials(data.mats, lit, kasten, fe ? [1, 0.9] : undefined);
     by[R.name] = { set, i: rooms.length };
-    rooms.push({ name: R.name, cells: R.zellen, meshes: [], env: null, keep: true, tex: [lit], mats: [...new Set(Object.values(set))].filter(m => m.userData.env) as THREE.MeshStandardMaterial[] });
+    rooms.push({ name: R.name, cells: R.zellen, meshes: [], env: null, keep: true, kasten, tex: rooms.length ? [lit] : [lit, ...bilder], mats: [...new Set(Object.values(set))].filter(m => m.userData.env) as THREE.MeshStandardMaterial[] });
   }
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o: any) => {
@@ -538,8 +549,8 @@ function lmPrecompile(rooms: LmRoom[]) {
 let LM_BUSY = 0;             // so viele Sätze übersetzen noch die Shader für die Aufnahme der Raumspiegelung
 let LM_PM: THREE.PMREMGenerator | null = null;      // ein Filter für alle Raumspiegelungen (jeder neue müsste seine Shader neu übersetzen)
 const lmFree = (R: LmRoom) => { for (const t of R.tex) t.dispose(); if (R.env) { R.env.userData.rt?.dispose(); R.env = null; } };      // Grafikspeicher eines Raums freigeben: Bilder und Raumspiegelung
-function lmProbe(ms: LmMesh[], T: THREE.Matrix4, at: THREE.Vector3, far = 90, kante = 256) {      // T: Lage der Netze in der Welt, at: Raummitte in der Welt
-  const sc = new THREE.Scene();
+function lmProbe(ms: LmMesh[], T: THREE.Matrix4, at: THREE.Vector3, far = 90, kante = 256, leer?: THREE.Color) {      // T: Lage der Netze in der Welt, at: Raummitte in der Welt, leer: Farbe hinter offenen Türen (sonst die des Weltraums)
+  const sc = new THREE.Scene(); if (leer) sc.background = leer;
   for (const q of ms) {
     if (q.mat.transparent) continue;
     const m = new THREE.Mesh(q.geo, q.mat); m.matrixAutoUpdate = false; m.matrix.multiplyMatrices(T, q.mw); m.frustumCulled = false; sc.add(m);
@@ -891,6 +902,16 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   // Mischform an- und abschalten, Raumspiegelungen aufnehmen, Strahler verteilen. Die Strahler bekommt der sichtbare Lichtraum, der dem
   // Standort am nächsten ist; die mit Schatten stehen auf den Zellen nächst dem Piloten.
   const lmCapture = (w: (typeof lmRooms)[number]) => {
+    // Räume mit Spiegelkasten (neon.ts) in der Lage des Modells: So stimmt die Aufnahme auch, wenn sie beim Anflug entsteht (approachPrime.ts),
+    // bevor das Deck an seinem Platz steht. Dabei spiegelt nichts, sonst käme die alte Umgebung mit ins Bild.
+    if (w.R.kasten) {
+      const p = new THREE.Vector3(w.x, 1.7, w.z).applyMatrix4(new THREE.Matrix4().copy(lmT!).invert()), k = w.R.mats.map(m => m.envMapIntensity);
+      w.R.mats.forEach(m => { m.envMapIntensity = 0; });
+      try { w.R.env = lmProbe(w.R.meshes, new THREE.Matrix4(), p, 90, 256, new THREE.Color(0.02, 0.014, 0.01)); w.gpu = true; w.R.kasten.mitte.value.copy(p); }
+      catch (e) { console.warn('Raumspiegelung nicht aufgenommen:', w.R.name, e); w.R.env = (w.R.mats[0]?.userData.env?.[0] as THREE.Texture) || null; }
+      w.R.mats.forEach((m, i) => { m.envMapIntensity = k[i]; });
+      return;
+    }
     // in Weltlage aufnehmen: Der Innenraum liegt und dreht sich mit der Station, gespiegelt wird in Weltrichtungen
     try { group.updateWorldMatrix(true, false); w.R.env = lmProbe(w.R.meshes, new THREE.Matrix4().multiplyMatrices(group.matrixWorld, lmT!), new THREE.Vector3(w.x, 1.7, w.z).applyMatrix4(group.matrixWorld)); w.gpu = true; }
     catch (e) { console.warn('Raumspiegelung nicht aufgenommen:', w.R.name, e); w.R.env = (w.R.mats[0]?.userData.env?.[0] as THREE.Texture) || null; }

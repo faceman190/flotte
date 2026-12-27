@@ -1,6 +1,6 @@
-# Deck der „Feierabend“ aus dem Neon-Baukasten (zweite Fassung, 24.12.2026, docs/kasino.md). Läuft nach hk_kit.py, ew_kit.py und fe_kit.py (fe_lauf.py).
-# Vom Hangar in die Neonmeile; links erst die Markenkasse, dann der Preisschalter, rechts das Spieldeck, am Ende die Bar.
-# Karte: G Promenade · H Tor zum Hangar · . Schiffskörper · Großbuchstabe Raumzelle, Kleinbuchstabe mit Tür
+# Deck der „Feierabend“ (dritte Fassung, 27.12.2026, docs/kasino.md). Läuft nach hk_kit.py, ew_kit.py, fe_mat.py, fe_spiel.py, fe_kit.py und fe_einrichtung.py (fe_lauf.py).
+# Vom Hangar in die Passage; links erst die Markenkasse, dann der Preisschalter, rechts das Spieldeck, am Ende die Bar.
+# Karte: G Passage · H Tor zum Hangar · . Schiffskörper · Großbuchstabe Raumzelle, Kleinbuchstabe mit Tür
 #   K Markenkasse (Auskunft, Bordservice) · V Preisschalter mit Vitrinen · S Spieldeck (36 × 18 m) · B Bar mit Panoramafenster
 # Ausgabe: asset-src/data/deck_feierabend.json und lm2_feierabend.json (Teile für ../bastion/lm2_raum.py).
 import json
@@ -15,7 +15,7 @@ KARTE = [
     '..SSSSSSGBBB',
 ]
 NAMES = {'K': 'MARKENKASSE', 'V': 'PREISSCHALTER', 'S': 'SPIELDECK', 'B': 'BAR', 'H': 'HANGAR', '.': 'HANGAR'}
-ORT = {'K': 'Markenkasse', 'V': 'Preisschalter', 'S': 'Spieldeck', 'B': 'Bar', 'G': 'Neonmeile', 'H': 'Neonmeile'}
+ORT = {'K': 'Markenkasse', 'V': 'Preisschalter', 'S': 'Spieldeck', 'B': 'Bar', 'G': 'Passage', 'H': 'Passage'}
 TEIL = {'K': 'kasse', 'V': 'preise', 'S': 'spieldeck', 'B': 'bar'}
 OFFEN = 'H'
 def kat(r, c): return KARTE[r][c] if 0 <= r < len(KARTE) and 0 <= c < len(KARTE[0]) else '.'
@@ -42,29 +42,28 @@ def states(r, c):
     if at(r, c) == 'B' and st[1] == 'W': st[1] = 'F'      # Panoramafenster nach Osten
     return st
 def pr(a, b): return [(a, -1.55), (b, 1.55)]
-PROMENADE = {(2, 1, 2): ('getraenke', 'n_glueck'), (2, 2, 2): ('konsolen', 'lounge'), (2, 4, 0): ('schaufenster', 'n_planet'), (2, 4, 2): ('imbiss', 'technik'), (2, 5, 2): ('n_karten', 'getraenke'), (2, 7, 2): ('schaufenster', 'rolltor'),
-             (2, 1, 0): ('rolltor', 'imbiss'), (2, 3, 0): ('ledwand', 'technik'), (2, 5, 0): ('garten', 'lounge'), (2, 7, 0): ('konsolen', 'n_rakete'), (2, 8, 0): ('garten', 'ledringe'), (2, 8, 1): ('n_bar', 'getraenke'),
-             (3, 8, 1): ('schaufenster', 'garten'), (3, 8, 3): ('n_glocke', 'technik'), (5, 8, 2): ('ledwand', 'n_rakete'), (5, 8, 1): ('lounge', 'n_planet'), (5, 8, 3): ('rolltor', 'imbiss')}
+PROMENADE = {(2, 1, 2): ('erfrischung', 'neon2'), (2, 2, 2): ('konsolen', 'bank'), (2, 4, 0): ('schaufenster', 'kunst3'), (2, 4, 2): ('kaffee', 'dienst'), (2, 5, 2): ('kunst2', 'erfrischung'), (2, 7, 2): ('schaufenster', 'wegweiser'),
+             (2, 1, 0): ('wegweiser', 'bank'), (2, 3, 0): ('led1', 'dienst'), (2, 5, 0): ('garten', 'bank'), (2, 7, 0): ('konsolen', 'kunst1'), (2, 8, 0): ('garten', 'led2'), (2, 8, 1): ('onyx', 'erfrischung'),
+             (3, 8, 1): ('schaufenster', 'garten'), (3, 8, 3): ('neon3', 'dienst'), (5, 8, 2): ('led1', 'kunst3'), (5, 8, 1): ('bank', 'kunst2'), (5, 8, 3): ('dienst', 'kaffee')}
 def choose(ch, r, c, k):
-    if ch in 'GH': return pr(*PROMENADE.get((r, c, k), ('leer', 'technik')))
+    if ch in 'GH': return pr(*PROMENADE.get((r, c, k), ('leer', 'kunst1')))
     r0, r1, c0, c1 = ROOM[(r, c)]; i = (c - c0) if k in (0, 2) else (r - r0)
-    if ch == 'K': return {0: [pr('leer', 'wabenlicht'), pr('leer', 'leer'), pr('wabenlicht', 'leer')], 1: [pr('leer', 'wabenlicht'), pr('leer', 'leer')], 3: [[('tresor', 0.0)], pr('lounge', 'leer')], 2: [pr('leer', 'lounge'), pr('leer', 'leer'), pr('leer', 'leer')]}[k][i]
-    if ch == 'V': return {0: [pr('leer', 'schaufenster'), pr('leer', 'leer'), pr('schaufenster', 'leer')], 1: [pr('leer', 'leer'), pr('garten', 'leer')], 3: [pr('leer', 'leer'), pr('leer', 'garten')], 2: [pr('lounge', 'leer'), pr('leer', 'leer'), pr('leer', 'lounge')]}[k][i]
+    if ch == 'K': return {0: [pr('leer', 'onyx'), pr('leer', 'leer'), pr('onyx', 'leer')], 1: [pr('leer', 'kunst1'), pr('leer', 'leer')], 3: [[('tresor', 0.0)], pr('bank', 'leer')], 2: [pr('leer', 'bank'), pr('leer', 'leer'), pr('leer', 'leer')]}[k][i]
+    if ch == 'V': return {0: [pr('leer', 'schaufenster'), pr('leer', 'leer'), pr('schaufenster', 'leer')], 1: [pr('leer', 'spiegel'), pr('garten', 'leer')], 3: [pr('spiegel', 'leer'), pr('leer', 'garten')], 2: [pr('bank', 'leer'), pr('leer', 'leer'), pr('leer', 'bank')]}[k][i]
     if ch == 'S':
-        if k == 0: return [pr('n_glocke', 'leer'), pr('leer', 'leer'), pr('ledringe', 'n_karten'), pr('spruch', 'ledringe'), pr('leer', 'leer'), pr('n_glueck', 'leer')][i]
-        if k == 1: return [pr('leer', 'spruch'), pr('leer', 'leer'), pr('ledwand', 'leer')][i]
+        if k == 0: return [pr('kunst2', 'leer'), pr('leer', 'leer'), pr('led2', 'kunst1'), pr('neon1', 'spiegel'), pr('leer', 'leer'), pr('onyx', 'leer')][i]
+        if k == 1: return [pr('leer', 'kunst3'), pr('leer', 'leer'), pr('led1', 'leer')][i]
         return pr('leer', 'leer')
     if ch == 'B':
-        if k == 0: return pr('barregal', 'barregal') if i < 2 else pr('aquarium', 'n_planet')
-        if k == 3: return [pr('leer', 'n_bar'), pr('leer', 'leer'), pr('aquarium', 'leer')][i]
-        return [pr('leer', 'lounge'), pr('n_rakete', 'aquarium'), pr('lounge', 'leer')][i]
+        if k == 0: return pr('barregal', 'barregal') if i < 2 else pr('aquarium', 'kunst3')
+        if k == 3: return [pr('leer', 'onyx'), pr('leer', 'leer'), pr('aquarium', 'leer')][i]
+        return [pr('leer', 'bank'), pr('kunst2', 'aquarium'), pr('bank', 'leer')][i]
     return pr('leer', 'leer')
 def art(ch, r, c):      # welche Hülle: die Promenade wechselt die Farben von Zelle zu Zelle, das Spieldeck hat vier Viertel
     if ch in 'GH': return 'gang%d' % ((c + r) % 3)
     if ch == 'S': return 'raumS' if r == 5 else 'raumSa' if c < 4 else 'raumSb' if c < 6 else 'raumSc'
     return 'raum' + ch
-VOR = {'K': 0.08, 'V': 0.09, 'S': 0.17, 'B': 0.03}      # so weit stehen die Füllungen vor der Wandfläche (die Wände sind verschieden dick)
-SCHILDFARBE = {'MARKENKASSE': 'amber', 'PREISSCHALTER': 'turk', 'SPIELDECK': 'pink', 'BAR': 'cyan', 'HANGAR': 'viol'}
+VOR = {'G': 0.045, 'H': 0.045, 'K': 0.032, 'V': 0.045, 'S': 0.10, 'B': 0.045}      # so weit stehen die Füllungen vor der Wandfläche (die Wände sind verschieden dick)
 def assemble():
     n = 0
     for r, row in enumerate(PLAN):
@@ -75,10 +74,10 @@ def assemble():
                 if st[k] == 'W':
                     for (name, b) in choose(ch, r, c, k):
                         if name != 'leer': inst(dress(name), loc + Matrix.Rotation(ANG[k], 3, 'Z') @ Vector((VOR.get(ch, 0.0), b, 0)), ANG[k], C_DECK)
-                elif st[k] in 'DX': sign(NAMES.get(at(r + DIRS[k][0], c + DIRS[k][1]), '') if st[k] == 'D' else 'NEONMEILE', k, loc)
+                elif st[k] in 'DX': sign(NAMES.get(at(r + DIRS[k][0], c + DIRS[k][1]), '') if st[k] == 'D' else 'PASSAGE', k, loc)
     return n
-def sign(s, k, loc):      # Name über der Tür als Neonröhre
-    prev = CUR[0]; CUR[0] = C_SIGN; REC[0] = []; neontext(s, 0.34, (-W + 0.172, 0, DOOR_H + 0.5), LEFT_X, LEFT_Y, SCHILDFARBE.get(s, 'pink'))
+def sign(s, k, loc):      # Name über der Tür in Metallbuchstaben mit Lichtsaum
+    prev = CUR[0]; CUR[0] = C_SIGN; REC[0] = []; lettern(s, 0.24, (-W + 0.172, 0, DOOR_H + 0.60 - 0.086), LEFT_X, LEFT_Y, 'champ', 'warm', ab=0.02, dick=0.014)
     objs = REC[0]; REC[0] = None; CUR[0] = prev; rotz(objs, ANG[k], loc)
 
 
@@ -98,16 +97,16 @@ ROUTES = [
     # Runde über die Promenade
     [[7.0, -12.4], [20.0, -12.4], [34.0, -12.4], [47.4, -12.2], [48.4, -18.0], [48.2, -28.0], stop(48.0, -30.2, -90, [6, 12], 0.7), [47.6, -20.0], [47.4, -11.8], [30.0, -11.6], [12.0, -11.6], stop(7.0, -11.4, 90, [4, 8], 0.4)],
     # Bargäste
-    hin_und_her([stop(65.6, -20.0, 0, [14, 28], 0.9), [63.4, -23.6], [58.0, -24.6], stop(56.4, -29.4, 180, [10, 22], 0.9)]),
+    hin_und_her([stop(64.8, -20.0, 0, [14, 28], 0.9), [63.4, -23.6], [58.0, -24.6], stop(56.4, -29.4, 180, [10, 22], 0.9)]),
 ]
 CHATS = [[64.6, -25.0, 2], [23.6, -26.8, 2], [45.6, -14.0, 2]]
 KARTE_XY = [54.6, -29.6]
 MASSE = {'wand': W, 'tuer': 1.45, 'tuerSicht': 1.9, 'schott': [1.7, 0.25], 'eck': W - 0.05, 'decke': [H_GANG - 0.35, H_SAAL - 1.1], 'spot': [H_SAAL - 0.5, 11.0], 'weg': 1.5}
-def automat(x, y, ang, steh, v):      # Automat (Farbe v) mit Hocker; steh = Abstand des Spielers vom Gerät
-    put('automat_' + v, x, y, ang); d = Vector((math.sin(ang), -math.cos(ang))); put('hocker', x + d.x * 0.82, y + d.y * 0.82, 0.0)
+def automat(x, y, ang, steh, v):      # Automat (Farbe v) mit Sessel; steh = Abstand des Spielers vom Gerät
+    put('automat_' + v, x, y, ang); d = Vector((math.sin(ang), -math.cos(ang))); put('stuhl', x + d.x * 0.82, y + d.y * 0.82, ang)
     STELLEN.append({'art': 'auto', 'x': x, 'y': y, 'g': round(ang, 4), 'tx': round(x + d.x * steh, 2), 'ty': round(y + d.y * steh, 2)})
 def tisch(i, x, y, wer, satz):
-    put('spieltisch_%d' % i, x, y, 0.0); meister('ka_t%d' % i, x, y + 0.85, -90, x, y - 1.75, wer, satz)
+    put('tischinsel', x, y - 0.25); put('spieltisch_%d' % i, x, y, 0.0); meister('ka_t%d' % i, x, y + 0.85, -90, x, y - 2.25, wer, satz)
 def furnish():
     # Markenkasse (x 3,7 … 20,3, y 2,3 … −8,3; Tür bei x = 12)
     put('kasse', 12.0, -1.2); meister('ka_kasse', 12.0, -0.2, -90, 12.0, -2.9, 'Zahlmeisterin', 'Marken hast du schon. Dann ab nach drüben, die Glocke läutet sich nicht von allein.')
@@ -115,20 +114,24 @@ def furnish():
     put('absperrkordel', 9.6, -3.4, PI / 2); put('absperrkordel', 14.4, -3.4, PI / 2); put('kuebel', 4.6, 1.4); put('kuebel', 19.4, 1.4)
     # Preisschalter (x 27,7 … 44,3)
     put('preise', 36.0, -0.8); meister('ka_preise', 36.0, 0.2, -90, 36.0, -2.4, 'Hüter der Schaustücke', 'Alles hier drin hat schon jemand anderes haben wollen. Such dir in Ruhe etwas aus.')
-    put('vit_glocke', 30.2, -2.2, PI / 2 * 0); put('vit_blatt', 30.2, -5.2); put('vit_lack', 41.8, -2.2); put('vit_kleid', 41.8, -5.2); put('kuebel', 28.6, 1.4); put('kuebel', 43.4, 1.4)
+    put('teppich_preise', 36.0, -5.4); put('vit_glocke', 30.2, -2.2, PI / 2 * 0); put('vit_blatt', 30.2, -5.2); put('vit_lack', 41.8, -2.2); put('vit_kleid', 41.8, -5.2); put('kuebel', 28.6, 1.4); put('kuebel', 43.4, 1.4)
     # Spieldeck (x 9,7 … 44,3, y −15,7 … −32,3; Türen bei x = 18 und 36 im Norden, y = −24 im Osten)
     for i in range(7): automat(13.0 + i * 2.0, -31.5, PI, 1.6, 'abcdabc'[i])
     for i in range(4): automat(10.5, -20.6 - i * 2.1, PI / 2, 1.6, 'cbda'[i])
-    put('rondell', 21.6, -22.6)
+    put('rondell', 21.0, -22.6); put('rondellring', 21.0, -22.6)
+    for (x, a, v) in ((26.2, PI, 'b'), (28.0, PI, 'a')): automat(x, -26.42, a, 1.6, v)
+    for (x, a, v) in ((26.2, 0.0, 'c'), (28.0, 0.0, 'd')): automat(x, -27.30, a, 1.6, v)
+    put('raumteiler', 24.5, -20.2, PI / 2); put('raumteiler', 37.2, -20.4, PI / 2); put('raumteiler', 31.0, -26.4, PI / 2)
     tisch(1, 28.0, -20.6, 'Geber', 'Karten kommen gleich. Setz dich, wenn du willst.'); tisch(2, 34.2, -27.0, 'Geberin', 'Hier wird leise gespielt und ordentlich gemischt.'); tisch(3, 40.2, -20.6, 'Geber', 'Platz ist genug. Zuschauen kostet nichts.')
-    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_viol', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', 10.6, -16.6); put('kuebel', 43.4, -16.6); put('wuerfelsitz', 26.2, -28.2); put('wuerfelsitz', 35.2, -31.2, 0.5); put('wuerfelsitz', 35.8, -30.4, 0.2)
-    put('saeule', 15.0, -16.8); put('saeule', 26.6, -16.9); put('saeule', 38.6, -31.3); put('kuebel', 25.4, -31.6); put('wuerfelsitz', 26.6, -23.9, 0.4); put('wuerfelsitz', 31.0, -23.6, 0.9); put('wuerfelsitz', 43.2, -26.6, 0.2)
+    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', 10.6, -16.6); put('kuebel', 43.4, -16.6); put('pouf', 35.2, -31.2, 0.5); put('pouf', 35.8, -30.4, 0.2)
+    put('stele', 15.0, -16.8); put('stele', 26.6, -16.9); put('stele', 38.6, -31.3); put('kuebel', 25.4, -31.6); put('pouf', 26.6, -23.9, 0.4); put('pouf', 31.4, -23.2, 0.9); put('pouf', 43.2, -26.6, 0.2)
     # Bar (x 51,7 … 68,3; Tür im Westen bei y = −24, Fenster im Osten)
     put('bartresen', 57.0, -18.6); meister('barmann', 57.4, -17.4, -90, 57.4, -20.3, 'Barmann', 'Kräutersprudel, Eistee, Malz aus der Hydrokultur. Wer noch fliegt, kriegt hier nichts anderes.')
-    for y, f in ((-19.4, 'turk'), (-23.4, 'pink'), (-28.6, 'viol')): put('sitzgruppe_' + f, 66.2, y, -PI / 2)
-    put('sitzgruppe_amber', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
+    for y, f in ((-19.4, 'petrol'), (-23.4, 'cognac'), (-28.6, 'petrol')): put('sitzgruppe_' + f, 66.2, y, -PI / 2)
+    put('sitzgruppe_schwarz', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('teppich_bar', 61.4, -26.7); put('stehtisch', 59.9, -26.2); put('stehtisch', 63.0, -26.6, 1.0); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
     put('schleuse', 0.0, -12.0, 0.0)
-    put('saeule', 21.0, -13.9); put('saeule', 33.0, -10.1); put('wuerfelsitz', 9.4, -10.2, 0.3); put('kuebel', 45.0, -10.2)
+    put('aufsteller', 13.9, -5.4, 0.35); put('aufsteller', 38.4, -16.9, -0.2); put('aufsteller', 16.0, -16.7, 0.25); put('abfall', 10.7, -30.6); put('abfall', 24.0, -31.8); put('abfall', 45.1, -13.6); put('abfall', 28.2, -13.8)
+    put('stele', 21.0, -13.9); put('stele', 33.0, -10.1); put('pouf', 9.4, -10.2, 0.3); put('kuebel', 45.0, -10.2)
 def cameras():
     w, h = len(PLAN[0]) * CELL, len(PLAN) * CELL
     ocam('Plan', (w / 2 - 3, -h / 2 + 3, 90), (w / 2 - 3, -h / 2 + 3.001, 0), max(w, h * 16 / 9) + 3)

@@ -6,21 +6,21 @@
 import bpy, os, sys, json, time, traceback
 B = os.path.dirname(os.path.abspath(__file__))
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-mark = os.path.join(B, 'fe-deck.txt'); LOG = []
+TEIL_ = os.environ.get('FE_TEIL', ''); mark = os.path.join(B, 'fe-deck%s.txt' % TEIL_); LOG = []      # FE_TEIL=2: zweiter Lauf nebenher (nur Ansichten)
 def note(s): LOG.append(s); open(mark, 'w', encoding='utf-8').write('\n'.join(LOG))
 t0 = time.time()
 try:
     bpy.ops.wm.read_homefile(use_empty=True)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B, 'FeierabendDeck.blend'))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B, 'FeierabendDeck%s.blend' % TEIL_))
     ns = {'__name__': '__main__'}
-    for p in (os.path.join(B, '..', 'huette', 'hk_kit.py'), os.path.join(B, '..', 'eiswerk', 'ew_kit.py'), os.path.join(B, 'fe_kit.py'), os.path.join(B, 'fe_deck.py')):
+    for p in (os.path.join(B, '..', 'huette', 'hk_kit.py'), os.path.join(B, '..', 'eiswerk', 'ew_kit.py'), *[os.path.join(B, f + '.py') for f in ('fe_mat', 'fe_spiel', 'fe_kit', 'fe_einrichtung', 'fe_deck')]):
         exec(compile(open(p, encoding='utf-8').read(), p, 'exec'), ns)
     bpy.ops.wm.save_mainfile()
     note('gebaut %s in %.0f s' % (json.dumps(ns['result'], ensure_ascii=False), time.time() - t0))
     note('Dreiecke %s' % json.dumps(ns['tris']()))
     views = [v for v in a if v != 'backen']
     if views:
-        ns['cycles'](int(os.environ.get('HK_SAMPLES', '48')))
+        ns['cycles'](int(os.environ.get('HK_SAMPLES', '48'))); bpy.context.scene.render.use_persistent_data = True
         for v in (list(ns['CAMS']) if views == ['alle'] else views):
             tv = time.time(); ns['view'](v, os.path.join(B, 'deck-' + v.split(' ')[0].lower() + '.jpg'), (int(os.environ.get('HK_BREIT', '1600')), int(os.environ.get('HK_BREIT', '1600')) * 9 // 16))
             note('%s in %.0f s' % (v, time.time() - tv))

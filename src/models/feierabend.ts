@@ -8,7 +8,7 @@ import { symbolSvg } from '../ui/kasinoSymbole';
 import type { StructureModel } from './structures';
 
 // =====================================================================================
-// Spielschiff „Feierabend“ (docs/kasino.md): dunkler Rumpf mit einer Neonstadt obenauf, 212 m, liegt fest vor Anker in der Heimstatt.
+// Spielschiff „Feierabend“ (docs/kasino.md): dunkler Rumpf mit einer Hotelstadt obenauf, warmes Licht, ein Akzent in Rosé, 212 m, liegt fest vor Anker in der Heimstatt.
 // Modell aus Blender (asset-src/neu/feierabend: fe_schiff.py, fe_export.py → deco/Feierabend und deco/FeierabendFern, Hintergrund-Paket).
 // Leuchten heißen dort „FE <Art> <Farbe>“ und bekommen hier bewegtes Licht (neon.ts); die Hauswände („stadt“) bekommen gerechnete Fenster.
 // Lage im Modell (Spielachsen, Blender (x, y, z) → (x, z, −y)): Hangartor am Heck bei x = 93 nach +X, Bug nach −X.
@@ -19,14 +19,14 @@ export const feierabendBereit = () => decoBereit('Feierabend') && decoBereit('Fe
 export function feierabendLaden() { return Promise.all([decoLaden('Feierabend'), decoLaden('FeierabendFern')]).then(r => r[0]); }
 
 const LICHT: [number, number, number, number, number, boolean][] = [      // x, y, z, Farbe, Größe, Lauflicht (sonst Positionslicht)
-  [94, 3, 12.5, 0xff3088, 6, true], [94, 3, -12.5, 0xff3088, 6, true], [94, -11, 12.5, 0x30b8ff, 6, true], [94, -11, -12.5, 0x30b8ff, 6, true],
+  [94, 3, 12.5, 0xffb870, 6, true], [94, 3, -12.5, 0xffb870, 6, true], [94, -11, 12.5, 0xffb870, 6, true], [94, -11, -12.5, 0xffb870, 6, true],
   [113, -11, 18.1, 0xffa040, 5, true], [113, -11, -18.1, 0xffa040, 5, true],
-  [48, -8, 31.5, 0xff3030, 4, false], [48, -8, -31.5, 0x30ff70, 4, false], [-114, 4, 0, 0xffffff, 4, false], [14, 70, 0, 0xff50a0, 7, false],
+  [48, -8, 31.5, 0xff3030, 4, false], [48, -8, -31.5, 0x30ff70, 4, false], [-114, 4, 0, 0xffffff, 4, false], [14, 70, 0, 0xffb060, 7, false],
 ];
 // ---------- Hauswände: Fenster aus der Lage gerechnet (Stockwerk 3 m, Fenster 1,5 m), jedes Haus mit eigenem Ton ----------
 const TON: Record<string, [number, number, number][]> = {      // Grundton und zwei Fensterfarben
-  kalt: [[0.020, 0.026, 0.045], [0.35, 0.75, 1.0], [0.85, 0.92, 1.0]], warm: [[0.034, 0.024, 0.022], [1.0, 0.55, 0.18], [1.0, 0.82, 0.55]],
-  pink: [[0.032, 0.014, 0.030], [1.0, 0.16, 0.5], [0.75, 0.4, 1.0]], gruen: [[0.014, 0.030, 0.026], [0.12, 1.0, 0.65], [0.95, 0.9, 0.6]],
+  kalt: [[0.022, 0.024, 0.028], [0.72, 0.82, 1.0], [1.0, 0.86, 0.68]], warm: [[0.034, 0.024, 0.022], [1.0, 0.55, 0.18], [1.0, 0.82, 0.55]],
+  pink: [[0.030, 0.020, 0.022], [1.0, 0.46, 0.30], [1.0, 0.76, 0.52]], gruen: [[0.020, 0.025, 0.025], [1.0, 0.72, 0.42], [0.80, 0.90, 0.92]],
 };
 const MAT: Record<string, THREE.Material> = {};
 function stadtMat(ton: string) {
@@ -82,12 +82,12 @@ function reklameMat() {
   const bild = (k: string, x: number, y: number, g: number) => { const im = new Image(); im.onload = () => { c.shadowColor = '#fff'; c.shadowBlur = 14; c.drawImage(im, x - g / 2, y - g / 2, g, g); c.shadowBlur = 0; t.needsUpdate = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(symbolSvg(k, 256)); };
   const malen = () => {
     c.save(); c.beginPath(); c.rect(0, 0, 1024, 1024); c.clip();
-    grund(0, 0, '#ff2f8e', '#6a1fd0', '#120638'); for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(255,190,70,${0.9 - i * 0.05})`; c.fillRect(256 - Math.sqrt(150 ** 2 - (150 - i * 26 - 20) ** 2 || 0), 90 + i * 26, 2 * Math.sqrt(Math.max(0, 150 ** 2 - (130 - i * 26) ** 2)), 18 - i * 1.4); }
-    schrift('KOMM AN BORD', 256, 372, 92, '#ff2f8e'); schrift('DIE NACHT GEHT LANG', 256, 458, 50, '#25b9ff');
-    grund(512, 0, '#ffb03a', '#c0125e', '#1c0636'); bild('K', 610, 200, 130); bild('G', 768, 180, 210); bild('Z', 926, 200, 130); schrift('SCHICHTGLOCKE', 768, 368, 86, '#ff2f8e'); schrift('DREI WALZEN · EIN HEBEL', 768, 452, 46, '#ffb03a');
-    grund(0, 512, '#19e6a4', '#0a5a9a', '#0a0836'); [['21', '♠', -13, 178], ['17', '♥', 9, 330]].forEach(([w, f, r, x]) => { c.save(); c.translate(x as number, 690); c.rotate((r as number) * Math.PI / 180); c.fillStyle = '#f7f4ff'; c.shadowColor = '#0a0836'; c.shadowBlur = 24; c.fillRect(-72, -105, 144, 210); c.shadowBlur = 0; c.fillStyle = f === '♥' ? '#e0126a' : '#1c1040'; c.font = '700 54px "Saira Condensed", sans-serif'; c.textAlign = 'center'; c.fillText(w as string, -34, -66); c.font = '120px serif'; c.fillText(f + '\uFE0E', 0, 24); c.restore(); });
-    schrift('SIEBZEHN UND VIER', 256, 880, 78, '#19e6a4'); schrift('VIER PLÄTZE JE TISCH', 256, 962, 46, '#25b9ff');
-    grund(512, 512, '#25b9ff', '#3a1fa8', '#16052e'); bild('B', 768, 690, 230); schrift('BAR UNTER STERNEN', 768, 880, 76, '#25b9ff'); schrift('TANZ · TRAUM · TAKT', 768, 962, 48, '#ff2f8e');
+    grund(0, 0, '#7a1c30', '#3a0d18', '#0e0608'); for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(255,190,70,${0.9 - i * 0.05})`; c.fillRect(256 - Math.sqrt(150 ** 2 - (150 - i * 26 - 20) ** 2 || 0), 90 + i * 26, 2 * Math.sqrt(Math.max(0, 150 ** 2 - (130 - i * 26) ** 2)), 18 - i * 1.4); }
+    schrift('KOMM AN BORD', 256, 372, 92, '#c98f48'); schrift('DIE NACHT GEHT LANG', 256, 458, 50, '#a5152a');
+    grund(512, 0, '#6b4a22', '#2a1a10', '#0c0807'); bild('K', 610, 200, 130); bild('G', 768, 180, 210); bild('Z', 926, 200, 130); schrift('SCHICHTGLOCKE', 768, 368, 86, '#c98f48'); schrift('DREI WALZEN · EIN HEBEL', 768, 452, 46, '#a5152a');
+    grund(0, 512, '#14544d', '#0a2e2b', '#050f0e'); [['21', '♠', -13, 178], ['17', '♥', 9, 330]].forEach(([w, f, r, x]) => { c.save(); c.translate(x as number, 690); c.rotate((r as number) * Math.PI / 180); c.fillStyle = '#f7f4ff'; c.shadowColor = '#04100f'; c.shadowBlur = 24; c.fillRect(-72, -105, 144, 210); c.shadowBlur = 0; c.fillStyle = f === '♥' ? '#a5152a' : '#16110f'; c.font = '700 54px "Saira Condensed", sans-serif'; c.textAlign = 'center'; c.fillText(w as string, -34, -66); c.font = '120px serif'; c.fillText(f + '\uFE0E', 0, 24); c.restore(); });
+    schrift('SIEBZEHN UND VIER', 256, 880, 78, '#c98f48'); schrift('VIER PLÄTZE JE TISCH', 256, 962, 46, '#1d6b61');
+    grund(512, 512, '#274a55', '#12242b', '#06090b'); bild('B', 768, 690, 230); schrift('BAR UNTER STERNEN', 768, 880, 76, '#c98f48'); schrift('TANZ · TRAUM · TAKT', 768, 962, 48, '#a5152a');
     c.restore(); t.needsUpdate = true;
   };
   malen(); document.fonts?.load('700 80px "Saira Condensed"').then(malen).catch(() => {});
@@ -105,7 +105,7 @@ rC *= mix(0.62 + 0.62 * smoothstep(0.5, 0.2, max(abs(rP.x - 0.5), abs(rP.y - 0.5
   };
   m.customProgramCacheKey = () => 'fe-reklame'; return (rekMat = m);
 }
-const FARBE: Record<string, number[]> = { pink: [1, 0.045, 0.36], cyan: [0.04, 0.62, 1], viol: [0.36, 0.09, 1], amber: [1, 0.42, 0.05], lime: [0.42, 1, 0.08], turk: [0.03, 1, 0.58], rot: [1, 0.1, 0.05], weiss: [0.92, 0.9, 1], bunt: [0.55, 0.25, 0.95] };
+const FARBE: Record<string, number[]> = { pink: [1, 0.50, 0.17], cyan: [1, 0.66, 0.36], viol: [1, 0.58, 0.30], amber: [1, 0.48, 0.14], lime: [1, 0.72, 0.42], turk: [0.05, 0.44, 0.50], rot: [1, 0.1, 0.05], weiss: [1, 0.90, 0.78], bunt: [0.55, 0.05, 0.09], fluss: [0.30, 0.022, 0.045], balken: [1, 0.5, 0.2], regen: [0.08, 0.42, 0.46] };
 const EINS = { value: 0.7 }, DECKEL = { value: 1.5 };
 /** Leuchten des Modells gegen bewegtes Licht tauschen; massstab: Die Muster sind für Innenräume in Metern gemacht, am Schiff sind sie fünfmal so groß */
 function neonSetzen(g: THREE.Group) {

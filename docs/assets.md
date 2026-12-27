@@ -449,3 +449,9 @@ Dispatcher) fliegen jetzt den Würger (`buildAllyModel` in src/models/playerShip
 - Ersatz an Stellen, die die alten Klassen nutzten: Wracks in Kapitel 3 (Kormoran, Würger), Bergungswracks auf Planeten
   (Venom, Elster, Würger, Kormoran), Flugverkehr an Städten (Venom, Elster, Würger, Kormoran, Pfeil).
 - Lackierungen gab es nur für das alte Paket; die Auswahl im Hangar erscheint erst wieder, wenn ein Modell Farbvarianten hat.
+
+## Kasinoschiff „Feierabend“ (dritte Fassung, 2026-12-27)
+
+Schiff, Deck und Einrichtung sind eigene Modelle aus Blender (`asset-src/neu/feierabend/`, Ablauf in `docs/kasino.md`). Die Oberflächenbilder
+`asset-src/tex-world/feierabend_*` rechnet `fe_tex.py` selbst: Marmor, Nussbaum, Onyx, Metall, Stoff, Filz, Teppich, Putz. Nur die Narbung des
+Leders stammt aus `leather_white` von Poly Haven (CC0, lag schon im Projekt).

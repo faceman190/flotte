@@ -1,6 +1,6 @@
-# Kasino: das Neonschiff „Feierabend“
+# Kasino: das Schiff „Feierabend“
 
-Stand: 24.12.2026. Wunsch des Nutzers: „ein Casino-Schiff oder Planeten, was besser passt, zu erstellen. Wie das funktionieren soll auf diesem
+Stand: 27.12.2026. Wunsch des Nutzers: „ein Casino-Schiff oder Planeten, was besser passt, zu erstellen. Wie das funktionieren soll auf diesem
 Casino-Planeten, welche Spiele man spielt, Automaten, wie man das umsetzt.“ Baut auf `docs/konzept-feierabend.md` auf (Punkte C1 und C2).
 
 Gebaut ist die erste spielbare Fassung auf dem Zweig `kasino-feierabend`: das Schiff zum Andocken, ein begehbares Deck, der Automat, Siebzehn und
@@ -10,7 +10,7 @@ Vier, die Markenkasse und der Preisschalter mit sieben Schaustücken. Roulette, 
 
 ## Schiff oder Planet?
 
-Entscheidung: **ein Schiff.** Die „Feierabend“ ist ein ausgemusterter Fahrgastkreuzer, 212 m lang, auf dem eine kleine Neonstadt gewachsen ist. Er liegt in Heimstatt, dem sicheren
+Entscheidung: **ein Schiff.** Die „Feierabend“ ist ein ausgemusterter Fahrgastkreuzer, 212 m lang, mit sechs gläsernen Decks und drei Türmen obenauf. Er liegt in Heimstatt, dem sicheren
 Startsektor, rund 12 km von der Bastion.
 
 | | Schiff | Stadt auf einem Planeten |
@@ -25,16 +25,20 @@ Ein Planet lohnt sich, wenn später ein großer Ort mit Rennstrecke, Straßen un
 
 ## Stimmung
 
-Seit der zweiten Fassung (24.12.2026) auf Wunsch des Nutzers: „einladendes, vielfältiges, farbfrohes, Cyberpunk-mäßiges Design“. Die erste Fassung
-(dunkles Holz, Weinrot, Messing) war ihm zu altmodisch.
+Dritte Fassung (27.12.2026) auf Wunsch des Nutzers: „normale, moderne Casino-Vibes, ’n bisschen Cyberpunk, aber nicht zu bunt“, dazu „wesentlich
+mehr Details“ an Automaten, Tischen, Wänden, Böden und Einrichtung. Die erste Fassung (Holz und Messing) war ihm zu altmodisch, die zweite (Neon in
+vielen Farben) zu bunt und zu einfach gebaut.
 
-- **Grund dunkel, Licht bunt.** Pink, Türkisblau und Violett führen, Bernstein, Grün und Limone setzen Punkte. Die Flächen bleiben echte Werkstoffe:
-  Lochblech, Rippen, Polster, Terrazzo, nasser Boden, mit Schlieren und Kratzern. Kein Spielzeug-Look.
-- **Jeder Raum hat ein eigenes Gesicht:** Promenade als nächtliche Ladenstraße mit Imbiss, Läden, Plakaten und Laternen; Kasse mit goldenen und
-  violetten Waben; Preisschalter hell mit Pink und Minze; Spieldeck in Violett mit Leuchtregen an der Decke, Glockenturm, Bühne und Automaten in vier
-  Farben; Bar in Türkis unter Sternen mit leuchtenden Quallen.
-- **Alles bewegt sich ein wenig:** Laufschriften, Lichtwellen, Leuchtwände, Hologramme, Walzen auf den Schirmen. Bei einem Gewinn leuchtet das Deck kurz mit.
-  Wer im Betriebssystem „weniger Bewegung“ eingestellt hat, bekommt ruhiges Licht.
+- **Werkstoffe führen, nicht das Licht.** Schwarzer und heller Marmor, Nussbaum, Champagner-Metall, Onyx, Leder, Samt, gemusterter Teppich. Weinrot ist
+  die Hausfarbe, das Licht ist warm.
+- **Cyberpunk nur als dünne Linie:** schmale Lichtleisten in Rosé und Eisblau in der Passage, ruhige Leuchtwände, Petrol an der Bar. Je Raum höchstens
+  eine kühle Farbe.
+- **Jeder Raum hat ein eigenes Gesicht:** Passage mit Marmorboden, Holzfeldern und Schaukästen; Kasse hell mit Onyxtresen, Tresortür und Ringleuchtern;
+  Preisschalter mit Parkett und Stoffwänden; Spieldeck in Weinrot mit Kronleuchtern, Glocke in der Mitte, Klangbühne mit Flügel; Bar mit Onyxtresen,
+  beleuchtetem Regal, Aquarien und Fensterfront.
+- **Details, die man aus der Nähe sieht:** Automaten mit Gehäuse, Bedienpult, Tasten, Münzschacht und Schirmrahmen; Tische mit Polsterrand,
+  Markenschale, Kartenschuh und bedrucktem Filz; Türen mit Bullaugen, Griffen und Trittblech.
+- **Bewegung bleibt ruhig:** Walzen auf den Schirmen, langsame Leuchtwände. Wer im Betriebssystem „weniger Bewegung“ eingestellt hat, bekommt ruhiges Licht.
 - **Was trotzdem gilt:** Die Schirme im Raum ziehen ihre Felder so zufällig wie das echte Spiel und zeigen keine erfundenen Gewinne. Ein zurückgezahlter
   Einsatz wird nicht gefeiert. An der Bar gibt es Kräutersprudel, Eistee und Malz, keinen Alkohol. Namen, Schilder und Zeichen sind eigene Entwürfe.
 
@@ -45,8 +49,8 @@ Raster 6 m, ein Buchstabe ist ein Feld. Norden ist oben, der Hangar liegt im Wes
 ```
 .KKK.VVV....      K  Markenkasse, dazu Auskunft und Service
 .KkK.VvV....      V  Preisschalter mit vier Vitrinen
-HGGGGGGGG...      H  Tor zum Hangar     G  Promenade
-..SsSSsSGBBB      S  Spieldeck, 36 × 18 m: 11 Automaten, 3 Kartentische, Glockenturm mit Hologramm, Bühne
+HGGGGGGGG...      H  Tor zum Hangar     G  Passage
+..SsSSsSGBBB      S  Spieldeck, 36 × 18 m: Automaten, 3 Kartentische, Glocke, Klangbühne
 ..SSSSSsGbBB      B  Bar mit Galaxiekarte und Panoramafenster
 ..SSSSSSGBBB      kleine Buchstaben: Türen
 ```
@@ -54,7 +58,7 @@ HGGGGGGGG...      H  Tor zum Hangar     G  Promenade
 So läuft ein Besuch ab:
 
 1. „Feierabend“ auf der Sektorkarte wählen, hinfliegen, andocken, aus dem Schiff steigen.
-2. Durch das Tor auf die Promenade. Links die Markenkasse, daneben der Preisschalter, rechts das Spieldeck, am Ende die Bar.
+2. Durch das Tor in die Passage. Links die Markenkasse, daneben der Preisschalter, rechts das Spieldeck, am Ende die Bar.
 3. An der Kasse Credits gegen Marken tauschen, mit E an einen Automaten oder Tisch gehen und spielen.
 4. Marken am Preisschalter gegen ein Schaustück tauschen. Kleidung liegt im Rucksack, Lacke trägt man an jedem Hangar-Terminal auf, Quartierstücke
    stehen im eigenen Quartier auf der Bastion.
@@ -84,7 +88,7 @@ Die Feierabend hat keinen Markt, keine Werft und keine Aufträge. Hangar, Servic
 | Bordoverall „Feierabend“ | 260 | 1.300 | 2 | Kleidung, ohne Schutz |
 | Schichtglocke | 420 | 2.100 | 3 | Regal im Quartier |
 | Geberweste | 480 | 2.400 | 3 | Kleidung, ohne Schutz |
-| Lack „Neonpink“ | 800 | 4.000 | 4 | alle Schiffe außer der Krake |
+| Lack „Salonrot“ | 800 | 4.000 | 4 | alle Schiffe außer der Krake |
 | Lack „Nachtschicht“ | 1.200 | 6.000 | 6 | alle Schiffe außer der Krake |
 
 Jedes Stück gibt es je Pilot einmal. Verlorene Kleidung gibt der Preisschalter kostenlos noch einmal aus. Kleidung vom Kasino kommt weder in Läden
@@ -198,20 +202,24 @@ Alle haben `t: 'ka'`.
 | `src/game/kasino.ts` | Seite des Spielers, Übungsspiel im Browser, Credits abziehen, Kleidung ausgeben |
 | `src/game/kasinoOrte.ts`, `src/ui/kasinoUi.ts` | Eingabezeile und die vier Terminals |
 | `src/models/feierabend.ts` | Schiff außen: gerechnete Fenster und Fassaden, Werbetafeln, Glocke |
-| `src/game/neon.ts` | bewegtes Licht (Röhren, Lauflicht, Leuchtwände) und Oberflächenmuster als Shader; Schalter ist der Name in `lichtraum2_feierabend.json` |
-| `src/game/neonDeko.ts` | Schirme der Automaten, Hologramme, umlaufende Schriften |
-| `src/game/kasinoCrew.ts` | Mannschaft: sechs feste Leute mit eigenem Gesicht, bunten Haaren und Hauskleidung; ab 15 m die einfache Figur |
+| `src/game/neon.ts` | Werkstoffe aus Bildern (Muster `bild`), Spiegelungen je Raum, ruhiges bewegtes Licht als Shader; Schalter ist der Name in `lichtraum2_feierabend.json` |
+| `src/game/neonDeko.ts` | Schirme der Automaten, goldene Schriftzüge, Hologramm der Glocke |
+| `src/game/kasinoCrew.ts` | Mannschaft: sechs feste Leute mit eigenem Gesicht und Hauskleidung; ab 15 m die einfache Figur |
 | `src/ui/kasinoSymbole.ts` | die sechs Walzenzeichen, für Terminal, Schirme und Werbetafeln |
 | `src/models/kasinoLack.ts`, `kasinoStuecke.ts` | Lacke, Quartierstücke |
-| `asset-src/neu/feierabend/` | Blender: `fe_kit.py` (Bausteine), `fe_deck.py` (Plan, Einrichtung, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
-| `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht und Daten nach `public/assets` |
+| `asset-src/neu/feierabend/` | Blender: `fe_tex.py` (malt die Oberflächenbilder), `fe_mat.py` (Werkstoffe, Grundformen), `fe_spiel.py` (Automat, Tisch), `fe_kit.py` (Wände, Böden, Decken), `fe_einrichtung.py` (Möbel, Theken, Schaukästen), `fe_deck.py` (Plan, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
+| `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht, Bilder und Daten nach `public/assets` |
 | `scripts/kasino-quoten.mjs` | Quoten nachrechnen |
 | `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Limit, mehrere am Tisch, Aufstehen, Neustart |
 | `scripts/kasinotest.js` | Prüfhelfer im Browser |
 
-Deck ändern: `fe_deck.py` anpassen, `blender.exe -b --python fe_lauf.py -- alle` für Vorschauen, `-- backen` für das Licht (rund 25 Minuten), dann
-`node scripts/pack-feierabend.mjs deck licht daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
-`node scripts/pack-feierabend.mjs liste` trägt die Dateien neu ein. Das Deck wiegt gepackt 19,1 MB, das Schiff von außen 2,5 MB.
+Deck ändern: `fe_deck.py` anpassen, `bash ansicht.sh "A Promenade" "B Kasse"` für Vorschauen, `fe_lauf.py -- backen` für das Licht (rund 35 Minuten), dann
+`node scripts/pack-feierabend.mjs deck licht bilder daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
+`node scripts/pack-feierabend.mjs liste` trägt die Dateien neu ein. Gepackt wiegt das Deck 35,3 MB, dazu Licht und Bilder rund 8 MB; das Schiff von außen 3,7 MB.
+
+**Spiegelungen:** Jeder Raum wird einmal rundum aufgenommen und als Kasten auf Metall und glatten Stein gerechnet (`kastenSpiegel` in `neon.ts`). In
+dunklen Ecken nimmt das gebackene Licht die Spiegelung zurück. Aufgenommen wird in der Lage des Modells, weil die Aufnahme schon beim Anflug entstehen
+kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 ## Reihenfolge
 
@@ -228,9 +236,13 @@ Deck ändern: `fe_deck.py` anpassen, `blender.exe -b --python fe_lauf.py -- alle
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
 - Stimmen gibt es nicht, die Geräusche sind einfache Töne.
 - Die Mannschaft nutzt einen Körperbau für alle (es gibt nur einen Körper zum Gesichts-Editor). Gäste und Läufer sind die allgemeinen Stationsfiguren.
-- In zwei Ecken der Neonmeile ragt ein Neonzeichen leicht in die Leuchtwand daneben.
 
 ## Was geprüft ist
+
+**Dritte Fassung (27.12.2026):** im Entwicklungsfenster alle Räume angesehen, alle 15 Automaten, 3 Tische und 5 Schalter zu Fuß erreichbar
+(Flächensuche ab der Schleuse), an Kasse, Automat, Tisch und Preisschalter gespielt (`KT.probe()`), `kasino-pruefung.mjs` mit 27 Prüfungen in Ordnung,
+Schiff von außen. Die gebaute Fassung startet ein neues Spiel. An Regeln, Quoten und Preisen ist nichts geändert. Ein Bild braucht im Raum 11 bis 30 ms auf einer RTX 3060 Ti (am längsten in der Passage) bei 1920 × 1080. Noch
+nicht geprüft: mit dem echten Spielserver, auf schwächeren Rechnern und mit Menschen auf zwei Rechnern.
 
 **Zweite Fassung (Neon-Look, 24.12.2026):** im Entwicklungsfenster alle Räume angesehen, alle Schalter, Tische und Automaten zu Fuß erreichbar
 (Flächensuche ab der Schleuse), Marken gekauft, verloren und gewonnen (mit `KT.probe()`), Schiff von außen aus der Nähe und aus 500 m. Regeln und

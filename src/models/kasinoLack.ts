@@ -8,10 +8,10 @@ import * as THREE from 'three';
 // =====================================================================================
 export interface KLack { n: string; c: string; haupt: [number, number, number]; dunkel: [number, number, number]; zier: [number, number, number] }      // Farben linear
 export const KLACK: Record<string, KLack> = {
-  Neonpink: { n: 'Neonpink', c: '#d0166e', haupt: [0.56, 0.012, 0.18], dunkel: [0.032, 0.012, 0.062], zier: [0.02, 0.52, 0.5] },
-  Nachtblau: { n: 'Nachtschicht', c: '#33208c', haupt: [0.045, 0.024, 0.26], dunkel: [0.012, 0.012, 0.04], zier: [0.78, 0.03, 0.26] },
+  Neonpink: { n: 'Salonrot', c: '#7a1526', haupt: [0.17, 0.010, 0.020], dunkel: [0.016, 0.012, 0.012], zier: [0.56, 0.34, 0.15] },
+  Nachtblau: { n: 'Nachtschicht', c: '#1b2a4a', haupt: [0.016, 0.030, 0.085], dunkel: [0.010, 0.011, 0.015], zier: [0.50, 0.21, 0.09] },
 };
-KLACK.Salonrot = KLACK.Neonpink;      // Name der ersten Fassung (Testserver): Schiffe, die ihn noch tragen, bekommen den neuen Lack
+KLACK.Salonrot = KLACK.Neonpink;      // Gespeichert wird der Schlüssel „Neonpink“ (Name der zweiten Fassung auf dem Testserver), davor hieß er „Salonrot“
 export const istKLack = (p: string) => Object.prototype.hasOwnProperty.call(KLACK, p);
 /** Krake und Steinbeißer tragen ihre Farbe in Bildern statt in Materialien: für sie gibt es diese Lacke noch nicht */
 export const kLackPasst = (cls: string) => cls !== 'krake' && cls !== 'steinbeisser';

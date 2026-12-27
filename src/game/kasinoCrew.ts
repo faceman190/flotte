@@ -10,12 +10,12 @@ import type { Tracht } from './figur';
 // Sie bleibt an ihrem Platz und wird nur ausgeblendet, sobald die neue Figur geladen ist. Fehlt etwas, steht wie bisher die alte dort.
 interface Mitglied { name: string; frisur: string; haar: string; haut: number; iris: string; form: Record<string, number>; bart?: string; weste?: boolean }
 const LEUTE: Record<string, Mitglied> = {
-  ka_kasse: { name: 'Runa', frisur: 'bob_locken', haar: '#e0268a', haut: 30, iris: '#5f8a5a', form: { kiefer_breite: -0.7, kinn_breite: -0.6, lippen_volumen: 0.6, augen_groesse: 0.5, nase_breite: -0.5 } },
-  ka_preise: { name: 'Lorenz', frisur: 'zurueckgekaemmt', haar: '#e8e2d6', haut: 42, iris: '#7da6c9', bart: 'spitzbart', form: { kinn_laenge: 0.4, wangenknochen: 0.5, nasenruecken: 0.4 }, weste: true },
-  ka_t1: { name: 'Falk', frisur: 'undercut', haar: '#17a8c4', haut: 55, iris: '#c08a2a', form: { kiefer_breite: 0.4, nase_breite: 0.2 }, weste: true },
-  ka_t2: { name: 'Yara', frisur: 'bob_locken', haar: '#6a35d8', haut: 72, iris: '#7b5a3a', form: { kiefer_breite: -0.7, kinn_breite: -0.5, lippen_volumen: 0.7, wangenknochen: 0.5, nase_breite: -0.2, augen_groesse: 0.4 }, weste: true },
-  ka_t3: { name: 'Marek', frisur: 'irokese', haar: '#e0268a', haut: 22, iris: '#8d949b', form: { kopf_breite: -0.3, nase_laenge: 0.4 }, weste: true },
-  barmann: { name: 'Bosse', frisur: 'undercut', haar: '#e07a1a', haut: 85, iris: '#3e2a1c', bart: 'vollbart_kurz', form: { kiefer_breite: 0.6, wangen_fuelle: 0.5 } },
+  ka_kasse: { name: 'Runa', frisur: 'bob_locken', haar: '#5a2a1c', haut: 30, iris: '#5f8a5a', form: { kiefer_breite: -0.7, kinn_breite: -0.6, lippen_volumen: 0.6, augen_groesse: 0.5, nase_breite: -0.5 } },
+  ka_preise: { name: 'Lorenz', frisur: 'zurueckgekaemmt', haar: '#c9c2b6', haut: 42, iris: '#7da6c9', bart: 'spitzbart', form: { kinn_laenge: 0.4, wangenknochen: 0.5, nasenruecken: 0.4 }, weste: true },
+  ka_t1: { name: 'Falk', frisur: 'undercut', haar: '#241a16', haut: 55, iris: '#c08a2a', form: { kiefer_breite: 0.4, nase_breite: 0.2 }, weste: true },
+  ka_t2: { name: 'Yara', frisur: 'bob_locken', haar: '#17110f', haut: 72, iris: '#7b5a3a', form: { kiefer_breite: -0.7, kinn_breite: -0.5, lippen_volumen: 0.7, wangenknochen: 0.5, nase_breite: -0.2, augen_groesse: 0.4 }, weste: true },
+  ka_t3: { name: 'Marek', frisur: 'zurueckgekaemmt', haar: '#8a6236', haut: 22, iris: '#8d949b', form: { kopf_breite: -0.3, nase_laenge: 0.4 }, weste: true },
+  barmann: { name: 'Bosse', frisur: 'undercut', haar: '#3a2418', haut: 85, iris: '#3e2a1c', bart: 'vollbart_kurz', form: { kiefer_breite: 0.6, wangen_fuelle: 0.5 } },
 };
 export const kasinoName = (tab: string): string | null => LEUTE[tab]?.name || null;
 const nr = (p: 'frisur' | 'bart' | 'brauen', id: string) => HAAR[p].opts.findIndex(o => o[0] === `haar_${p}_${id}`) + 1;
