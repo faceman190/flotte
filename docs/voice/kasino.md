@@ -18,6 +18,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Ruben, Markenkasse
 
+Stimme: Leon (`KJGvwDt0zADAAvDmMQEN`)
+
 | Kennung | Text |
 |---|---|
 | ka_ruben_hallo1 | [warmly] Willkommen auf der Feierabend! Marken gibt’s bei mir, gute Laune überall. |
@@ -76,6 +78,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Lorenz, Preisschalter
 
+Stimme: Heribert (`yR6YPi6ytQSGBZ0uKFQl`)
+
 | Kennung | Text |
 |---|---|
 | ka_lorenz_hallo1 | [politely, dry] Guten Abend. Es ist immer Abend, hier an Bord. |
@@ -124,6 +128,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 | ka_dlg14_3 | [touched] Das war beinahe ein Gedicht. |
 
 ## Falk, Tisch 1
+
+Stimme: Kai (`wrzaBpF1hWiYUOrJNDAX`)
 
 | Kennung | Text |
 |---|---|
@@ -194,6 +200,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Jaro, Tisch 2
 
+Stimme: Daniel (`K8Fi559G4NntrHtqsKhK`)
+
 | Kennung | Text |
 |---|---|
 | ka_jaro_hallo1 | [calm, warm] Guten Abend. Ein ruhiger Tisch, falls du einen suchst. |
@@ -260,6 +268,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 | ka_dlg14_2 | [softly] Jemand, der danach das Licht ausmacht. |
 
 ## Marek, Tisch 3
+
+Stimme: Harvey (`AOQIL2FwgPJagTXsNDfb`)
 
 | Kennung | Text |
 |---|---|
@@ -331,6 +341,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Bosse, Bar
 
+Stimme: Dr.zerK (`okzH9UkgTIRGZ8GLsj40`)
+
 | Kennung | Text |
 |---|---|
 | ka_bosse_hallo1 | [hearty] Na, wen haben wir denn da! Komm ran an die Theke. |
@@ -386,6 +398,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Gäste, männlich
 
+Stimme: Felix (`5E7eLPuxPjnAWDRiuU0r`)
+
 | Kennung | Text |
 |---|---|
 | ka_gast_m_satz1 | [amazed] Schau dir das Licht an. Ich will nie wieder zurück in den Frachtraum. |
@@ -412,6 +426,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 ## Gäste, weiblich
 
+Stimme: Kathi (`xciokMVqDjQfqVZMjsxz`)
+
 | Kennung | Text |
 |---|---|
 | ka_gast_w_satz1 | [dreamy] Hier riecht es nach Orange. Merkst du das? |
@@ -437,6 +453,8 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 | ka_gast_w_glocke2 | [amazed] Dass ich das mal erlebe! |
 
 ## Durchsage
+
+Stimme: Corinna (`gVOibprogMfmHVVyo5r6`)
 
 | Kennung | Text |
 |---|---|
