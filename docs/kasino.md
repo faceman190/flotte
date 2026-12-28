@@ -193,6 +193,22 @@ Alle haben `t: 'ka'`.
 | | `tisch` | ganzer Tisch: `phase`, `runde`, `rest`, `dran`, `geber`, `plaetze` |
 | | `nein` | `warum`: Satz für den Spieler |
 
+## Personal, Bewegungen und Sprüche
+
+Sechs Leute arbeiten an Bord: Ruben (Markenkasse), Lorenz (Preisschalter), Falk, Jaro und Marek (Tische 1 bis 3), Bosse (Bar). Alle tragen Hauskleidung
+aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `haus_bar`, dazu Lack- und Cognacschuhe).
+
+- **Bewegungen** sind gerechnet, nicht aufgenommen: `haltung.ts` legt Arme, Hände, Kopf und Gesicht über den ruhigen Stand, `kasinoAkte.ts` beschreibt jede
+  Handlung mit wenigen Schlüsselbildern (mischen, geben, Fächer, aufdecken, auszahlen, Marke über die Finger; polieren, mixen, einschenken; tippen, zählen;
+  Schaustück prüfen und überreichen; Gebärden beim Reden). `kasinoDinge.ts` hält Karten, Marken, Glas, Shaker und Tuch in der Hand.
+- **Auslöser** stehen in `kasinoLeben.ts`: Begrüßung (neu oder schon einmal da), Warten, Kauf, Limit, jede Lage am Tisch, Gewinn und Pech, Bestellung,
+  Schaustück, Abschied, Gespräche unter dem Personal, Zurufe von Gästen, große Glocke, Durchsagen. Es redet immer nur einer, dazwischen ist Ruhe.
+- **Texte** stehen in `src/data/kasinoSprueche.ts` (392 Sätze), die Sprecherliste in `docs/voice/kasino.md` schreibt `scripts/kasino-stimmen.mjs`. Aufnahmen
+  gehören nach `asset-src/voice/kasino/<Kennung>.mp3`. Ohne Aufnahme steht der Satz still in der Sprechblase. Kein Satz drängt zum Weiterspielen.
+- **Blick durchs Terminal:** Kartentisch, Kasse und Preisschalter haben ein Fenster (`.kaF`). `kasinoBlick.ts` fährt die Kamera vor die Person, damit man sie
+  beim Spielen arbeiten sieht; was sie sagt, steht daneben (`#kaRede`).
+- **An der Bar** kann man mit E bestellen: Bosse mixt, stellt das Glas hin, noch einmal E nimmt es. Kostet nichts, alles ohne Alkohol.
+
 ## Wo was liegt
 
 | Datei | Inhalt |
@@ -205,13 +221,17 @@ Alle haben `t: 'ka'`.
 | `src/game/neon.ts` | Werkstoffe aus Bildern (Muster `bild`), Spiegelungen je Raum, ruhiges bewegtes Licht als Shader; Schalter ist der Name in `lichtraum2_feierabend.json` |
 | `src/game/neonDeko.ts` | Schirme der Automaten, goldene Schriftzüge, Hologramm der Glocke |
 | `src/game/kasinoCrew.ts` | Mannschaft: sechs feste Leute mit eigenem Gesicht und Hauskleidung; ab 15 m die einfache Figur |
+| `src/game/haltung.ts`, `kasinoAkte.ts`, `kasinoDinge.ts` | Haltung, Handlungen und Dinge in der Hand |
+| `src/game/kasinoLeben.ts`, `src/data/kasinoSprueche.ts`, `src/core/kasinoTon.ts` | wann wer was sagt, die Texte, die Wiedergabe |
+| `src/game/kasinoBlick.ts` | Kamera hinter den Terminals |
 | `src/ui/kasinoSymbole.ts` | die sechs Walzenzeichen, für Terminal, Schirme und Werbetafeln |
 | `src/models/kasinoLack.ts`, `kasinoStuecke.ts` | Lacke, Quartierstücke |
 | `asset-src/neu/feierabend/` | Blender: `fe_tex.py` (malt die Oberflächenbilder), `fe_mat.py` (Werkstoffe, Grundformen), `fe_spiel.py` (Automat, Tisch), `fe_kit.py` (Wände, Böden, Decken), `fe_einrichtung.py` (Möbel, Theken, Schaukästen), `fe_deck.py` (Plan, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
 | `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht, Bilder und Daten nach `public/assets` |
 | `scripts/kasino-quoten.mjs` | Quoten nachrechnen |
 | `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Limit, mehrere am Tisch, Aufstehen, Neustart |
-| `scripts/kasinotest.js` | Prüfhelfer im Browser |
+| `scripts/kasinotest.js`, `kasinoleben.js` | Prüfhelfer im Browser, der zweite für Personal und Sprüche |
+| `scripts/kasino-stimmen.mjs` | Sprecherliste und Zeichenzahl |
 
 Deck ändern: `fe_deck.py` anpassen, `bash ansicht.sh "A Promenade" "B Kasse"` für Vorschauen, `fe_lauf.py -- backen` für das Licht (rund 35 Minuten), dann
 `node scripts/pack-feierabend.mjs deck licht bilder daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
@@ -234,10 +254,15 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 - Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Die Karten auf den Tischen im Raum liegen still. Mitspieler sieht man stehen, nicht sitzen.
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
-- Stimmen gibt es nicht, die Geräusche sind einfache Töne.
+- Die Sprüche stehen bisher nur als Text da (Aufnahmen fehlen noch), die Geräusche sind einfache Töne.
+- Was der Geber in der Welt gibt, ist Schau: Die echten Karten zeigt das Terminal. Mitspieler sehen die Bewegungen nicht zur gleichen Zeit.
 - Die Mannschaft nutzt einen Körperbau für alle (es gibt nur einen Körper zum Gesichts-Editor). Gäste und Läufer sind die allgemeinen Stationsfiguren.
 
 ## Was geprüft ist
+
+**Personal und Sprüche (29.12.2026):** im Entwicklungsfenster Begrüßung, Warten, Gespräch, große Glocke, Kasse, Preisschalter mit Tausch, Runden an Tisch 1
+und 2, Bestellung an der Bar, Automat und Abflug ohne Fehler; `kasino-pruefung.mjs` mit 27 Prüfungen in Ordnung. Noch nicht geprüft: mit dem echten
+Spielserver, zu zweit am Tisch, auf schwächeren Rechnern.
 
 **Dritte Fassung (27.12.2026):** im Entwicklungsfenster alle Räume angesehen, alle 15 Automaten, 3 Tische und 5 Schalter zu Fuß erreichbar
 (Flächensuche ab der Schleuse), an Kasse, Automat, Tisch und Preisschalter gespielt (`KT.probe()`), `kasino-pruefung.mjs` mit 27 Prüfungen in Ordnung,

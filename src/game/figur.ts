@@ -276,6 +276,8 @@ export class Figur {
       };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
     }
+    // aufgekrempelte Ärmel der Hauskleidung: Der Unterarm nimmt den Hautton an wie die Hände
+    if (gesicht && !Array.isArray(mat) && mat.name === 'ka_haut') { const m1 = mat.clone(); eigen.push(m1); hautShader(m1, this.uHaut); mat = m1; }
     if (ton) {      // eingefärbtes Kleidungsstück: eigenes Material, Bilder bleiben geteilt
       const ein = (m0: THREE.Material) => { const m1 = m0.clone() as THREE.MeshStandardMaterial; m1.color.multiply(new THREE.Color().setRGB(ton[0], ton[1], ton[2])); eigen.push(m1); return m1; };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);

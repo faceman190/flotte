@@ -38,6 +38,9 @@ const KOERPER = [
 ];
 const FARBE = { overall: 2048, weste: 2048, handschuh: 2048, helm: 1024, stiefel: 1024, rucksack: 2048 };
 
+// Hauskleidung der „Feierabend“: aus asset-src/neu/kasinokleidung (k_glb.mjs), nicht aus dem Paket
+const HAUS = { haus_geber: 'overall', haus_kasse: 'overall', haus_bar: 'overall', schuh_lack: 'stiefel', schuh_cognac: 'stiefel' };
+
 async function zerlegen(file, netze, farbe) {
   const doc = await io.read(path.join(SRC, file));
   let n = 0;
@@ -80,7 +83,7 @@ if (fs.existsSync(path.join(SRC, 'spiel.json'))) {
   // Liste der Teile fürs Spiel (Platz je Teil, verdeckte Körperbereiche): src/data/figurTeile.ts
   fs.writeFileSync(path.join(ROOT, 'src', 'data', 'figurTeile.ts'), '// Erzeugt von scripts/build-figuren.mjs aus spiel.json des Pakets „Spielcharakter“ – nicht von Hand ändern.\n'
     + '// teile: Platz je Ausrüstungsteil · verdeckt: je Platz die Knochen (Ausdruck), deren Körperflächen unter dem Teil ausgeblendet werden\n'
-    + 'export const FIGUR_TEILE = ' + JSON.stringify({ teile: Object.fromEntries(spiel.ausruestung.map(a => [a.id, a.slot])), verdeckt: spiel.verdeckt }, null, 2) + ' as const;\n');
+    + 'export const FIGUR_TEILE = ' + JSON.stringify({ teile: { ...Object.fromEntries(spiel.ausruestung.map(a => [a.id, a.slot])), ...HAUS }, verdeckt: spiel.verdeckt }, null, 2) + ' as const;\n');
 } else console.log('Paket fehlt (' + SRC + ') – es wird nur aus asset-src/glb/lazy neu gepackt.');
 
 // ---------- packen und in die Paketliste eintragen ----------

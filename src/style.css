@@ -868,19 +868,30 @@ body.cockpit #ctrlP{bottom:auto;top:64px;transform-origin:top left;opacity:.82}
 .tm .kaA .lb{color:#c7b49a}
 .kaG{display:grid;grid-template-columns:86px minmax(0,1fr) 58px 92px;align-items:center;gap:8px;min-height:33px;border-bottom:1px solid var(--tl);padding:0 6px}
 .kaG.sel{background:rgba(220,174,105,.16);box-shadow:inset 3px 0 0 #dcae69}.kaG>span:first-child{display:flex}.kaG>span:first-child svg{background:#efe5d2;border-radius:3px;margin-right:2px}.kaG b{color:#ecc78d;text-align:right;font-weight:600}.kaG .dim{text-align:right;font-size:13px}
-.tm.ka .pn.ktF{background:radial-gradient(ellipse at 50% 10%,#14544d 0,#0b332f 52%,#061d1b 100%);box-shadow:inset 0 0 0 10px #1c1212,inset 0 0 0 12px #c08a48,inset 0 0 46px 14px rgba(0,0,0,.5);padding:28px 30px 26px;justify-content:space-between;gap:10px}
-.ktG{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:158px}.tm .ktG .lb{color:#c5d9d2}.tm .ktG .lb b{color:#fff;font-size:18px}
-.ktS{align-self:center;font:700 28px var(--fh);letter-spacing:.1em;text-transform:uppercase;color:#d8b479;opacity:.75;padding-top:36px}
-.ktK{display:flex;justify-content:center;min-height:118px}.ktK .kk+.kk{margin-left:-34px}.ktG .kk+.kk{margin-left:8px}
+.tm.ka .pn.ktF{background:radial-gradient(ellipse at 50% 10%,#14544d 0,#0b332f 52%,#061d1b 100%);box-shadow:inset 0 0 0 10px #1c1212,inset 0 0 0 12px #c08a48,inset 0 0 46px 14px rgba(0,0,0,.5);padding:24px 28px 22px;gap:12px}
+.ktG{position:absolute;left:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px 14px 14px;background:rgba(8,26,24,.72)}.tm .ktG .lb{color:#c5d9d2}.tm .ktG .lb b{color:#fff;font-size:18px}
+.ktK{display:flex;justify-content:center;min-height:118px}.ktK .kk+.kk{margin-left:-34px}.ktG .kk+.kk{margin-left:-30px}.ktG .kk+.kk:nth-child(2){margin-left:6px}
 .kk{position:relative;flex:none;width:80px;height:116px;border-radius:8px;background:linear-gradient(160deg,#fffdf7,#ece5d6);color:#16110f;box-shadow:0 0 0 1px rgba(60,40,20,.4),-2px 4px 12px rgba(0,0,0,.5);animation:kkAuf .26s cubic-bezier(.2,.8,.3,1) both}
 .kk.rot{color:#a5152a}.kk b{position:absolute;left:7px;top:5px;font:700 23px/1 Rajdhani,var(--fh)}.kk i{position:absolute;left:8px;top:28px;font:17px/1 serif}.kk em{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:normal 46px/1 serif}
 .kk.zu{background:repeating-linear-gradient(45deg,#4d101c 0 5px,#6b1a2a 5px 10px);box-shadow:inset 0 0 0 4px #efe5d2,inset 0 0 0 5px #c08a48,-2px 4px 12px rgba(0,0,0,.5)}
 @keyframes kkAuf{from{opacity:0;transform:translate(60px,-60px) rotate(9deg)}to{opacity:1;transform:none}}
-.ktR{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1;align-items:end}
-.ktP{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid rgba(216,180,121,.30);border-radius:12px;min-height:232px;justify-content:flex-end}
+.ktR{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.ktP{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid rgba(216,180,121,.30);border-radius:12px;min-height:206px;justify-content:flex-end}
 .ktP.ich{border-color:rgba(236,199,141,.75);background:rgba(255,240,215,.05)}.ktP.dran{border-color:#f0cf96;box-shadow:inset 0 0 0 1px #f0cf96}.tm .ktP.leer{justify-content:center}.tm .ktP.leer .lb{color:rgba(216,205,185,.42)}
 .tm .ktP p{color:#e6ede8;text-align:center}.tm .ktP small{display:inline;margin-left:6px;color:#b4c9c1}
 .tm .ktW{min-height:26px}.tm .ktW b{font-size:20px;color:#fff}.tm .ktW span{margin-left:8px;font:600 17px var(--fh);letter-spacing:.04em;text-transform:uppercase}
 .tm .ktN b{color:#fff;font-weight:600}.tm .ktE{display:flex;align-items:center;gap:7px;min-height:26px}.ktE i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c23a50,#7a1525);box-shadow:inset 0 0 0 3px rgba(255,245,225,.7),0 1px 3px rgba(0,0,0,.6)}
 .ktB{display:flex;align-items:center;gap:10px;min-height:56px}.tm .ktB p{margin-right:auto;font-size:17px;color:#e6ede8}.tm .ktB button{min-width:76px;min-height:52px;font-size:19px}.tm.ka .ktB button:not(.pri){background:rgba(10,8,8,.55);box-shadow:inset 0 0 0 1px rgba(216,180,121,.5)}
 @media (prefers-reduced-motion:reduce){.kaW.treffer,.kk{animation:none}}
+/* Fenster im Terminal: Dahinter sieht man die Person am Tisch, an der Kasse und am Preisschalter arbeiten (game/kasinoBlick.ts) */
+#dock:has(.kaF){background:radial-gradient(ellipse at 50% 45%,rgba(5,3,4,0) 45%,rgba(5,3,4,.5))}
+.tm.ka:has(.kaF){background:none;box-shadow:none}.tm.ka:has(.kaF)::before{display:none}.tm.ka:has(.kaF) .tmF{display:none}
+.tm.ka:has(.kaF) .tmH{padding:12px 20px;background:linear-gradient(170deg,rgba(38,20,24,.97),rgba(14,11,12,.98));box-shadow:inset 0 2px 0 #dcae69,inset 0 0 0 1px rgba(220,174,105,.2)}
+.kaS2{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}.kaS2>.pn{flex:none}
+.kaF{position:relative;flex:1 1 0;min-height:150px;box-shadow:inset 0 0 0 1px rgba(251,230,189,.32),inset 0 0 0 5px rgba(20,12,12,.5),inset 0 0 0 6px rgba(192,138,72,.75)}
+.tm .kaBi{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding-top:6px;border-top:1px solid var(--tl)}.kaBi b{color:var(--th);font-weight:600}
+/* was Geber, Kasse und Gäste sagen, solange das Terminal die Sprechblase verdeckt */
+#kaRede{position:fixed;left:50%;bottom:34px;transform:translate(-50%,10px);z-index:80;display:flex;align-items:baseline;gap:14px;max-width:min(1100px,86vw);padding:12px 22px;background:rgba(9,13,17,.94);border-left:2px solid #d6b478;color:#eef2f4;font-size:19px;line-height:1.35;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s}
+#kaRede.an{opacity:1;transform:translate(-50%,0)}
+#kaRede.imF{transform:translateY(8px);box-sizing:border-box;flex-direction:column;gap:3px;padding:10px 16px 11px;font-size:18px;background:rgba(14,10,11,.86)}#kaRede.imF.an{transform:none}
+#kaRede b{color:#e2c48c;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:15px}

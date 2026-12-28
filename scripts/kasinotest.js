@@ -46,3 +46,22 @@ KT.schiff = async (x, y, z, tx = 0, ty = 12, tz = 0) => {
   let i = document.getElementById('ktBild'); if (!i) { i = document.createElement('img'); i.id = 'ktBild'; i.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99999;background:#000'; document.body.appendChild(i); }
   i.src = DT.E.renderBild(1920, 1080); return DT.errs.length;
 };
+// await KT.film('ka_t1', K => K.mischen(), [1, 2, 3], { v: [0.6, 1.5, 1.6], z: [0, 1.05, 0.35], f: 34, w: 480, h: 420 })
+//   Bilder einer Bewegung zu den Zeiten (Sekunden) nebeneinander. v / z: Kamera und Blickpunkt im Raum der Figur (+x ihre linke Seite, +z nach vorn).
+KT.film = async (tab, akt, zeiten, o = {}) => {
+  const C = await KT.modul('/src/game/kasinoCrew.ts'), E = DT.E, c = C.crewTest.crew().find(x => x.tab === tab), p = c.alt.position; DT.hide(); document.getElementById('ktBild')?.remove();
+  const gx = o.gast ? c.halter.localToWorld(E.camera.position.clone().set(...o.gast)) : c.halter.localToWorld(E.camera.position.clone().set(0, 1.6, 2.2)); const l = c.halter.parent.worldToLocal(gx.clone());
+  const R = E.renderer.render, schritt = dt => C.kasinoCrewUpdate(dt, l.x, l.z);
+  for (let i = 0; i < 400 && !(c.fig.haltung && c.fig.model?.visible); i++) { schritt(0.016); await KT.warte(15); }
+  const h = c.fig.haltung; if (!h) return 'nicht geladen'; for (let i = 0; i < 20; i++) schritt(0.03);
+  const a = akt(C.crewTest.K, C.crewTest.K.PLATZ[c.m.rolle === 'geber' ? 'tisch' : c.m.rolle]); h.spiele(a); if (o.sprich) h.sprich(o.sprich, 6);
+  const cam = E.camera.clone(), W = o.w || 480, H = o.h || 420, n = Math.min(zeiten.length, o.n || 4), cv = document.createElement('canvas'); cv.width = W * n; cv.height = H * Math.ceil(zeiten.length / n); const g = cv.getContext('2d');
+  cam.fov = o.f || 34; cam.near = 0.05; const rs = E.renderer.domElement; cam.aspect = rs.width / rs.height; cam.updateProjectionMatrix(); let t = 0;
+  for (const [i, z] of zeiten.entries()) {
+    while (t < z - 1e-6) { const dt = Math.min(1 / 60, z - t); schritt(dt); t += dt; }
+    c.halter.updateMatrixWorld(true); cam.position.copy(c.halter.localToWorld(cam.position.clone().set(...(o.v || [0.5, 1.6, 1.7])))); cam.up.set(0, 1, 0); cam.lookAt(c.halter.localToWorld(E.camera.position.clone().set(...(o.z || [0, 1.15, 0.2])))); cam.updateMatrixWorld(true);
+    E.renderer.setRenderTarget(null); R.call(E.renderer, E.scene, cam); const s = Math.min(rs.width / W, rs.height / H); g.drawImage(rs, (rs.width - W * s) / 2, (rs.height - H * s) / 2, W * s, H * s, (i % n) * W, Math.floor(i / n) * H, W, H); g.fillStyle = '#fff'; g.font = '18px sans-serif'; g.fillText(a.n + ' ' + z, (i % n) * W + 8, Math.floor(i / n) * H + 22);
+  }
+  let b = document.getElementById('ktBild'); if (!b) { b = document.createElement('img'); b.id = 'ktBild'; b.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99999;background:#000'; document.body.appendChild(b); }
+  b.src = cv.toDataURL('image/jpeg', 0.9); return h.handOrt('r').map(x => +x.toFixed(3));
+};

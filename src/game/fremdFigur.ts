@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mannyBase, mountGun, newGun, weaponKind, type GunState } from './mannyAvatar';
 import { Figur, neuesSkelett, halterTiefe, traegtRucksack, type Tracht } from './figur';
+import type { Haltung } from './haltung';
 import { makeLyraGun, driveLyraGun, type LyraGun, type LyraKind } from './lyraGuns';
 
 // =====================================================================================
@@ -40,6 +41,10 @@ export class FremdFigur {
   /** Skelett mit Körper und Teilen (null, solange es lädt) */
   get model(): THREE.Object3D | null { return this.anim?.model || null; }
 
+  /** eigene Handbewegungen über den Grundbewegungen (haltung.ts): wird mit dem frischen Skelett gebaut und nach dem Animator gerufen */
+  mitHaltung: ((sk: THREE.Object3D) => Haltung) | null = null;
+  haltung: Haltung | null = null;
+
   private start() {
     if (this.loading) return;
     const base = mannyBase(); if (!base) return;      // Bewegungssatz noch nicht da: im nächsten Bild wieder
@@ -47,6 +52,7 @@ export class FremdFigur {
     neuesSkelett().then(sk => {
       if (this.gone || !sk) return;
       sk.traverse(o => { o.userData.sh = false; o.userData.shared = true; });
+      if (this.mitHaltung) this.haltung = this.mitHaltung(sk);      // vor dem Animator: braucht die Ruhehaltung
       this.anim = base.spawn(sk);
       this.fig = new Figur(sk); this.fig.vorwaermen = true;
       this.fig.onChange = () => { this.onDress?.(sk); };
@@ -91,6 +97,7 @@ export class FremdFigur {
     const room = holder.parent;
     if (room) room.updateWorldMatrix(true, false);
     holder.updateMatrixWorld(true);
+    if (this.haltung) { this.haltung.schritt(dtc); holder.updateMatrixWorld(true); }
     an.finalize(dtc, { space: room ? room.matrixWorld : null, ground: d.ground || null, baseY: d.y });
     return true;
   }

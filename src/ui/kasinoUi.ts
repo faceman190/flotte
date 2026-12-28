@@ -16,6 +16,8 @@ import { showModel, showShip, hideShip } from './shipPreview';
 import { showItem, hideItem } from './teilPreview';
 import { symbolSvg } from './kasinoSymbole';
 import { neonFest } from '../game/neon';
+import { BLICK } from '../game/kasinoBlick';
+import { REDE, lebenOffen, lebenZu, lebenKauf, lebenPreis, lebenNein, lebenAuto, lebenTisch, lebenZuwenig } from '../game/kasinoLeben';
 import { MARKE_CR, TAGESLIMIT, UEBUNG, WALZE, AUTO_EINSATZ, AUTO_DREI, AUTO_ZWEI, autoQuote, TISCH_EINSATZ, TISCH_VORTEIL, FAUST_VORTEIL, PREISE, SYMBOLE } from '../../server/kasinoRegeln.mjs';
 
 export type KaTab = 'ka_kasse' | 'ka_auto' | 'ka_tisch' | 'ka_preise';
@@ -37,16 +39,30 @@ const uebungBox = () => !KA.stand?.uebung ? '' : `<div class="box"><p class="lb 
 // ---------- Öffnen, Schließen, Pflege ----------
 let gefragt = 0;
 export function kaAuf(t: KaTab, sub?: string) {
-  offen = t; if (sub) tisch = sub; gefragt = performance.now();
-  kasinoPflege();
+  offen = t; if (sub) tisch = sub; gefragt = performance.now(); BLICK.tab = t === 'ka_auto' ? '' : t === 'ka_tisch' ? 'ka_' + tisch : t; BLICK.fenster = null;
+  kasinoPflege(); lebenOffen(t, tisch);
   wunsch({ a: 'stand' });
   if (t === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });
 }
 export function kaZu() {
+  lebenZu(); redeZeile();
   if (offen === 'ka_tisch') { wunsch({ a: 'auf' }); KA.tisch = null; }
-  offen = null; zug = null; hideShip(); hideItem();
+  offen = null; zug = null; BLICK.tab = ''; hideShip(); hideItem();
+}
+// Fenster im Terminal (.kaF): Dahinter steht die Person, die Kamera richtet sich danach aus
+function fenster() { const r = document.querySelector('#dockCard .kaF')?.getBoundingClientRect(); BLICK.fenster = offen && r && r.height > 60 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }
+addEventListener('resize', fenster);
+// Was Geber, Kasse oder Gäste sagen, während das Terminal die Sprechblase verdeckt: eine Zeile am oberen Rand
+function redeZeile() {
+  let e = document.getElementById('kaRede'); const an = !!offen && REDE.bis > performance.now();
+  if (!e) { if (!an) return; e = document.createElement('div'); e.id = 'kaRede'; document.body.appendChild(e); }
+  if (an) { const h = `<b>${esc(REDE.name)}</b><span>„${esc(REDE.text)}“</span>`; if (e.innerHTML !== h) e.innerHTML = h; }
+  // Mit Fenster steht der Satz rechts neben der Person (am Tisch liegen links die Karten der Bank). Am Preisschalter ist es dafür zu schmal: dort links davor
+  const f = BLICK.fenster; if (an && f) { const eng = offen === 'ka_preise', b = eng ? 340 : f.w * 0.31; Object.assign(e.style, eng ? { left: `${f.x - b - 30}px`, top: `${f.y + 16}px`, bottom: 'auto', width: `${b}px` } : { left: `${f.x + f.w - b - 20}px`, top: 'auto', bottom: `${innerHeight - f.y - f.h + 14}px`, width: `${b}px` }); } else if (an) e.removeAttribute('style');
+  if (an) e.classList.toggle('imF', !!f); e.classList.toggle('an', an);
 }
 setInterval(() => {
+  redeZeile();
   if (!offen) return;
   if (kasinoPflege() && offen === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });      // Verbindung weg oder wieder da: am selben Tisch neu hinsetzen
   // Noch kein Stand: Der Server lehnt ab, solange er nicht weiß, dass man an Bord ist (kurz nach dem Laden oder einer Trennung). Dann nachfragen
@@ -57,27 +73,28 @@ setInterval(() => {
 // Mehrere Meldungen kurz hintereinander (Tisch und Stand) ergeben ein Bild
 let bald = 0;
 const neuZeichnen = (ms = 0) => { if (ms) { setTimeout(() => { if (offen) kaUi.malen(); }, ms); return; } if (!bald) bald = window.setTimeout(() => { bald = 0; if (offen) kaUi.malen(); }, 0); };
+kasinoHooks.gekauft = lebenKauf; kasinoHooks.preis = lebenPreis; kasinoHooks.nein = lebenNein; kasinoHooks.tisch = lebenTisch;
 kasinoHooks.neu = () => { if (offen) { tischToene(); neuZeichnen(); } };
 
 // ---------- Kasse ----------
 function vKasse(): View {
   const s = KA.stand;
   if (!s) return warten();
-  if (s.uebung) return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="pn"><h3>Üben kostet nichts</h3><p>${kasinoNet.online()
+  if (s.uebung) return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Üben kostet nichts</h3><p>${kasinoNet.online()
     ? 'Echte Marken gibt es nur mit Pilotenkonto. Der Server führt den Markenstand, damit niemand ihn fälschen kann, und dafür muss er dich wiedererkennen. Ein Konto ist kostenlos: Hauptmenü, „Mehrspieler“.'
     : 'Echte Marken gibt es nur mit Verbindung zum Server. Er führt den Markenstand, damit niemand ihn fälschen kann.'}</p>
     <p>An den Automaten und Kartentischen kannst du trotzdem spielen. Du bekommst ${UEBUNG} Übungsmarken und füllst sie auf, so oft du willst. Regeln und Chancen sind dieselben.</p>
     <div class="tiles"><div><p class="lb">Übungsmarken</p><b class="mo">${fmtN(s.m)}</b></div><div><p class="lb">Wert</p><b class="mo">keiner</b></div><div><p class="lb">Gespeichert</p><b class="mo">nein</b></div></div>
-    <div class="act"><button class="pri big" data-a="kafrisch" ${s.m < UEBUNG ? '' : 'disabled'}><span>Übungsmarken auffüllen</span><span class="mo">auf ${UEBUNG}</span></button></div></section>${regelnKasse()}` };
+    <div class="act"><button class="pri big" data-a="kafrisch" ${s.m < UEBUNG ? '' : 'disabled'}><span>Übungsmarken auffüllen</span><span class="mo">auf ${UEBUNG}</span></button></div></div></section>${regelnKasse()}` };
   const kann = Math.min(s.rest, Math.floor(P.credits / MARKE_CR));
   const st = [10, 20, 50, 100].filter(n => n < s.rest);
-  return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="pn"><h3>Marken kaufen</h3><p>Eine Marke kostet ${MARKE_CR} Credits. Damit spielst du an Bord, oder du tauschst sie am Preisschalter gleich gegen ein Schaustück.</p>
+  return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Marken kaufen</h3><p>Eine Marke kostet ${MARKE_CR} Credits. Damit spielst du an Bord, oder du tauschst sie am Preisschalter gleich gegen ein Schaustück.</p>
     <div class="tiles"><div><p class="lb">Deine Marken</p><b class="mo">${fmtN(s.m)}</b></div><div><p class="lb">Heute gekauft</p><b class="mo">${s.heute} von ${TAGESLIMIT}</b></div><div><p class="lb">Heute noch</p><b class="mo">${s.rest}</b></div></div>
     <div class="br wide"><i style="width:${Math.round(s.heute / TAGESLIMIT * 100)}%"></i></div>
     ${s.rest ? `<div class="kaK">${[...st, s.rest].map(n => `<button data-a="kakauf" data-n="${n}" ${n <= kann ? '' : 'disabled'}><b>${n}</b><span>${n === s.rest ? 'der Rest für heute' : 'Marken'}</span><span class="mo">${fmtN(n * MARKE_CR)} Cr</span></button>`).join('')}</div>
       ${kann < st[0] ? '<p class="dn">Dafür reichen deine Credits nicht.</p>' : ''}`
       : '<div class="box"><p class="lb acc">Schluss für heute</p><p>Mehr als ' + TAGESLIMIT + ' Marken gibt die Kasse je Pilot und Tag nicht aus. Um Mitternacht (deutsche Zeit) geht es weiter. Marken, die du noch hast, kannst du weiter benutzen.</p></div>'}
-    <h3>Deine Bilanz</h3><div>${line('Runden gespielt', fmtN(s.z.n))}${line('Marken gesetzt', fmtN(s.z.e))}${line('Marken zurückbekommen', fmtN(s.z.g))}${line('Unterm Strich', `${s.z.g - s.z.e > 0 ? '+' : s.z.g < s.z.e ? '−' : ''}${fmtN(Math.abs(s.z.g - s.z.e))}`, s.z.g >= s.z.e ? '' : 'dn')}</div></section>${regelnKasse()}` };
+    <p class="kaBi"><span class="lb">Deine Bilanz</span><span>Runden <b class="mo">${fmtN(s.z.n)}</b></span><span>gesetzt <b class="mo">${fmtN(s.z.e)}</b></span><span>zurück <b class="mo">${fmtN(s.z.g)}</b></span><span>unterm Strich <b class="mo ${s.z.g >= s.z.e ? '' : 'dn'}">${s.z.g - s.z.e > 0 ? '+' : s.z.g < s.z.e ? '−' : ''}${fmtN(Math.abs(s.z.g - s.z.e))}</b></span></p></div></section>${regelnKasse()}` };
 }
 const regelnKasse = () => `<aside class="pn deep"><p class="lb">Hausordnung</p><div>${line('Kurs', `1 Marke = ${MARKE_CR} Cr`)}${line('Je Pilot und Tag', `${TAGESLIMIT} Marken`)}${line('Marken zurück in Credits', 'nie')}${line('Echtes Geld', 'nirgends')}</div>
   <div class="box"><p class="lb acc">Ehrlich gesagt</p><p>Auf Dauer behält das Haus etwas: am Automaten rund ${Math.round((1 - QUOTE.quote) * 100)} von 100 gesetzten Marken, am Kartentisch bei klugem Spiel rund eine. Spiel, weil es Spaß macht, nicht um reicher zu werden.</p></div>
@@ -131,6 +148,7 @@ function walzen() {
   if (zug.steht >= 3 && zug.ziel) {
     const z = zug.ziel; stehen = z.felder.slice(); letzt = z; zug = null;
     if (KA.stand) KA.stand.m = z.m;
+    lebenAuto(z.wert);
     if (z.wert > 1) neonFest(z.wert >= 30 ? 1 : 0.4);      // das Deck leuchtet mit
     if (z.wert >= 30) { for (let i = 0; i < 6; i++) setTimeout(() => snd(1245, 1.1, 'sine', 0.05, -8), i * 330); }
     else if (z.wert > 1) { snd(988, 0.5, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.7, 'sine', 0.05, -6), 160); }
@@ -213,8 +231,8 @@ function vTisch(): View {
   else if (T.phase === 'spiel') unten = `<p>${T.dran >= 0 ? `${esc(T.plaetze[T.dran]?.n || 'Jemand')} ist dran. Noch ${uhr} s.` : 'Der Geber teilt aus.'}${me.e ? '' : ' Du bist in der nächsten Runde dabei.'}</p>`;
   else if (T.phase === 'ende') unten = !zeigt ? '<p>Der Geber deckt auf …</p>' : gast ? '<p>Gleich kommt die nächste Runde.</p>' : `<p>Nächste Runde: Einsatz</p>${setz}`;
   else unten = me.e ? `<p>Dein Einsatz liegt.${T.rest ? ` Karten in ${uhr} s, oder sobald alle gesetzt haben.` : ''}</p>` : `<p>${T.rest ? `Noch ${uhr} s. ` : ''}Dein Einsatz</p>${setz}`;
-  return { k: kopf(!zeigt && alteMarken !== null ? alteMarken : s.m), cols: 'minmax(0,1fr) 400px', h: `<section class="pn flush ktF"><div class="ktG"><p class="lb">Geber${T.gw ? ` · <b class="mo">${zeigt ? T.gw : ''}</b>` : ''}</p><div class="ktK">${geber || '<span class="ktS">Siebzehn und Vier zahlt 3 zu 2</span>'}</div></div>
-    <div class="ktR">${T.plaetze.map(platz).join('')}</div><div class="ktB">${unten}</div></section>${regeln}` };
+  return { k: kopf(!zeigt && alteMarken !== null ? alteMarken : s.m), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF">${geber ? `<div class="ktG"><p class="lb">Geber${T.gw ? ` · <b class="mo">${zeigt ? T.gw : ''}</b>` : ''}</p><div class="ktK">${geber}</div></div>` : ''}</div>
+    <div class="pn flush ktF"><div class="ktR">${T.plaetze.map(platz).join('')}</div><div class="ktB">${unten}</div></div></section>${regeln}` };
 }
 
 // ---------- Preisschalter ----------
@@ -229,14 +247,15 @@ function vPreise(): View {
   h += `<section class="pn deep flush"><div class="prev"><canvas id="kaBild" width="900" height="420"></canvas></div><div class="pd"><div class="pt"><h2>${p.n}</h2><p class="lb">${ART_N[p.art]}</p></div><p>${p.d}</p>
     ${p.art === 'lack' ? `<p class="hint">${kLackPasst(P.cls) ? `So sähe deine ${esc(P.shipName)} aus.` : `Gezeigt an der ${SHIPS.milan.n}. Für die ${SHIPS[P.cls].n} gibt es diesen Lack noch nicht.`} Auftragen und wieder abnehmen kostet nichts.</p>` : p.art === 'quartier' && !P.quartier ? '<p class="hint">Du hast noch kein Quartier. Auf der Bastion kannst du eins mieten; das Stück wartet dort auf dich.</p>' : ''}</div></section>`;
   const fehlt = p.p - s.m;
-  h += `<aside class="pn"><p class="lb">Tausch</p><div>${line('Preis', marken(p.p))}${line(s.uebung ? 'Übungsmarken' : 'Du hast', marken(s.m), s.m >= p.p ? '' : 'dn')}${!da && !s.uebung ? line('Danach', s.m >= p.p ? marken(s.m - p.p) : `es fehlen ${marken(fehlt)}`, s.m >= p.p ? '' : 'dn') : ''}${line('Entspricht', `${fmtN(p.p * MARKE_CR)} Cr`)}</div>
+  h += `<section class="kaS2"><div class="kaF"></div><aside class="pn"><p class="lb">Tausch</p><div>${line('Preis', marken(p.p))}${line(s.uebung ? 'Übungsmarken' : 'Du hast', marken(s.m), s.m >= p.p ? '' : 'dn')}${!da && !s.uebung ? line('Danach', s.m >= p.p ? marken(s.m - p.p) : `es fehlen ${marken(fehlt)}`, s.m >= p.p ? '' : 'dn') : ''}${line('Entspricht', `${fmtN(p.p * MARKE_CR)} Cr`)}</div>
     ${s.uebung ? '<div class="box"><p class="lb acc">Nur für echte Marken</p><p>Mit Übungsmarken gibt es keine Schaustücke. Dafür brauchst du ein Pilotenkonto und eine Verbindung.</p></div>'
       : da ? '' : `<div class="box"><p class="lb acc">Auch ohne Glück</p><p>${p.p <= TAGESLIMIT ? 'Dafür reicht ein einziger Tag an der Kasse, ganz ohne Spiel.' : `Ganz ohne Spiel dauert das ${Math.ceil(p.p / TAGESLIMIT)} Tage an der Kasse. Marken verfallen nicht.`}</p></div>`}
     <div class="act">${da ? (p.art === 'kleid' && !kleidDa(p.id) ? `<button class="pri big" data-a="kakleid" data-k="${p.id}"><span>Noch einmal ausgeben</span><span class="mo">kostenlos</span></button>` : '<button class="pri big" disabled><span>Gehört dir</span></button>')
-      : `<button class="pri big" data-a="kapreis" data-k="${p.id}" ${s.uebung || fehlt > 0 ? 'disabled' : ''}><span>Eintauschen</span><span class="mo">${marken(p.p)}</span></button>`}</div></aside>`;
+      : `<button class="pri big" data-a="kapreis" data-k="${p.id}" ${s.uebung || fehlt > 0 ? 'disabled' : ''}><span>Eintauschen</span><span class="mo">${marken(p.p)}</span></button>`}</div></aside></section>`;
   return { k: kopf(), cols: '330px minmax(0,1fr) 340px', h };
 }
 export function kaNach() {      // nach dem Zeichnen: Vorschau am Preisschalter, laufende Walzen
+  fenster();
   if (offen === 'ka_auto' && zug) { cancelAnimationFrame(raf); raf = requestAnimationFrame(walzen); }
   if (offen !== 'ka_preise') { hideShip(); hideItem(); return; }
   const p = PREISE.find((x: any) => x.id === wahl) || PREISE[0], cv = document.getElementById('kaBild') as HTMLCanvasElement | null; if (!cv) return;
@@ -258,7 +277,7 @@ export function kaKlick(a: string, k: string, n: number): string {
   if (a === 'kakarte') wunsch({ a: 'karte' });
   if (a === 'kahalt') wunsch({ a: 'halt' });
   if (a === 'kadoppelt') wunsch({ a: 'doppelt' });
-  if (a === 'kawahl') { wahl = k; snd(700, 0.04, 'sine', 0.025, 200); }
+  if (a === 'kawahl') { if (k !== wahl && KA.stand && !KA.stand.uebung && !hat(k) && KA.stand.m < (PREISE.find(p => p.id === k)?.p || 0)) lebenZuwenig(); wahl = k; snd(700, 0.04, 'sine', 0.025, 200); }
   if (a === 'kapreis') wunsch({ a: 'preis', id: k });
   if (a === 'kakleid') return ausgeben(k);
   return '';

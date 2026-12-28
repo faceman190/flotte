@@ -32,6 +32,7 @@ export const kasinoHooks = {
   neu: () => {},                                 // Stand oder Tisch hat sich geändert
   zug: (_z: KZug) => {},                         // Ergebnis des Automaten
   text: (_t: string, _gut: boolean) => {},       // Meldung für den Spieler
+  gekauft: (_n: number) => {}, preis: () => {}, nein: (_warum: string) => {}, tisch: () => {},      // für die Leute an Kasse und Tisch (kasinoLeben.ts)
 };
 
 // ---------- Übungsspiel im Browser ----------
@@ -68,15 +69,16 @@ export function empfang(m: any) {
   if (m.a === 'stand') {
     KA.stand = { m: +m.m || 0, heute: +m.heute || 0, rest: +m.rest || 0, cr: +m.cr || 0, uebung: !!m.uebung, st: Array.isArray(m.st) ? m.st : [], z: m.z || { n: 0, e: 0, g: 0 } };
     if (!KA.stand.uebung) abgleich(KA.stand);
+    if (m.gekauft) kasinoHooks.gekauft(+m.gekauft);
     if (m.gekauft) kasinoHooks.text(`${m.gekauft} Marken für ${(m.gekauft * MARKE_CR).toLocaleString('de-DE')} Credits.`, true);
     if (m.neu && PREIS[m.neu]) {
-      const p = PREIS[m.neu];
+      const p = PREIS[m.neu]; kasinoHooks.preis();
       const wo = p.art === 'kleid' ? ausgeben(p.id) : p.art === 'lack' ? 'Du trägst ihn an jedem Hangar-Terminal kostenlos auf.' : P.quartier ? 'Das Stück steht ab jetzt in deinem Quartier.' : 'Sobald du ein Quartier auf der Bastion hast, steht das Stück dort.';
       kasinoHooks.text(`${p.n} gehört dir. ${wo}`, true);
     }
-  } else if (m.a === 'tisch') KA.tisch = m.plaetze?.some((s: KPlatz | null) => s?.ich && !s.weg) ? { ...m, t: performance.now() } : null;
+  } else if (m.a === 'tisch') { KA.tisch = m.plaetze?.some((s: KPlatz | null) => s?.ich && !s.weg) ? { ...m, t: performance.now() } : null; kasinoHooks.tisch(); }
   else if (m.a === 'auto') { if (KA.stand) KA.stand.z = { n: KA.stand.z.n + 1, e: KA.stand.z.e + m.e, g: KA.stand.z.g + m.zahl }; kasinoHooks.zug(m); return; }
-  else if (m.a === 'nein') { if (KA.stand) kasinoHooks.text(String(m.warum || ''), false); }      // ohne Stand fragt die Oberfläche gleich noch einmal
+  else if (m.a === 'nein') { if (KA.stand) { kasinoHooks.nein(String(m.warum || '')); kasinoHooks.text(String(m.warum || ''), false); } }      // ohne Stand fragt die Oberfläche gleich noch einmal
   kasinoHooks.neu();
 }
 // Credits nachziehen und die eigenen Schaustücke in den Spielstand übernehmen (dort braucht sie der Hangar und das Quartier, auch ohne Verbindung)

@@ -1,0 +1,1 @@
+import fs from 'fs'; for(const f of process.argv.slice(2)){const b=fs.readFileSync(f); const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString()); console.log(f.split('/').pop(), j.nodes.length, (j.animations||[]).map(a=>a.name).join(' ').slice(0,900));}

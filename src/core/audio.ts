@@ -218,6 +218,14 @@ export async function voice(id: string, radioFx = false): Promise<number> {
 // Es läuft höchstens ein Ruf zur Zeit. fx: 'funk' = Bordfunk, 'robo' = metallisch (Ringmodulation und kurzer Kammhall).
 // vol: 0..1 (etwa nach Entfernung). Liefert true, wenn der Ruf startet.
 let bk: { src: AudioBufferSourceNode; g: GainNode; osc?: OscillatorNode } | null = null;
+/** Tonkontext für eigene Klänge (kasinoTon.ts) */
+export const audioCtx = () => ctx();
+/** Länge einer schon geladenen Aufnahme ohne Vorlauf in Sekunden, 0 = nicht geladen */
+export const rufDauer = (id: string) => { const b = BUF['v_' + id]; return b ? b.duration - (TRIM['v_' + id]?.[0] || 0) : 0; };
+// Lautstärke des laufenden Rufs für die Mundbewegung (haltung.ts): Messpunkt vor dem Regler, damit Entfernung und Einstellung nichts ändern
+let messer: AnalyserNode | null = null; const messDaten = new Float32Array(512);
+export function rufPegel() { if (!bk || !messer) return -1; messer.getFloatTimeDomainData(messDaten); let s = 0; for (const x of messDaten) s += x * x; return Math.min(1, Math.sqrt(s / 512) * 5); }
+export const rufLaeuft = () => !!bk || !!vo;
 export function stopBark() {
   if (!bk || !AC) { bk = null; return; }
   const b = bk; bk = null;
@@ -249,6 +257,8 @@ export async function bark(id: string, fx: '' | 'funk' | 'robo' = '', vol = 1): 
     hp.type = 'highpass'; hp.frequency.value = 220;
     const sum = A.createGain(); mix.connect(sum); dl.connect(sum); sum.connect(hp); node = hp;
   }
+  if (!messer) { messer = A.createAnalyser(); messer.fftSize = 512; }
+  s.connect(messer);
   node.connect(g); g.connect(A.destination);
   s.start(0, TRIM[key]?.[0] || 0);
   s.onended = () => { if (bk && bk.src === s) { bk = null; } try { osc?.stop(); } catch (e) { /* schon aus */ } };

@@ -15,7 +15,12 @@ export const FIGUR_TEILE = {
     "rucksack_02": "rucksack",
     "stiefel_01": "stiefel",
     "stiefel_02": "stiefel",
-    "weste_01": "weste"
+    "weste_01": "weste",
+    "haus_geber": "overall",
+    "haus_kasse": "overall",
+    "haus_bar": "overall",
+    "schuh_lack": "stiefel",
+    "schuh_cognac": "stiefel"
   },
   "verdeckt": {
     "handschuh": "^(hand|thumb|index|middle|ring|pinky|wrist)_",

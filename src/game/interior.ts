@@ -51,7 +51,7 @@ import { FZ } from '../models/rover';
 type Rect = [number, number, number, number]; // x0, x1, z0, z1
 interface Inter { x: number; z: number; r: number; label: () => string; act: () => void }
 interface Label { p: THREE.Vector3; text: string; col: string }
-interface Person { g: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; head: THREE.Object3D; mixer?: THREE.AnimationMixer; walk?: THREE.AnimationAction | null; idle?: THREE.AnimationAction | null; moving?: boolean; anim?: CharAnim }
+interface Person { g: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; head: THREE.Object3D; mixer?: THREE.AnimationMixer; walk?: THREE.AnimationAction | null; idle?: THREE.AnimationAction | null; moving?: boolean; anim?: CharAnim; fem?: boolean }
 // Stehende Figur (Personal, Figuren der Geschichte, Gesprächsgruppen). home: Blickrichtung, in die sie zurückkehrt; span: wie weit sie sich
 // davon wegdrehen darf (Personal hinter der Theke); want: Richtung, in die sie sich gerade dreht; fix: dreht den Körper nicht zum Piloten
 // (Gesprächsgruppe); look: eigener Blickpunkt statt der Kamera; cust: Läufer, der gerade bei ihr steht
@@ -176,6 +176,8 @@ import { buildStueck } from '../models/kasinoStuecke';
 import { STUECKE } from './quartier';
 import { spielLabel, spielAct } from './kasinoOrte';
 import { kasinoName, kasinoCrewDazu, kasinoCrewUpdate, kasinoCrewWeg } from './kasinoCrew';
+import { kasinoBlick, kasinoBlickAus } from './kasinoBlick';
+import { lebenHooks, lebenIch, lebenAn, lebenAus, lebenTick, lebenLaeuft, barLabel, barAct } from './kasinoLeben';
 import { walkGoal } from './wegweiser';
 const WALK_V = 1.5;   // Gehtempo der Leute in den Stationen (m/s)
 // KI-Figur mit Skelett, falls geladen (Händler stehen, Arbeiter laufen); sonst die einfache Figur aus Grundformen
@@ -190,7 +192,7 @@ function buildPerson(suit: number, skin: number, hair: number, badge: number, ro
     const d = () => new THREE.Group();
     animInit(c.anim, role === 'walk');
     c.anim.look = camera.position;   // Kopf folgt dem Spieler, wenn er nah vorbeikommt
-    return { g: c.g, legL: d(), legR: d(), armL: d(), armR: d(), head: d(), mixer: c.mixer, walk: c.walk, idle: c.idle, moving: role === 'walk', anim: c.anim };
+    return { g: c.g, legL: d(), legR: d(), armL: d(), armR: d(), head: d(), mixer: c.mixer, walk: c.walk, idle: c.idle, moving: role === 'walk', anim: c.anim, fem: cn === 'merchant' };
   }
   const g = new THREE.Group();
   const ms = mat(std(suit, { flatShading: false, roughness: 0.85, metalness: 0.05 }));
@@ -365,7 +367,7 @@ function build(st: Station) {
   const mGlass = mat(new THREE.MeshStandardMaterial({ color: 0x9ac8e8, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.6, depthWrite: false }));
   const mGreen = mat(std(0x3a7a44, { roughness: 0.9, metalness: 0 }));
 
-  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time; kasinoCrewWeg();
+  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time; kasinoCrewWeg(); lebenAus(); kasinoBlickAus(camera);
   const stalls: { x: number; z: number; s: number; who: Stand }[] = [];   // Stände mit Personal (für die Besorgungen der Läufer)
   const block = (x0: number, x1: number, z0: number, z1: number) => obstacles.push([Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
 
@@ -659,7 +661,7 @@ function build(st: Station) {
       labels.push({ p: new THREE.Vector3(sp.x, 2.0, sp.z), text: `${name} · ${title}`, col: pal.css });
       // Figuren ohne Dienst können eine Stationsaufgabe vergeben (aufgaben.ts); sonst sagen sie ihren Satz
       const stId = st.id;
-      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (svc ? null : spielLabel(sp.tab, name) || aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`, act: svc ? () => talk(name, sp.tab) : () => { if (!spielAct(sp.tab, name) && !aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
+      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (kn && sp.tab === 'barmann' ? barLabel(name) : null) || (svc ? null : spielLabel(sp.tab, name) || aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`, act: svc ? () => talk(name, sp.tab) : () => { if (kn && sp.tab === 'barmann' && barAct()) return; if (!spielAct(sp.tab, name) && !aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
     }
     // Bedienstellen ohne Personal: die Automaten der „Feierabend“ (kasinoOrte.ts)
     for (const s of dk.stellen || []) inters.push({ x: s.tx, z: s.tz, r: 1.15, label: () => spielLabel('ka_' + s.art, ''), act: () => { spielAct('ka_' + s.art, ''); } });
@@ -898,6 +900,7 @@ export function enterInterior(st: Station, mode: boolean | 'city' = false) {
   IN.active = true; IN.station = st;
   crewBesuch(st, P.sector); bub = null; barkT = 0; paDone = false;
   group = build(st);
+  if (persons.some(q => kasinoName('ka_kasse') === q.name)) lebenAn({ sector: P.sector });      // Spieldeck der „Feierabend“
   stationGroup = group;
   const Y = st.launch.yaw, fx = -Math.sin(Y), fz = -Math.cos(Y);
   group.position.set(st.launch.x - fx * HZ1, st.launch.y - DH / 2, st.launch.z - fz * HZ1);
@@ -1803,7 +1806,7 @@ export function updateWalk(dt: number) {
     if (hangarBody) hangarBody.visible = hs;
     for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
-    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z);
+    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (settledT + 3 < G.time) lebenTick(false);
   }
   // eigene Figur: Außensicht, oder Ich-Sicht mit ganzem Körper (avatar.ts bodyView, seit 2026-11-24)
   const tpOn = SEQ.t < 0 && (VIEW.tp || bodyView());
@@ -1859,7 +1862,7 @@ let bub: { p: Person; text: string; t: number; dur: number } | null = null, bark
 const barkCool = new WeakMap<Person, number>();
 function crewTick(t: number) {
   if (bub && (G.time - (bub as any).t0 > bub.dur)) bub = null;
-  if (G.mode !== 'walk' || IN.ship || crewHooks.busy()) return;
+  if (lebenLaeuft() || G.mode !== 'walk' || IN.ship || crewHooks.busy()) return;      // Spieldeck: eigene Sprüche (kasinoLeben.ts)
   const since = t - settledT;
   if (since < 5) return;
   if (!paDone && since > 7.5) { paDone = true; const d = crewDurchsage(); if (d) { say('DURCHSAGE', d); IN.say.t = 7; snd(784, 0.12, 'sine', 0.035, 300); setTimeout(() => snd(1046, 0.16, 'sine', 0.03, 300), 180); } }
@@ -1883,6 +1886,17 @@ function crewTick(t: number) {
   if (b.p.anim) animTalk(b.p.anim, dur * 0.8);
   if (b.w && !b.w.at) b.w.wait = Math.max(b.w.wait, Math.min(dur, 3.5));      // Läufer bleibt kurz stehen
 }
+// Spieldeck der „Feierabend“: Blasen über Personal und Gästen, ausgelöst von kasinoLeben.ts
+lebenHooks.blase = (tab, text, dur) => { const q = deckTabs[tab]; if (!q) return; bub = { p: q.p, text, t: 0, dur }; (bub as any).t0 = G.time; };
+lebenHooks.gast = (satz, dauer) => {
+  let best: Person | null = null, bd = 7;
+  const pruef = (p: Person, x: number, z: number) => { const d = Math.hypot(IN.x - x, IN.z - z); if (d < bd && d > 0.6 && p.g.visible && (barkCool.get(p) || 0) < G.time) { bd = d; best = p; } };
+  for (const w of walkers) pruef(w.p, w.x, w.z); for (const q of persons) if (!q.story && !Object.values(deckTabs).includes(q)) pruef(q.p, q.x, q.z);
+  const p = best as Person | null; if (!p) return -1; const text = satz(!!p.fem); if (!text) return -1;
+  const dur = dauer(text); bub = { p, text, t: 0, dur: dur + 0.4 }; (bub as any).t0 = G.time; barkCool.set(p, G.time + 60); if (p.anim) animTalk(p.anim, dur); return bd;
+};
+lebenHooks.durchsage = (text, dur) => { say('DURCHSAGE', text); IN.say.t = dur + 1; };
+lebenIch.haus = () => Object.values(P.gear || {}).some(x => /feierabend/.test(String(x)));
 // für Tests (Testfenster): wo stehen und gehen die Leute, welche Blase ist offen
 export const crewDebug = () => ({ walkers: walkers.map(w => [w.x, w.z]), persons: persons.filter(q => !q.story).map(q => [q.x, q.z, chats.some(c => c.m.includes(q)) ? 1 : 0]), bub: bub ? bub.text : null, bubAt: bub ? [bub.p.g.position.x, bub.p.g.position.z] : null, barkT, t: G.time, settled: G.time - settledT });
 // Sprechblase zeichnen (drawWalkHUD): über dem Kopf, mit Zeilenumbruch, weich ein- und ausgeblendet
@@ -1902,6 +1916,7 @@ export function updateRoomLife(dt: number) {
   if (!IN.active) return;
   const t = G.time;
   if (G.mode === 'launch' || G.mode === 'play') settledT = t;   // Start und Landung: Der Pilot steht noch nicht im Raum
+  if (G.mode === 'dock' && lebenLaeuft()) { kasinoCrewUpdate(dt, IN.x, IN.z); lebenTick(true); }      // Spieldeck der „Feierabend“: Hinter dem Terminal geht die Arbeit weiter
   if (field) (field.material as THREE.MeshBasicMaterial).opacity = 0.055 + Math.sin(t * 2.2) * 0.02;
   if (holo) holo.rotation.y += dt * 0.25;
   for (const q of persons) {
@@ -2043,6 +2058,7 @@ export function applyWalkCamera() {
   if (IN.mitflug) camera.quaternion.copy(group.quaternion).multiply(_mq.setFromEuler(_me.set(IN.pitch, IN.yaw, 0)));      // Mitflug: der Blick neigt sich mit dem Schiff
   else camera.rotation.set(IN.pitch, group.rotation.y + IN.yaw, 0);
   if (!VIEW.tp && me) fpBody(camera);      // Ich-Sicht: Kopf der Figur an die Kamera (mannyAvatar.ts)
+  if (lebenLaeuft() && kasinoBlick(camera)) { meHolder.visible = false; return; }      // Terminal auf dem Spieldeck: Blick auf Geber, Kasse, Preisschalter
   if (Math.abs(camera.fov - 72) > 0.05) { camera.fov = 72; camera.updateProjectionMatrix(); }
 }
 
