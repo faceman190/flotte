@@ -4,7 +4,7 @@ import { sprueche, gespraech, GESPRAECHE, PERSON_TAB, type Person, type Spruch }
 import { crewAkt, crewDa, crewAbstand, crewRedet, crewDinge, crewRolle } from './kasinoCrew';
 import * as K from './kasinoAkte';
 import { crewHooks, angriffKuerzlich } from './crewStimmen';
-import { bark, stopBark, hasVoice, rufDauer, rufLaeuft, snd } from '../core/audio';
+import { bark, stopBark, hasVoice, rufDauer, rufLaeuft, snd, kasinoMusik } from '../core/audio';
 
 // =====================================================================================
 // Leben auf dem Spieldeck der „Feierabend“ (docs/kasino.md): Wer sagt wann was, und wer bewegt sich dazu.
@@ -62,10 +62,10 @@ export const lebenIch = { haus: () => false };
 let anT = -1e9;
 export function lebenAn(st: { sector: string }) {
   if (jetzt() - anT > 60) besuche++; anT = jetzt();      // der Innenraum kann beim Andocken zweimal gebaut werden
-  drin = true; station = st; seit = jetzt(); naechstes = seit + 2.5; dialogT = seit + 35 + Math.random() * 25; durchT = seit + 22 + Math.random() * 20; gastT = seit + 12;
+  drin = true; kasinoMusik(true); station = st; seit = jetzt(); naechstes = seit + 2.5; dialogT = seit + 35 + Math.random() * 25; durchT = seit + 22 + Math.random() * 20; gastT = seit + 12;
   gegruesst.clear(); nahSeit.clear(); verabschiedet.clear(); plan = []; tischBilanz = 0; runden = []; pauseGesagt = uebungGesagt = spaetGesagt = alarmGesagt = hausGesagt = false;
 }
-export function lebenAus() { if (!drin) return; drin = false; plan = []; rede.bis = 0; REDE.bis = 0; }
+export function lebenAus() { if (!drin) return; drin = false; kasinoMusik(false); plan = []; rede.bis = 0; REDE.bis = 0; }
 export const lebenLaeuft = () => drin;
 
 const TABS = Object.values(PERSON_TAB);

@@ -1047,6 +1047,7 @@ export function leaveInterior() {
   shipWarmKey = ''; shipWarm = null;
   if (room) leaveShip();
   if (!IN.active) return;
+  lebenAus();      // Personal und Musik der „Feierabend“
   if ((hasProm || kitHangar) && zoneT >= 0) rim.color.copy(rimOut);
   if (vorHalle) { if (scene.environment === halleEnv) scene.environment = vorHalle; vorHalle = null; }
   if (document.pointerLockElement === gl && !keepLockForFlight()) document.exitPointerLock();

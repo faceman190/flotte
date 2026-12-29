@@ -42,39 +42,46 @@ export function powerUp(d = 2.6, v = 0.05) {
 
 // ---------------- Hintergrundmusik ----------------
 // Eigene Dateien in music/ (werden gestreamt, nicht vorab geladen). Im Hauptmenü läuft das Menüstück in Schleife,
-// im Spiel wechseln sich die beiden Ambient-Stücke ab. Beim Wechsel wird weich übergeblendet.
+// im Spiel wechseln sich die beiden Ambient-Stücke ab, auf dem Spieldeck der „Feierabend“ zwei Lounge-Stücke
+// (Kevin MacLeod, CC BY 4.0: Nennung unter „Über das Spiel“ muss bleiben). Beim Wechsel wird weich übergeblendet.
 // Startet erst nach der ersten Eingabe (Browser-Regel).
-const TRACKS = { menu: ['music/menu.mp3'], game: ['music/ambient01.ogg', 'music/ambient02.mp3'] };
+const TRACKS = { menu: ['music/menu.mp3'], game: ['music/ambient01.ogg', 'music/ambient02.mp3'], kasino: ['music/lobby-time.mp3', 'music/airport-lounge.mp3'] };
 type MusicMode = keyof typeof TRACKS;
-let music: HTMLAudioElement | null = null, musicDuck = 1, musicMode: MusicMode = 'menu', gameIdx = 0, fade = 1, fadeTimer = 0;
+let music: HTMLAudioElement | null = null, musicDuck = 1, musicMode: MusicMode = 'menu', laeuft: MusicMode = 'menu', fade = 1, fadeTimer = 0;
+const stueck: Record<MusicMode, number> = { menu: 0, game: 0, kasino: 0 };      // welches Stück der Liste dran ist
 const MUSIC_GAIN = 0.55;
 function applyMusicVolume() { if (music) music.volume = Math.max(0, Math.min(1, audio.music * MUSIC_GAIN * musicDuck * fade)); }
 export function setMusicVolume(v: number) { audio.music = v; applyMusicVolume(); if (v > 0) startMusic(); else music?.pause(); }
 export function duckMusic(f: number) { musicDuck = f; applyMusicVolume(); }
+function einblenden() {
+  applyMusicVolume(); clearInterval(fadeTimer);
+  fadeTimer = window.setInterval(() => { fade = Math.min(1, fade + 0.05); applyMusicVolume(); if (fade >= 1) clearInterval(fadeTimer); }, 80);   // ca. 1,6 s
+}
 function playTrack(src: string, loop: boolean) {
   if (music) { music.pause(); music.src = ''; }
   const a = new Audio(src);
   a.loop = loop;
   a.preload = 'auto';
   // Stück zu Ende: nächstes Ambient-Stück; Datei nicht abspielbar (z. B. Format): gleich zum nächsten
-  a.addEventListener('ended', () => { if (musicMode === 'game') nextGameTrack(); });
-  a.addEventListener('error', () => { if (musicMode === 'game' && a === music) setTimeout(nextGameTrack, 500); });
-  music = a;
-  fade = 0; applyMusicVolume();
-  clearInterval(fadeTimer);
-  fadeTimer = window.setInterval(() => { fade = Math.min(1, fade + 0.05); applyMusicVolume(); if (fade >= 1) clearInterval(fadeTimer); }, 80);   // ca. 1,6 s einblenden
+  a.addEventListener('ended', () => { if (musicMode !== 'menu' && a === music) nextTrack(); });
+  a.addEventListener('error', () => { if (musicMode !== 'menu' && a === music) setTimeout(() => { if (a === music) nextTrack(); }, 500); });
+  music = a; laeuft = musicMode;
+  fade = 0; einblenden();
   if (unlocked && audio.music > 0) a.play().catch(() => {});
 }
-function nextGameTrack() { gameIdx = (gameIdx + 1) % TRACKS.game.length; playTrack(TRACKS.game[gameIdx], false); }
-// Hauptmenü oder Spiel: wechselt das Stück (mit Ausblenden des alten)
+function nextTrack() { const l = TRACKS[musicMode]; stueck[musicMode] = (stueck[musicMode] + 1) % l.length; playTrack(l[stueck[musicMode]], false); }
+// Hauptmenü, Spiel oder Kasino: wechselt das Stück (mit Ausblenden des alten)
 export function setMusicMode(m: MusicMode) {
   if (m === musicMode && music) return;
   musicMode = m;
-  const start = () => (m === 'menu' ? playTrack(TRACKS.menu[0], true) : playTrack(TRACKS.game[gameIdx], false));
+  const start = () => playTrack(TRACKS[m][stueck[m]], m === 'menu');
   if (!music || music.paused) { start(); return; }
+  if (m === laeuft) { einblenden(); return; }      // gleich wieder zurück (Raum neu gebaut): dasselbe Stück läuft weiter
   clearInterval(fadeTimer);
   fadeTimer = window.setInterval(() => { fade = Math.max(0, fade - 0.045); applyMusicVolume(); if (fade <= 0) { clearInterval(fadeTimer); start(); } }, 60);   // ca. 1,3 s ausblenden
 }
+/** Spieldeck der „Feierabend“ betreten oder verlassen; ein Wechsel ins Hauptmenü geht vor */
+export function kasinoMusik(an: boolean) { if (an) setMusicMode('kasino'); else if (musicMode === 'kasino') setMusicMode('game'); }
 function startMusic() {
   if (audio.music <= 0) return;
   if (!music) { setMusicMode(musicMode); return; }

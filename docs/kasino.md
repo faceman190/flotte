@@ -258,6 +258,7 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 - Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Die Karten auf den Tischen im Raum liegen still. Mitspieler sieht man stehen, nicht sitzen.
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
 - Die Geräusche sind einfache Töne.
+- **Musik:** „Lobby Time“ und „Airport Lounge“ von Kevin MacLeod (CC BY 4.0, Nennung unter „Über das Spiel“ ist Pflicht), siehe `docs/sound/kasino-musik.md`.
 - **Lautstärke der Stimmen:** Die Aufnahmen aus ElevenLabs liegen bis zu 20 dB auseinander (Marek im Mittel −28, Bosse −18 LUFS). `src/core/lautheit.ts` misst jede `ka_`-Aufnahme beim Laden und bringt sie
   auf etwa −20 LUFS, wie die übrigen Stimmen im Spiel; 15 % des Unterschieds bleiben, damit Gemurmel leiser klingt als Jubel. Spitzen enden bei −1 dB. Die Dateien selbst bleiben unverändert.
   Gemessen an allen 392: Sprecher im Mittel −19,3 bis −20,8, einzelne Sätze −18,8 bis −21,8, rund 2 ms je Satz (höchstens 8 ms). Mit dem Ohr nicht geprüft.

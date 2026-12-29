@@ -1,6 +1,15 @@
 # Hintergrundmusik für die „Feierabend“
 
-Stand 29.12.2026: Vorschlag, noch nichts erzeugt oder heruntergeladen. Der Nutzer entscheidet zwischen Weg A und Weg B.
+**Entschieden und eingebaut am 29.12.2026: Weg B mit zwei Stücken** (Auswahl des Nutzers). Weg A bleibt als Vorschlag stehen, dafür ist nichts erzeugt.
+
+| Datei | Stück | Länge | Quelle | Lizenz |
+|---|---|---|---|---|
+| `public/music/lobby-time.mp3` | „Lobby Time“, Kevin MacLeod | 3:13 | incompetech.com | CC BY 4.0, unverändert |
+| `public/music/airport-lounge.mp3` | „Airport Lounge“, Kevin MacLeod | 5:08 | incompetech.com | CC BY 4.0, unverändert |
+
+- **Die Nennung unter „Über das Spiel“ (index.html) ist Pflicht** und muss bleiben, solange die Stücke im Spiel sind.
+- Die Stücke wechseln sich auf der ganzen Station ab (`TRACKS.kasino` und `kasinoMusik` in `src/core/audio.ts`, geschaltet von `lebenAn` und `lebenAus`). Im All und im Hauptmenü läuft wieder die gewohnte Musik. Es gilt der Regler „Musik“.
+- Lautheit −19,7 und −18,7 LUFS, wie die Weltraummusik; bei Werkseinstellung liegen die Stimmen rund 10 dB darüber.
 
 ## Weg A: ElevenLabs (Empfehlung)
 - **Rechte** (Music Terms, Stand 09.10.2026, https://elevenlabs.io/eleven-music-model-specific-terms): Indie-Spiele sind im Starter-Tarif erlaubt, ohne Namensnennung. Indie heißt: Das Spiel hat unter 500.000 $
@@ -21,5 +30,5 @@ Alle CC BY 4.0: kostenlos, auch in Spielen, aber mit sichtbarer Nennung im Spiel
 Sie laufen auch in vielen Videos und anderen Spielen. Nach der Beschreibung ausgesucht, nicht angehört: Space Jazz (6:10), Backed Vibes (3:48), Lobby Time (3:13), Airport Lounge (5:08), Intractable (4:28).
 CC0-Stücke (OpenGameArt, HoliznaCC0) gibt es auch, sie gehen aber eher Richtung Lo-Fi oder Saloon.
 
-## Einbau (für beide Wege)
-Eigener Musikmodus im Spieldeck (`TRACKS` in `src/core/audio.ts`), Stücke im Wechsel, weich eingeblendet, unter Sprache leiser, Regler „Musik“ gilt. Lautheit der Stücke angleichen, zurück im All läuft wieder die Weltraummusik.
+## Einbau von Weg A, falls später gewünscht
+Neue Dateien in `TRACKS.kasino` eintragen, Lautheit bei etwa −19 LUFS. Fallen die beiden Stücke von Kevin MacLeod weg, kann auch die Nennung weg.
