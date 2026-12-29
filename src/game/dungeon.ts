@@ -23,6 +23,7 @@ import { droneBark } from './barks';
 import { kitMaterials } from '../models/kit';
 import { onCoop, coopSend, coopNow, pack, CoopGroup, coopNet } from './coop';
 import { bauKoerper, koerperWeg } from './koerper';
+import { zielMaus } from './zielblick';
 import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView } from './footgun';
 import { drawFootRing, drawPrompt, drawFootCross } from '../ui/footHud';
 import { throwGrenade, updateGrenades } from './granate';
@@ -1538,7 +1539,7 @@ export function dungeonCamera() {
 // Maus: Blick bei gefangenem Zeiger
 document.addEventListener('mousemove', e => {
   if (!DUN.active || G.mode !== 'dungeon' || document.pointerLockElement !== gl || DUN.dead > 0) return;
-  const k = 0.0023 * settings.sens;
+  const k = 0.0023 * settings.sens * zielMaus();
   DUN.yaw -= e.movementX * k; DUN.pitch = clamp(DUN.pitch - e.movementY * k * (settings.invertY ? -1 : 1), -1.35, 1.35);
 });
 // Esc gibt im Browser zuerst nur die Maus frei: dann gleich das Pausenmenü öffnen (main.ts hängt pause() hier ein)

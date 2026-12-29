@@ -19,6 +19,7 @@ import { radio } from '../ui/radio';
 import { nearEntrance } from './dungeon';
 import { VIEW, STANCE, ACT, footPace, footBrake, footAccel, setIntent, eyeH, syncAvatar, driveAvatar, avatarMuzzle, tpCamPos, resetTpCam, figGear, type Avatar } from './avatar';
 import { viewModelId } from './mineArt';
+import { zielMaus } from './zielblick';
 import { AIM, ZIEL, aimUpdate, aimFov, aimShake, aimK, kickView } from './footgun';
 import { bodyView, fpBody } from './avatar';
 import { drawFootCross } from '../ui/footHud';
@@ -304,7 +305,7 @@ export function drawFootHUD() {
 // Maus: Blick bei gefangenem Zeiger; Esc → Pausenmenü (main.ts hängt pause() ein)
 document.addEventListener('mousemove', e => {
   if (!FOOT.active || G.mode !== 'rover' || document.pointerLockElement !== gl) return;
-  const k = 0.0023 * settings.sens;
+  const k = 0.0023 * settings.sens * zielMaus();
   FOOT.yaw -= e.movementX * k; FOOT.pitch = clamp(FOOT.pitch - e.movementY * k * (settings.invertY ? -1 : 1), -1.35, 1.35);
 });
 let wasLocked = false;

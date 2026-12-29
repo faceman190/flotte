@@ -48,29 +48,30 @@ function bild(key: string): Stand<THREE.Texture> {
     .catch((e: unknown) => { bilder[key] = 'fehlt'; console.warn('Farbbild nicht geladen:', key, e); });
   return 'lädt';
 }
-// Durchblick: Beim Zielen in der Ich-Sicht lassen die Stoffe der Waffe alles weg, was – vom Auge aus gesehen – im Fenster der Optik liegt.
-// Dahinter steht dann das normale Bild der Welt; die Szene wird dafür nicht noch einmal gezeichnet. LOCH.z = 0: aus.
-const LOCH = { value: new THREE.Vector3() }, WEITE = { value: new THREE.Vector3(1, 1, 1) }, _o = new THREE.Vector3();
+// Durchblick: Beim Zielen in der Ich-Sicht lassen die Stoffe der Waffe alles weg, was – vom Auge aus gesehen – im Fenster der Optik hinter
+// der Linse liegt. Davor steht dann die Linse mit dem vergrößerten Bild (zielblick.ts). LOCH.z = 0: aus.
+const LOCH = { value: new THREE.Vector3() }, WEITE = { value: new THREE.Vector3(1, 1, 1) }, VOR = { value: new THREE.Vector2() }, RAND = { value: 0 };
 function durchblick(m: any) {
   m.onBeforeCompile = (s: any) => {
-    s.uniforms.hwLoch = LOCH; s.uniforms.hwWeite = WEITE;
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 hwLoch, hwWeite;
+    s.uniforms.hwLoch = LOCH; s.uniforms.hwWeite = WEITE; s.uniforms.hwVor = VOR; s.uniforms.hwRand = RAND;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 hwLoch, hwWeite; uniform vec2 hwVor; uniform float hwRand;
 void main() {
-  if (hwLoch.z < 0.0 && vViewPosition.z < 1.8 && -vViewPosition.z < hwLoch.z + 0.04) {
+  float hwDunkel = 1.0;
+  if (hwLoch.z < 0.0 && vViewPosition.z < 1.8 && -vViewPosition.z < hwLoch.z + hwVor.x && -vViewPosition.z > hwLoch.z - hwVor.y) {
     vec2 hwS = abs((-vViewPosition.xy * (hwLoch.z / -vViewPosition.z) - hwLoch.xy) / hwWeite.xy);
-    if ((hwWeite.z > 0.5 ? length(hwS) : max(hwS.x, hwS.y)) < 1.0) discard;
-  }`);
+    if ((hwWeite.z > 1.5 ? pow(dot(hwS * hwS, hwS * hwS), 0.25) : hwWeite.z > 0.5 ? length(hwS) : max(hwS.x, hwS.y)) < 1.0) discard;
+  }
+  if (hwRand > 0.0 && hwLoch.z < 0.0 && vViewPosition.z < 1.8)      // Tubus innen: rund um die Linse schwarz, sonst strahlt er im Lampenlicht
+    hwDunkel = mix(1.0, smoothstep(1.06, 1.3, length((-vViewPosition.xy * (hwLoch.z / -vViewPosition.z) - hwLoch.xy) / hwWeite.xy)) * 0.94 + 0.06, hwRand);`)
+      .replace('#include <opaque_fragment>', 'outgoingLight *= hwDunkel;\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'handwaffe';
   return m;
 }
-/** je Bild der eigenen Figur: Fenster der Optik von Waffe id in den Raum der Kamera legen; k = Anteil Zielhaltung (0 oder keine Optik: zu) */
-export function hwDurchblick(id: string | null, g?: THREE.Object3D | null, cam?: THREE.Camera, k = 0) {
-  const W = id ? HW[id] : null, O = W?.okular; LOCH.value.z = 0;
-  if (!O || !g || !cam || k < 0.55) return;
-  g.updateWorldMatrix(true, false); g.localToWorld(_o.set(O[0], 0, W!.visier)).applyMatrix4(cam.matrixWorldInverse);
-  if (_o.z > -0.03) return;
-  const f = Math.min(1, (k - 0.55) / 0.35); LOCH.value.copy(_o); WEITE.value.set(O[1] * f + 1e-5, O[2] * f + 1e-5, O[3]);
+/** je Bild der eigenen Figur: Mitte der Linse im Raum der Kamera, halbe Breite und Höhe (m), Form (0 eckig, 1 rund, 2 abgerundet), vor, hinter: von so weit vor bis so weit hinter der Linse fällt alles weg (m), rand: Tubus rund um die Linse abdunkeln (0 bis 1); null: zu */
+export function hwDurchblick(mitte: THREE.Vector3 | null, rx = 1, ry = 1, form = 1, vor = 0.0012, hinter = 9, rand = 0) {
+  if (!mitte) { LOCH.value.z = 0; return; }
+  LOCH.value.copy(mitte); WEITE.value.set(rx, ry, form); VOR.value.set(vor, hinter); RAND.value = rand;
 }
 /** Material in einer Farbwelt: anderes Farbbild, bei Voltmark auch die Leuchtfarbe. Eines je Material und Farbe, für alle Waffen gemeinsam. */
 function stoff(m: any, firma: string, farbe: string): THREE.Material {

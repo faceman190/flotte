@@ -6,6 +6,7 @@ import { warmFlips } from './footfx';
 import { LYRA_ITEM, lyraGunReady } from './lyraGuns';
 import { P } from './state';
 import { HW } from '../data/handwaffen';
+import { zielRuhe } from './zielblick';
 
 // Magazin der Handwaffe zu Fuß (seit Alpha 1.54, mit der neuen Ringanzeige): Planeten und Minen teilen sich denselben Stand.
 // Der Vorrat ist unbegrenzt, nur das Magazin zählt. Leer lädt die Waffe von selbst nach, R lädt früher nach. Der Schneidbrenner (ohne Waffe)
@@ -38,7 +39,7 @@ const curve = (c: [number, number][], x: number) => {
 /** Streuung des nächsten Schusses (Abweichung nach jeder Seite, rad); base: der feste Wert der Waffe, für alle ohne Hitze-Modell */
 export function gunSpread(base: number): number {
   const H = HEAT[GUN.id], k = aimK();
-  if (!H) return base * (1 - 0.35 * k);
+  if (!H) return base * (1 - 0.35 * k) * (k > 0 ? zielRuhe() : 1);
   let m = 1 + (H.mult[0] - 1) * k;
   if (BODY.air) m *= H.mult[3]; else { if (BODY.still) m *= H.mult[1]; if (BODY.crouch) m *= H.mult[2]; }
   if (H.first && HS.h <= 0 && BODY.still && !BODY.air) m *= 0.15;
