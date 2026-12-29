@@ -19,6 +19,7 @@ export const GRIP = {
   ellbogen: [0, 0.3, -1],      // where the elbow points: down and a little outwards. Lyra's clips flare it out, a palm under the fore end then needs 160° of twist
   ellW: 0.85,                  // share of that, the rest is the elbow of the clip
   schulter: 0.26,              // rad – how far the shoulder comes forward for a long weapon
+  schulterG: 0.33,             // the same with a calculated grip (Griff)
 };
 /**
  * Forearm: spreads the turn of the hand over the twist bones. The clips of the Lyra set leave them in their rest pose, so the whole turn
@@ -125,3 +126,41 @@ export class ForeGrip {
     this.hand.updateMatrixWorld(true);
   }
 }
+
+/**
+ * Berechneter Griff einer Hand (seit 2026-12-29, src/data/griffe.ts; docs/haende.md). scripts/grifftest.js misst das echte Netz der Hand gegen
+ * das echte Netz der Waffe: Handfläche anlegen, dann jeden Finger schließen, bis seine Haut anliegt. Hier werden die Werte nur gesetzt.
+ * Werte d: [Lage der Hand im Rahmen der Waffe x, y, z, Drehung x, y, z, w, dann je Finger (Daumen, Zeige-, Mittel-, Ring-, kleiner Finger)
+ * vier Winkel: seitlich, Grund-, Mittel-, Endgelenk; rechts dazu vier für den Zeigefinger neben dem Abzug].
+ * Die Winkel gelten gegenüber einer Grundhaltung (basis): Ruhehaltung des Skeletts oder eine Haltung aus den Clips.
+ * Im Ruhezustand des Skeletts anlegen. Handfläche: links +y, rechts −y im Rahmen der Hand.
+ */
+export const GRIFF_FINGER = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+export class Griff {
+  constructor(bones, s) {
+    const g = (n) => bones.get(n + '_' + s); this.s = s; this.hand = g('hand'); this.finger = []; this.still = [];
+    this.ok = !!this.hand && GRIFF_FINGER.every((f) => g(f + '_01') && g(f + '_02') && g(f + '_03')); if (!this.ok) return;
+    const inv = this.hand.matrixWorld.clone().invert(), P = (b) => V().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv), rot = (b) => { const q = Q(); _m.multiplyMatrices(inv, b.matrixWorld).decompose(V(), q, V()); return q; };
+    const pn = V().set(0, s === 'l' ? 1 : -1, 0), quer = P(g('pinky_01')).sub(P(g('index_01'))).normalize();
+    for (const f of GRIFF_FINGER) {
+      const mc = g(f + '_metacarpal'); if (mc) this.still.push({ b: mc, q: mc.quaternion.clone() });
+      const b = [1, 2, 3].map((i) => g(f + '_0' + i)), p = b.map(P), r = b.map(rot), d1 = p[1].clone().sub(p[0]).normalize(), d2 = p[2].clone().sub(p[1]).normalize(), dir = [d1, d2, d2], zu = f === 'thumb' ? quer : pn;
+      this.finger.push({ b, ruhe: b.map((x) => x.quaternion.clone()), ax: dir.map((d, i) => V().crossVectors(d, zu).normalize().applyQuaternion(r[i].clone().invert())),
+        ax2: (f === 'thumb' ? V().crossVectors(d1, pn) : pn.clone()).normalize().applyQuaternion(r[0].clone().invert()) });
+    }
+    this.pos = V(); this.rot = Q(); this.d = null; this.basis = null; this.basis2 = null;
+  }
+  /** Grundhaltung: q(Knochen) → Drehung oder null (Ruhehaltung) */
+  haltung(q) { const f = (b, r) => (q && q(b)) || r; return { still: this.still.map((x) => f(x.b, x.q)), finger: this.finger.map((F) => F.b.map((b, i) => f(b, F.ruhe[i]))) }; }
+  set(d, basis = null, basis2 = null) { this.d = this.ok && d ? d : null; if (!this.d) return; this.pos.fromArray(d, 0); this.rot.fromArray(d, 3).normalize(); this.basis = basis || this.haltung(null); this.basis2 = basis2 || this.basis; }
+  /** Drehung des Gelenks j am Finger i für die Winkel a ab Stelle o */
+  gelenk(i, j, basis, a, o, out) { const F = this.finger[i]; out.copy(basis.finger[i][j]); if (!j) out.multiply(_q.setFromAxisAngle(F.ax2, a[o])); return out.multiply(_q.setFromAxisAngle(F.ax[j], a[o + 1 + j])); }
+  /** Finger setzen: w Anteil, ab 0..1 Zeigefinger am Abzug (sonst gestreckt daneben) */
+  finger_(w, ab = 1) {
+    const d = this.d; if (!d || w < 0.001) return;
+    this.still.forEach((S, i) => S.b.quaternion.slerp(this.basis.still[i], w));
+    this.finger.forEach((F, i) => { for (let j = 0; j < 3; j++) { this.gelenk(i, j, this.basis, d, 7 + i * 4, _q2); if (i === 1 && ab < 0.999 && d.length > 30) _q2.slerp(this.gelenk(1, j, this.basis2, d, 27, _q3), 1 - ab); F.b[j].quaternion.slerp(_q2, w); } });
+    this.hand.updateMatrixWorld(true);
+  }
+}
+const _q3 = Q();

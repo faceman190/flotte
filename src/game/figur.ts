@@ -40,29 +40,29 @@ export function halterTiefe(t?: Tracht | null): [number, number] {
 }
 const VERDECKT = FIGUR_TEILE.verdeckt as Partial<Record<Platz, string>>;
 const HAND = '^(hand|thumb|index|middle|ring|pinky|wrist)_';
-// Fremde Hände am Körper (Figur 2, eigenes Gesicht): Am Handgelenk teilen sich Hand und Unterarm die Flächen. Vom Körper muss auch der Rest
-// Haut zwischen Gelenk und Ärmel weg, sonst ragt er neben der neuen Hand heraus; seine Hautpixel verwirft handShader, so bleibt der Saum des
-// Ärmels ganz. Die neue Hand reicht dafür gut 5 cm in den Ärmel hinein und wird dort schmaler.
-const HAND_AB = HAND + '@0.75', NUR_HAND = '^(?!(hand|thumb|index|middle|ring|pinky|wrist)_)@0.93';
+// Hände (seit 2026-12-29, docs/haende.md): Alle Figuren tragen dieselben Hände mit Unterarm aus lazy/Haende (scripts/build-haende.mjs). Vom
+// Körper fehlt alles ab 22,8 cm unter dem Ellbogen (4,5 cm vor dem Handgelenk), auch der Saum des Ärmels: Darüber sitzt das Bündchen, je Schnitt des Anzugs eins (a weit, b schmal).
+const ARM_AB = 'arm>0.228', haende = (bund: 'a' | 'b', haut?: [number, number, number]): KoerperTeil => ({ f: HAENDE, nur: ['haende', 'buendchen_' + bund], haut });
+const HAENDE = 'lazy/Haende';
+const TON1: [number, number, number] = [1.15, 1.3, 1.6], TON3: [number, number, number] = [1.08, 1.35, 1.6];      // an der Haut der alten Hände gemessen
 
 // Die wählbaren Figuren. teile: Dateien des Körpers; weg: je Netz (Name klein) Knochen, deren Flächen immer fehlen.
 // Figur 2 ist ein MetaHuman-Kopf: Das Paket liefert dazu keinen Rumpf und keinen Unteranzug (nur Arme und Beine in Haut). Deshalb
-// trägt sie den Unteranzug-Körper von Figur 1 ohne dessen Kopf und Hände; vom MetaHuman kommen Kopf, Haare, Bart und die Hände.
-interface KoerperTeil { f: string; weg?: Record<string, string>; nur?: string[] }      // nur: nur diese Netze der Datei
+// trägt sie den Unteranzug-Körper von Figur 1 ohne dessen Kopf; vom MetaHuman kommen Kopf, Haare und Bart.
+interface KoerperTeil { f: string; weg?: Record<string, string>; nur?: string[]; haut?: [number, number, number] }      // nur: nur diese Netze der Datei · haut: Faktor auf die Hautfarbe der Hände (linear), damit sie zum Gesicht der Figur passt
 export const FIGUREN: { id: number; n: string; d: string; teile: KoerperTeil[] }[] = [
-  { id: 1, n: 'Figur 1', d: 'Kurzes dunkles Haar, Dreitagebart', teile: [{ f: 'lazy/Koerper1' }] },
+  { id: 1, n: 'Figur 1', d: 'Kurzes dunkles Haar, Dreitagebart', teile: [{ f: 'lazy/Koerper1', weg: { koerper: ARM_AB } }, haende('b', TON1)] },
   { id: 2, n: 'Figur 2', d: 'Graues Haar, Schnurrbart', teile: [
-    { f: 'lazy/Koerper1', weg: { koerper: '^(head$|neck_02$)|' + HAND_AB } },
-    { f: 'lazy/Koerper2', weg: { koerper: NUR_HAND, kopf: '^(?!(head|neck))' } },
+    { f: 'lazy/Koerper1', weg: { koerper: ARM_AB, 'koerper+': '^(head$|neck_02$)' } }, haende('b'),
+    { f: 'lazy/Koerper2', nur: ['kopf', 'haare', 'bart', 'augenbrauen'], weg: { kopf: '^(?!(head|neck))' } },
   ] },
-  { id: 3, n: 'Figur 3', d: 'Kräftig, kurzes Haar, glatt rasiert', teile: [{ f: 'lazy/Koerper3' }] },
+  { id: 3, n: 'Figur 3', d: 'Kräftig, kurzes Haar, glatt rasiert', teile: [{ f: 'lazy/Koerper3', weg: { koerper: ARM_AB } }, haende('a', TON3)] },
 ];
 // Körper zum eigenen Gesicht: der hautenge Anzug (koerper_01 von Figur 3) ohne den alten Hals (in Blender entfernt, gesicht_09), ohne
-// Hände; die Hände vom MetaHuman (Figur 2), damit sie den Hautton des Kopfes annehmen; dazu der Kopf aus dem Gesichts-Editor.
+// Hände; die Hände nehmen den Hautton des Kopfes an; dazu der Kopf aus dem Gesichts-Editor.
 // Die Haare kommen je nach Wahl dazu.
 const GESICHT_KOERPER: KoerperTeil[] = [
-  { f: 'lazy/Gesicht_koerper', weg: { koerper: HAND_AB } },
-  { f: 'lazy/Koerper2', nur: ['koerper'], weg: { koerper: NUR_HAND } },
+  { f: 'lazy/Gesicht_koerper', weg: { koerper: ARM_AB } }, haende('a'),
   { f: KOPF_DATEI },
 ];
 const istGesichtDatei = (f: string) => f.startsWith('lazy/Gesicht_');
@@ -103,7 +103,7 @@ async function laden(file: string): Promise<Daten | null> {
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     // Maße in Ruhehaltung: Die Eckpunkte sind beim Packen verdichtet, ihre Umrechnung steckt in den Bindematrizen (Knochen × Bindematrix)
     box.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(o.skeleton.bones[0].matrixWorld, o.skeleton.boneInverses[0])));
-    netze.push({ name, koerper: name === 'koerper' || name === 'kopf', geo: o.geometry, mat: o.material, bones: o.skeleton.bones.map((b: THREE.Bone) => b.name), inv: o.skeleton.boneInverses, masken: new Map(), morph: o.morphTargetDictionary || null });
+    netze.push({ name, koerper: name === 'koerper' || name === 'kopf' || name === 'haende', geo: o.geometry, mat: o.material, bones: o.skeleton.bones.map((b: THREE.Bone) => b.name), inv: o.skeleton.boneInverses, masken: new Map(), morph: o.morphTargetDictionary || null });
   });
   // Bilder nach und nach in den Grafikspeicher legen, damit das erste Bild mit dem neuen Teil nicht hakt
   const list = [...texs];
@@ -134,8 +134,24 @@ function lassen(file: string) {
 export async function teilBox(id: string): Promise<THREE.Box3 | null> { const c = holen(teilDatei(id)); const d = await c.p; lassen(teilDatei(id)); return d ? d.box.clone() : null; }
 
 // Flächen eines Netzes, deren drei Ecken überwiegend an Knochen des Ausdrucks hängen (mit „@0.93“ am Ende: zu mehr als 93 %)
+// „arm>0.24“: Flächen an Arm und Hand, die weiter als 0,24 m unter dem Ellbogen liegen (in Ruhehaltung, längs des Unterarms)
+function armMaske(n: Netz, src: string): Uint8Array {
+  const ab = +src.slice(4), po = n.geo.attributes.position, si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, vin = new Uint8Array(po.count), p = new THREE.Vector3();
+  const re = /^(hand|thumb|index|middle|ring|pinky|wrist|lowerarm)_/, arm = n.bones.map(b => (re.test(b) ? (b.endsWith('_l') ? 1 : 2) : 0)), inv = ['l', 'r'].map(s => n.inv[n.bones.indexOf('lowerarm_' + s)]);
+  for (let v = 0; v < po.count; v++) {
+    let l = 0, r = 0;
+    for (let k = 0; k < 4; k++) { const a = arm[si.getComponent(v, k)], w = sw.getComponent(v, k); if (a === 1) l += w; else if (a === 2) r += w; }
+    const M = l > 0.5 ? inv[0] : r > 0.5 ? inv[1] : null;
+    if (M) vin[v] = Math.abs(p.fromBufferAttribute(po as THREE.BufferAttribute, v).applyMatrix4(M).x) > ab ? 1 : 0;
+  }
+  const idx = n.geo.index!.array, t = new Uint8Array(idx.length / 3);
+  for (let i = 0; i < t.length; i++) t[i] = vin[idx[3 * i]] & vin[idx[3 * i + 1]] & vin[idx[3 * i + 2]];
+  n.masken.set(src, t);
+  return t;
+}
 function maske(n: Netz, src: string): Uint8Array {
   let t = n.masken.get(src); if (t) return t;
+  if (src.startsWith('arm>')) return armMaske(n, src);
   const [aus, ab] = src.split('@'), re = new RegExp(aus), grenze = ab ? +ab : 0.5, hit = n.bones.map(b => re.test(b)), si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, vin = new Uint8Array(si.count);
   for (let v = 0; v < si.count; v++) {
     let w = 0;
@@ -148,24 +164,39 @@ function maske(n: Netz, src: string): Uint8Array {
   return t;
 }
 
-// Übergang zwischen Ärmel und fremder Hand (HAND_AB, NUR_HAND). aHand: Anteil der Handknochen je Ecke
-const handAnteil = new WeakMap<Netz, THREE.BufferAttribute>();
-function handAttribut(n: Netz): THREE.BufferAttribute {
-  let a = handAnteil.get(n); if (a) return a;
-  const re = new RegExp(HAND), hit = n.bones.map(b => re.test(b)), si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, w = new Float32Array(si.count);
-  for (let v = 0; v < si.count; v++) for (let k = 0; k < 4; k++) if (hit[si.getComponent(v, k)]) w[v] += sw.getComponent(v, k);
-  handAnteil.set(n, a = new THREE.BufferAttribute(w, 1));
-  return a;
+// ---------- Hände ----------
+// Gelenke „<name>_half_<seite>“ der Hände gibt es im Skelett nicht: Sie sitzen auf dem Gelenk gleichen Namens und drehen die Hälfte seiner
+// Beugung mit. So bleiben Knöchel und Fingerglieder beim Greifen rund, statt innen einzufallen.
+const HALB = /_half(?=_[lr]$)/, _hq = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _h1 = new THREE.Vector3(1, 1, 1);
+class HandSkelett extends THREE.Skeleton {
+  private halb: { b: THREE.Bone; von: THREE.Bone; ruhe: THREE.Quaternion }[] = [];
+  constructor(n: Netz, bones: Record<string, THREE.Bone>) {
+    super(n.bones.map(b => (HALB.test(b) ? new THREE.Bone() : bones[b])), n.inv.map(x => x.clone()));
+    const bind = (name: string) => { const k = n.bones.indexOf(name); return k < 0 ? null : n.inv[k].clone().invert(); };
+    n.bones.forEach((name, k) => {
+      if (!HALB.test(name)) return;
+      const von = bones[name.replace(HALB, '')], pa = von?.parent && bind(von.parent.name), ich = bind(name), ruhe = new THREE.Quaternion();
+      // Ruhehaltung des Gelenks zum Gelenk davor (die Umrechnung der verdichteten Ecken steckt in beiden und hebt sich auf)
+      if (pa && ich) _hm.multiplyMatrices(pa.invert(), ich).decompose(new THREE.Vector3(), ruhe, new THREE.Vector3()); else if (von) ruhe.copy(von.quaternion);
+      this.halb.push({ b: this.bones[k], von, ruhe });
+    });
+  }
+  update() {
+    for (const h of this.halb) {
+      const p = h.von.parent; if (!p) continue;
+      _hm.compose(h.von.position, _hq.copy(h.ruhe).slerp(h.von.quaternion, 0.5), _h1);
+      h.b.matrixWorld.multiplyMatrices(p.matrixWorld, _hm);
+    }
+    super.update();
+  }
 }
-function handShader(m: THREE.Material, koerper: boolean) {
-  const vor = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.onBeforeCompile = (sh, r) => { vor.call(m, sh, r);
-    if (koerper) {
-      sh.vertexShader = 'attribute float aHand; varying float vHand;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHand = aHand;');
-      sh.fragmentShader = 'varying float vHand;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (vHand > 0.62 || vHand > 0.02 && diffuseColor.r > 0.09 && diffuseColor.r > diffuseColor.b * 1.23) discard;');
-    } else sh.vertexShader = 'attribute float aHand;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed -= normalize(objectNormal) * 0.012 * (1.0 - smoothstep(0.1, 0.8, aHand));');
-  };
-  m.customProgramCacheKey = () => key + (koerper ? '|aermel' : '|hand');
+// Haut der Hände: Licht läuft weich und rötlich in den Schatten (angenähertes Streulicht unter der Haut), Hautton je Figur
+function handHaut(m: THREE.Material, u: { value: THREE.Vector3 }) {
+  m.onBeforeCompile = sh => { sh.uniforms.uHaut = u;
+    sh.fragmentShader = 'uniform vec3 uHaut;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uHaut;')
+      .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+        'vec3 weich = vec3( 0.32, 0.13, 0.07 ), streu = clamp( ( dot( geometryNormal, directLight.direction ) + weich ) / ( 1.0 + weich ), 0.0, 1.0 ) * directLight.color;\n\treflectedLight.directDiffuse += streu * BRDF_Lambert( material.diffuseColor );')); };
+  m.customProgramCacheKey = () => 'hand';
 }
 
 // ---------- Skelett für Vorschauen ----------
@@ -183,7 +214,7 @@ export async function neuesSkelett(): Promise<THREE.Object3D | null> {
 }
 
 // ---------- eine Figur: Körper und Teile an einem Skelett ----------
-interface Inst { file: string; wk: string; netz: Netz; mesh: THREE.SkinnedMesh; base: Uint32Array | Uint16Array | null; weg: string | null; eigen: THREE.Material[] }
+interface Inst { file: string; wk: string; netz: Netz; mesh: THREE.SkinnedMesh; base: Uint32Array | Uint16Array | null; weg: string[] | null; eigen: THREE.Material[] }
 
 // ---------- Gesicht: Hautton und Irisfarbe als Zusatz im Shader (wie public/gesicht.html), Werte je Figur ----------
 type U<T> = { value: T };
@@ -244,14 +275,14 @@ export class Figur {
     if (key === this.key) return;
     this.key = key; this.fertig = false;
     const gen = ++this.gen;
-    const want = [...def.teile.map(k => ({ f: k.f, weg: k.weg || null, nur: k.nur || null })), ...teile.map(x => ({ f: teilDatei(x[1]), weg: null as Record<string, string> | null, nur: null as string[] | null, ton: t.ton?.[x[0]] }))]
-      .map(w => ({ ...w, wk: JSON.stringify(w.weg) + (pu ? 'P' : '') + (g ? 'G' : '') + ((w as any).ton ? '*' + (w as any).ton : ''), ton: (w as any).ton as [number, number, number] | undefined }));
+    const want = [...def.teile.map(k => ({ f: k.f, weg: k.weg || null, nur: k.nur || null, haut: k.haut })), ...teile.map(x => ({ f: teilDatei(x[1]), weg: null as Record<string, string> | null, nur: null as string[] | null, haut: undefined, ton: t.ton?.[x[0]] }))]
+      .map(w => ({ ...w, wk: JSON.stringify(w.weg) + (w.nur || '') + (w.haut || '') + (pu ? 'P' : '') + (g ? 'G' : '') + ((w as any).ton ? '*' + (w as any).ton : ''), ton: (w as any).ton as [number, number, number] | undefined }));
     const got = want.map(w => holen(w.f));
     Promise.all(got.map(c => c.p)).then(async ds => {
       if (gen !== this.gen) { for (const w of want) lassen(w.f); return; }      // inzwischen etwas anderes gewünscht
       // Neue Netze bauen (noch nicht angehängt). Mit vorwaermen hängen sie dafür kurz in einer unsichtbaren Gruppe an der Figur.
       const neu: Inst[] = [], vorhanden = new Set(this.inst.map(i => i.file + i.wk));
-      want.forEach((w, k) => { const d = ds[k]; if (d && !vorhanden.has(w.f + w.wk)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) { const i = this.make(w.f, w.wk, n, w.weg?.[n.name] || null, pu, !!g, w.ton); if (i) neu.push(i); } });
+      want.forEach((w, k) => { const d = ds[k]; if (d && !vorhanden.has(w.f + w.wk)) for (const n of d.netze) if (!w.nur || w.nur.includes(n.name)) { const i = this.make(w.f, w.wk, n, w.weg?.[n.name] ? [w.weg[n.name], w.weg[n.name + '+']].filter(Boolean) : null, pu, !!g, w.ton, w.haut); if (i) neu.push(i); } });
       if (this.vorwaermen && neu.length) {
         const tmp = new THREE.Group(); tmp.visible = false;
         for (const i of neu) tmp.add(i.mesh);
@@ -275,7 +306,7 @@ export class Figur {
     });
   }
   // ein Netz für diese Figur bauen (noch nicht an der Figur): null, wenn es nicht passt oder hier nicht gebraucht wird
-  private make(file: string, wk: string, n: Netz, weg: string | null, puppe = false, gesicht = false, ton?: [number, number, number]): Inst | null {
+  private make(file: string, wk: string, n: Netz, weg: string[] | null, puppe = false, gesicht = false, ton?: [number, number, number], haut?: [number, number, number]): Inst | null {
     if (puppe && n.name === 'haare') return null;
     let geo = n.geo, base: Inst['base'] = null;
     if (n.koerper || n.name === 'haare') {
@@ -287,13 +318,16 @@ export class Figur {
       geo.boundingBox = n.geo.boundingBox; geo.boundingSphere = n.geo.boundingSphere;
     }
     // Gesicht: eigene Materialien dieser Figur (Bilder bleiben geteilt) für Hautton, Iris und Haarfarbe
-    let mat = puppe && n.koerper ? puppeMat() : n.mat;
+    let mat = puppe && (n.koerper || n.name.startsWith('buendchen')) ? puppeMat() : n.mat;
     const eigen: THREE.Material[] = [];
-    const haende = file === 'lazy/Koerper2';      // MetaHuman-Hände: nehmen den Hautton an
-    if (gesicht && ((istGesichtDatei(file) && file !== 'lazy/Gesicht_koerper') || haende)) {
+    if (!puppe && n.name === 'haende') {      // Hautton: mit Gesicht der des Kopfes, sonst der feste der Figur
+      const m1 = (n.mat as THREE.Material).clone(); eigen.push(m1); mat = m1;
+      handHaut(m1, gesicht ? this.uHaut : { value: new THREE.Vector3(...(haut || [1, 1, 1])) });
+    }
+    if (gesicht && istGesichtDatei(file) && file !== 'lazy/Gesicht_koerper') {
       const ein = (m0: THREE.Material) => {
         const m1 = m0.clone(); eigen.push(m1);
-        if (m1.name === 'kopf_haut' || haende) hautShader(m1, this.uHaut);
+        if (m1.name === 'kopf_haut') hautShader(m1, this.uHaut);
         else if (m1.name === 'auge_L' || m1.name === 'auge_R') augenShader(m1, this.uIris);
         else if (file.startsWith('lazy/Gesicht_haar')) this.haarMats.push(m1 as THREE.MeshStandardMaterial);
         return m1;
@@ -306,19 +340,14 @@ export class Figur {
       const ein = (m0: THREE.Material) => { const m1 = m0.clone() as THREE.MeshStandardMaterial; m1.color.multiply(new THREE.Color().setRGB(ton[0], ton[1], ton[2])); eigen.push(m1); return m1; };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
     }
-    if (!puppe && base && n.name === 'koerper' && weg && (weg === NUR_HAND || weg.endsWith(HAND_AB))) {
-      geo.setAttribute('aHand', handAttribut(n));
-      const ein = (m0: THREE.Material) => { let m1 = m0; if (!eigen.includes(m0)) { m1 = m0.clone(); eigen.push(m1); } handShader(m1, weg !== NUR_HAND); return m1; };
-      mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
-    }
     const m = new THREE.SkinnedMesh(geo, mat);
     m.name = 'fig_' + n.name; m.frustumCulled = false; m.castShadow = true; m.userData.sh = false; m.userData.shared = true;
     if (n.morph) m.morphTargetDictionary = n.morph;
     // Jedes Netz bringt seine eigenen Bindematrizen mit (beim Packen steckt darin auch die Umrechnung seiner verdichteten Eckpunkte)
-    const bones = n.bones.map(b => this.bones[b]);
+    const bones = n.bones.map(b => this.bones[b.replace(HALB, '')]);
     const i: Inst = { file, wk, netz: n, mesh: m, base, weg, eigen };
     if (bones.some(b => !b)) { console.warn('Figur: ' + file + ' passt nicht zum Skelett'); this.drop(i); return null; }
-    m.bind(new THREE.Skeleton(bones, n.inv.map(x => x.clone())), new THREE.Matrix4());
+    m.bind(n.bones.some(b => HALB.test(b)) ? new HandSkelett(n, this.bones) : new THREE.Skeleton(bones, n.inv.map(x => x.clone())), new THREE.Matrix4());
     return i;
   }
   private drop(i: Inst) {
@@ -351,9 +380,11 @@ export class Figur {
     const zonen = PLAETZE.filter(p => an.has(p) && VERDECKT[p]).map(p => VERDECKT[p]!);
     for (const i of this.inst) {
       if (i.file.startsWith('lazy/Gesicht_haar_frisur') || i.file === 'lazy/Gesicht_haar_haare') { i.mesh.visible = !an.has('helm'); continue; }
+      if (i.netz.name === 'haende' && an.has('handschuh')) { i.mesh.visible = false; continue; }      // der Handschuh reicht selbst bis in den Ärmel
+      if (i.netz.name.startsWith('buendchen')) { i.mesh.visible = !an.has('overall'); continue; }      // Overalls bringen ihren eigenen Ärmel mit
       if (!i.base) continue;
       if (i.netz.name === 'haare') { i.mesh.visible = !an.has('helm'); continue; }
-      const ms = [...(i.netz.name === 'koerper' ? zonen : []), ...(i.weg ? [i.weg] : [])].map(z => maske(i.netz, z));
+      const ms = [...(i.netz.name === 'koerper' ? zonen : []), ...(i.weg || [])].map(z => maske(i.netz, z));
       const idx = i.mesh.geometry.index!, out = idx.array as Uint32Array, src = i.base;
       let o = 0;
       for (let t = 0, n = src.length / 3; t < n; t++) {

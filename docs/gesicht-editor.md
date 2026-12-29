@@ -10,7 +10,7 @@ Stand 27.11.2026: im Spiel bei „Neuer Pilot“ (statt Figur 1–3), dazu die T
   Figur 1–3.
 - Spielstand `P.gesicht` (Code), Netz: 11. Feld von `g` (Server lässt bis 48 Zeichen durch). Ist es gesetzt, gilt es statt `P.figur`.
 - Figur (`src/game/figur.ts`, `Tracht.gesicht`): hautenger Anzug `lazy/Gesicht_koerper` (koerper_01 ohne alten Hals, Skript
-  `gesicht_09_koerper_ohne_hals.py`) ohne Hände, die MetaHuman-Hände aus `lazy/Koerper2` (nehmen den Hautton an), Kopf `lazy/Gesicht_kopf_mh`, je Haarplatz die gewählte Datei.
+  `gesicht_09_koerper_ohne_hals.py`) ohne Hände, die Hände aus `lazy/Haende` (docs/haende.md; nehmen den Hautton an), Kopf `lazy/Gesicht_kopf_mh`, je Haarplatz die gewählte Datei.
   Jede Figur bekommt eigene Kopien der Materialien (Bilder bleiben geteilt) für Hautton, Iris und Haarfarbe; die Regler sind Morphs.
   Frisur verschwindet unter dem Helm. Die Vorschau blinzelt alle paar Sekunden.
 - Dateien: gepackt in `asset-src/glb/gesicht/`, mit `node scripts/build-gesicht.mjs` als `lazy/Gesicht_<name>` in die Paketliste

@@ -62,6 +62,9 @@ Rechte Maustaste in der Ich-Sicht: Das Auge rückt an das Visier, die Waffe steh
 - Das Strichbild steht fest in der Bildmitte, dorthin geht der Schuss. Die Entfernungsmarken sind Zierde: Geschosse fallen im Spiel nicht. `waerme` und `spektral` färben das Bild nur um, sie zeigen keine echte Wärme.
 
 ## Linke Hand
+**Seit 2026-12-29 haben beide Hände berechnete Griffe aus `src/data/griffe.ts` (docs/haende.md, „Finger an der Waffe“). Nach einer neuen oder
+geänderten Waffe neu rechnen.** Das Folgende gilt als Ausgangslage dafür und für Waffen ohne Eintrag.
+
 Die Bewegungen stammen aus Lyra und sind für dessen Gewehr gemacht. Die linke Hand bekommt deshalb je Waffe einen eigenen Platz, eine
 eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `WeaponLayer.finalize`).
 - `griff: [x, z, b]` in `src/data/handwaffen.ts`: Mitte der Handfläche längs des Laufs, Unterkante des Vorderschafts, halbe Breite (Meter,

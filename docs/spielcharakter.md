@@ -42,7 +42,7 @@ Drehbare Modelle haben die acht Teile und alle Waffen; alles andere zeigt sein B
 | Nr. | Körper | Anmerkung |
 |---|---|---|
 | 1 | Tripo-Körper mit Unteranzug (der bisherige `spieler_03`) | – |
-| 2 | MetaHuman-Kopf mit Haaren und Bart | Das Paket hat dafür **keinen Rumpf und keinen Unteranzug** (nur Arme und Beine in Haut). Im Spiel trägt Figur 2 deshalb den Unteranzug-Körper von Figur 1 ohne dessen Kopf und Hände; Kopf, Haare, Bart und Hände kommen vom MetaHuman. Die Haare haben im Paket keine Farbe (reines Weiß) und sind im Spiel grau getönt. |
+| 2 | MetaHuman-Kopf mit Haaren und Bart | Das Paket hat dafür **keinen Rumpf und keinen Unteranzug** (nur Arme und Beine in Haut). Im Spiel trägt Figur 2 deshalb den Unteranzug-Körper von Figur 1 ohne dessen Kopf und Hände; Kopf, Haare und Bart kommen vom MetaHuman, die Hände wie bei allen Figuren aus `lazy/Haende` (docs/haende.md). Die Haare haben im Paket keine Farbe (reines Weiß) und sind im Spiel grau getönt. |
 | 3 | Tripo-Körper mit Unteranzug und eigenem Kopf | Haut glänzt stark (so im Modell) |
 
 ## Wie es gebaut ist

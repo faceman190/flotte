@@ -80,7 +80,7 @@ export class FremdFigur {
     if (spd > 0.3) _mv.set(d.vx / spd, d.vz / spd); else _mv.set(0, 0);
     const wp = d.dead ? null : d.weapon || null;
     if (wp) mountGun(an, this.gun, wp.id, wp.lyra, k => this.guns[k] || (this.guns[k] = makeLyraGun(k) || undefined) || null);
-    if (an.weapon?.ready) { const ht = halterTiefe(d.tracht); an.weapon.setDepth(ht[0], ht[1]); an.weapon.setRucksack(traegtRucksack(d.tracht)); }      // Halterung am Körper: über Weste und Rüstung
+    if (an.weapon?.ready) { const ht = halterTiefe(d.tracht); an.weapon.setDepth(ht[0], ht[1]); an.weapon.setRucksack(traegtRucksack(d.tracht)); an.weapon.setHaut(!!d.tracht.teile.handschuh); }      // Halterung am Körper: über Weste und Rüstung
     const G = this.gun;
     const hand = !!wp && !wp.weg;
     G.shown = hand && !!G.g && (G.id === wp!.id || G.id === 'lyra:' + wp!.lyra) && (an.weapon?.ready && an.weapon.holder ? an.weapon.inHand : true);

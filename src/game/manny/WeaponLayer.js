@@ -23,7 +23,7 @@
 // models, origin at the grip) lies in the hand like Lyra's.
 import * as THREE from 'three';
 import { TwoBoneIK } from './FootIK.js';
-import { ForeGrip, Forearm, GRIP } from './ForeGrip.js';
+import { ForeGrip, Forearm, Griff, GRIP } from './ForeGrip.js';
 
 const R = 'MM_Rifle_', P = 'MM_Pistol_', S = 'MM_Shotgun_';
 const KINDS = {
@@ -153,6 +153,7 @@ export class WeaponLayer {
     model.updateWorldMatrix(true, true);
     this.arms = [new Forearm(bones, 'l', -1.3), new Forearm(bones, 'r', -1.3)];
     this.fore = new ForeGrip(bones);                      // fore.set(…) with the weapon model, null = both hands as animated
+    this.griffL = new Griff(bones, 'l'); this.griffR = new Griff(bones, 'r'); this.griffe = null; this.haut = 0; this._gk = ''; this.abzug = 0;      // berechnete Griffe (setGriffe)
     for (const n of Object.keys(HOLSTER)) this.setHolder(n, HOLSTER[n], bones);
     const ur = bones.get('upperarm_r'), lr = bones.get('lowerarm_r'), hr = bones.get('hand_r');
     this.ikR = ur && lr && hr ? new TwoBoneIK(ur, lr, hr) : null;
@@ -186,6 +187,19 @@ export class WeaponLayer {
   setDepth(d, leg = 0) { if (d === this.depth && leg === this.depthLeg) return; this.depth = d; this.depthLeg = leg; for (const n in this.holders) this._depth(this.holders[n]); }
   /** the weapon in the mount: rear = where it ends behind the grip (along the barrel, negative), top = its highest point above the grip (m) */
   setFit(rear, top) { if (rear === this.fitRear && top === this.fitTop) return; this.fitRear = rear; this.fitTop = top; for (const n in this.holders) this._depth(this.holders[n]); }
+
+  /** berechnete Griffe der Waffe (data/griffe.ts): [[links, rechts] bloße Hand, [links, rechts] Handschuh], null: wie bisher */
+  setGriffe(g, kind, id = '') { this.griffe = g || null; this.griffId = id; this.gKind = KINDS[kind] ? kind : 'rifle'; this._gk = ''; }
+  /** was die Hände tragen: 0 bloß, 1 Handschuh (die Haut liegt weiter außen) */
+  setHaut(h) { this.haut = h ? 1 : 0; }
+  /** Grundhaltung der Finger aus einem Clip */
+  _fingerAus(name) { const d = this._clip(name); if (!d) return null; const p = this._sample(d, 0, this._buf()); return (b) => { const i = this.B.indexOf(b); return i >= 0 && d.rot[i] ? new THREE.Quaternion().fromArray(p.q, i * 4) : null; }; }
+  griffBasis(kind) { const K = KINDS[kind], a = this._fingerAus(K.ads), h = this._fingerAus(K.hip); return { r: this.griffR.haltung(a), r2: this.griffR.haltung(h), l: K.ik ? this.griffL.haltung(null) : this.griffL.haltung(a) }; }
+  _griffWahl() {
+    const g = this.griffe && (this.griffe[this.haut] || this.griffe[0]), key = g ? this.haut + this.gKind : '-'; if (key === this._gk) return; this._gk = key;
+    if (!g) { this.griffL.set(null); this.griffR.set(null); return; }
+    const b = this.griffBasis(this.gKind); this.griffL.set(g[0], b.l); this.griffR.set(g[1], b.r, b.r2);
+  }
 
   _buf() { return { q: new Float32Array(this.N * 4), pel: new Float32Array([0, 0, 0, 1]), wp: new Float32Array(3) }; }
 
@@ -336,7 +350,7 @@ export class WeaponLayer {
     // point, the tracer leaves along it. The pistol and shotgun clips begin fully kicked (6 to 9 degrees).
     if (shotNow) this.fireT = 0;
     this.fitW = 0; this._addW = 0;
-    if (this.w <= 0.001) { this.ikW = 0; this.aimW = 0; this.carryW = 0; this.lowW = 0; return; }
+    if (this.w <= 0.001) { this.ikW = 0; this.gripW = 0; this.aimW = 0; this.carryW = 0; this.lowW = 0; return; }
     const K = KINDS[this.kind], cw = clamp(o.crouchW || 0, 0, 1);
     const reloading = o.reload !== undefined && o.reload >= 0;
     this.aimW = o.snap ? (o.aim ? 1 : 0) : this.aimW + ((o.aim && !reloading ? 1 : 0) - this.aimW) * Math.min(1, dt * T.aimRate);
@@ -411,7 +425,11 @@ export class WeaponLayer {
     // ---- additive: recoil and hit
     this._addW = W; this._addFire = !reloading;
     if (!o.late) this.additive();
-    this.ikW = W * K.ik * (1 - busy) * (1 - this.u);
+    this._griffWahl(); const frei = this.griffL.d && !K.ik ? 1 - this.carryW : K.ik;      // Pistolen: beim Laufen löst sich die linke Hand wie im Clip
+    this.ikW = W * frei * (1 - busy) * (1 - this.u);
+    // rechte Hand: fester Griff in allen Haltungen, nur nicht, solange sie die Waffe noch greift; Zeigefinger am Abzug im Anschlag und beim Schießen
+    this.gripW = this.griffR.d ? W * (eq && this.equipT < eq.dur ? 1 - clamp((eq.dur - this.equipT) / T.equipOut, 0, 1) : 1) * (1 - this.u) : 0;
+    const ab = !reloading && (this.aimW > 0.5 || this.fireT < 0.6) ? 1 : 0; this.abzug = shotNow || o.snap ? ab : this.abzug + (ab - this.abzug) * Math.min(1, dt * 14);
   }
 
   /** right arm: the weapon bone onto the holder by the share u, on a detour over the shoulder (arc) */
@@ -445,31 +463,49 @@ export class WeaponLayer {
   finalize() {
     if (!this.ready) return;
     if (this.u > 0.001 && this.ikR && this.holder) this._reach();
+    this._rechteHand();
     this._foreHand();
     for (const a of this.arms) a.apply(Math.min(1, this.w));
   }
+  /** Ellbogen des Arms, von der Linie Schulter – Ziel aus gesehen (Weltrichtung) */
+  _pol(ua, la, at, out) { const S = ua.getWorldPosition(_p1), E = la.getWorldPosition(out), l = _p2.copy(at).sub(S).normalize(); E.sub(S); E.addScaledVector(l, -E.dot(l)); return E.lengthSq() > 1e-6 ? E.normalize() : E.set(0, -1, 0); }
+  /** rechte Hand in ihren Griff: Die Waffe bleibt, wo die Haltung sie hat, die Hand rückt am Griff zurecht */
+  _rechteHand() {
+    const G = this.griffR, w = this.gripW || 0, wr = this.wr;
+    if (!this.ikR || !G.d || w < 0.001 || !this.inHand) return;
+    const { thigh: ua, calf: la, foot: hd } = this.ikR;
+    ua.updateWorldMatrix(true, false); ua.updateMatrixWorld(true); wr.matrixWorld.decompose(_v1, _a, _v4);
+    // Waffenknochen im Rahmen der Hand: vom Clip zum festen Griff
+    const q = _b.copy(G.rot).invert(), p = _v2.copy(G.pos).negate().applyQuaternion(q);
+    wr.position.lerp(p, w); wr.quaternion.slerp(q, w);
+    const rot = _c.copy(_a).multiply(_acc.copy(wr.quaternion).invert()).clone(), at = _v3.copy(wr.position).negate().applyQuaternion(rot).add(_v1).clone();
+    solveArm(ua, la, hd, at, rot, this._pol(ua, la, at, _v4).clone());
+    G.finger_(w, this.abzug);
+  }
   _foreHand() {
-    const F = this.fore;
-    if (!this.ikL || !F.ok || !F.spec || this.ikW < 0.01) return;
+    const g = this.griffL.d ? this.griffL : null, F = g || this.fore;
+    if (!this.ikL || !F.ok || !(g || F.spec) || this.ikW < 0.01) return;
     const { thigh: ua, calf: la, foot: hd } = this.ikL, w = this.ikW;
     this.mount.updateWorldMatrix(true, false); ua.parent.updateWorldMatrix(true, false); ua.updateMatrixWorld(true);
     this.mount.getWorldQuaternion(_a);
     const rot = _b.copy(hd.getWorldQuaternion(_c)).slerp(_acc.copy(_a).multiply(F.rot), w);
     const at = hd.getWorldPosition(_v2).lerp(this.mount.localToWorld(_v1.copy(F.pos)), w);
-    const S0 = ua.getWorldPosition(_v3), E = la.getWorldPosition(_v4), A0 = hd.getWorldPosition(_v1), max = (S0.distanceTo(E) + E.distanceTo(A0)) * 0.985;
+    const S0 = ua.getWorldPosition(_v3), E = la.getWorldPosition(_v4), A0 = hd.getWorldPosition(_v1), arm = S0.distanceTo(E) + E.distanceTo(A0), max = arm * 0.985;
     // a long weapon: the shoulder comes forward, what is still missing slides back along the fore end
     let miss = at.distanceTo(S0) - max; const cl = ua.parent;
     if (miss > 0 && cl.isBone) {
       const C = cl.getWorldPosition(_p1), r = S0.distanceTo(C), dir = _p2.copy(S0).sub(C).normalize(), ax = _p3.crossVectors(dir, _p4.copy(at).sub(S0).normalize()), s = ax.length();
-      if (s > 0.05) { turnBone(cl, _qa.setFromAxisAngle(ax.divideScalar(s), Math.min(GRIP.schulter, miss / (r * s))).clone()); ua.getWorldPosition(S0); la.getWorldPosition(E); miss = at.distanceTo(S0) - max; }
+      if (s > 0.05) { turnBone(cl, _qa.setFromAxisAngle(ax.divideScalar(s), Math.min(g ? GRIP.schulterG : GRIP.schulter, miss / (r * s))).clone()); ua.getWorldPosition(S0); la.getWorldPosition(E); miss = at.distanceTo(S0) - max; }
     }
-    if (miss > 0 && F.spec.art === 'unten') { const b = _p1.set(-1, 0, 0).applyQuaternion(_a), k = _p2.copy(S0).sub(at).normalize().dot(b); if (k > 0.3) at.addScaledVector(b, Math.min(0.05, miss / k)); }
+    if (g) miss = at.distanceTo(S0) - arm * 0.996;      // berechneter Griff: Der Arm darf sich fast ganz strecken, damit die Hand genau sitzt
+    this.fehlt = miss;
+    if (miss > 0 && this.fore.spec?.art === 'unten') { const b = _p1.set(-1, 0, 0).applyQuaternion(_a), k = _p2.copy(S0).sub(at).normalize().dot(b); if (k > 0.3) at.addScaledVector(b, Math.min(0.05, miss / k)); }
     // elbow: from its side in the clip downwards (GRIP.ellbogen, frame of the weapon)
     const ln = _p1.copy(at).sub(S0).normalize(); E.sub(S0); E.addScaledVector(ln, -E.dot(ln));
     if (E.lengthSq() > 1e-6) E.normalize(); else E.set(0, -1, 0);
-    const g = _p2.fromArray(GRIP.ellbogen).applyQuaternion(_a); g.addScaledVector(ln, -g.dot(ln));
-    if (g.lengthSq() > 1e-4) E.lerp(g.normalize(), GRIP.ellW * w).normalize();
+    const gr = _p2.fromArray(GRIP.ellbogen).applyQuaternion(_a); gr.addScaledVector(ln, -gr.dot(ln));
+    if (gr.lengthSq() > 1e-4 && this.kind !== 'pistol') E.lerp(gr.normalize(), GRIP.ellW * w).normalize();
     solveArm(ua, la, hd, at, rot.clone(), E.clone());
-    F.apply(w);
+    if (g) g.finger_(w); else F.apply(w);
   }
 }

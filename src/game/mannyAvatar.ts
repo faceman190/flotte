@@ -6,6 +6,7 @@ import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
 import { zielPlan, zielTakt, zielLage, zielBild } from './zielblick';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
+import { GRIFFE } from '../data/griffe';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
 // =====================================================================================
@@ -128,6 +129,7 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
     // Linke Hand: Griffpunkt der Waffe (LYRA_SPEC, data/handwaffen.ts), Haltung und Finger in manny/ForeGrip.js; ohne ihn wie im Clip (Pistolen)
     const gr = LYRA_SPEC[lyra!].griff;
     an.weapon.fore.set(gr ? { art: gr[3] ? 'senkrecht' : 'unten', x: gr[0], z: gr[1], b: gr[2] } : null);
+    an.weapon.setGriffe(GRIFFE[lyra!], LYRA_HALT[lyra!], lyra);      // berechnete Griffe beider Hände, sonst wie oben
     gun.fit = fitHolder(an, lg.g);
     return;
   }
@@ -140,6 +142,7 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
   const h = HOLD[id] || HOLD.k12, up = (BORE[h.kind] - w.muzzle.y) * (h.kind === 'pistol' ? 0.7 : 1);
   w.g.position.set(0, up, 0);
   an.weapon.fore.set(h.griff ? { art: 'unten', x: h.griff[0], z: h.griff[1], b: h.griff[2] } : null);
+  an.weapon.setGriffe(GRIFFE[id], h.kind, id);
   gun.fit = fitHolder(an, w.g);
 }
 // Halterung am Körper (WeaponLayer.js HOLSTER): Langwaffen liegen dort mit dem Kolbenende und der Oberkante an einem festen Punkt. Dafür
@@ -341,7 +344,7 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
   // Lyras Waffe bewegt sich selbst: Verschluss bei jedem Schuss, Magazin beim Nachladen (im Takt der Nachladebewegung der Figur)
   const LG = gun.shown ? gun.lyra : null;
   if (LG && wp) driveLyraGun(LG, wp.shots, wp.reload, dtc);
-  if (anim.weapon?.ready) { const tr = mannyHooks.tracht?.(), ht = halterTiefe(tr); anim.weapon.setDepth(ht[0], ht[1]); anim.weapon.setRucksack(traegtRucksack(tr)); }      // Halterung: über Weste und Rüstung
+  if (anim.weapon?.ready) { const tr = mannyHooks.tracht?.(), ht = halterTiefe(tr); anim.weapon.setDepth(ht[0], ht[1]); anim.weapon.setRucksack(traegtRucksack(tr)); anim.weapon.setHaut(!!tr?.teile?.handschuh); }      // Halterung: über Weste und Rüstung
   anim.fpView = st.fp;      // Ich-Sicht: die Waffe sinkt weniger tief (WeaponLayer), sonst verschwindet sie aus dem Bild
   anim.lateAdd = true;      // Rückstoß und Zucken erst nach dem Ausrichten des Laufs (unten)
   const out = anim.update(dtc, {
