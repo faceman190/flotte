@@ -86,19 +86,18 @@ export interface MannyDrive {
   aimAt?: THREE.Vector3 | null;                      // Zielpunkt in der Welt (wohin das Fadenkreuz zeigt): der Lauf wird darauf gerichtet (fitGun)
   vorFit?: () => void;                               // was die Haltung noch ändert, bevor der Lauf ausgerichtet wird (seitlich lehnen, lehnen.ts)
 }
-// Welche Haltung zu welcher Waffe gehört und wo die linke Hand greift (grip): Anteil der Strecke Griff → Mündung und Höhe unter der
-// Laufachse in Metern. Pistolen: beide Hände am Griff, wie der Clip sie hält. Gemessen am 23.11.2026 im Testfenster an der Figur.
+// Welche Haltung zu welcher Waffe gehört und wo die linke Hand greift (griff). Pistolen: beide Hände am Griff, wie der Clip sie hält. Gemessen am 23.11.2026 im Testfenster an der Figur.
 // Die Waffen des Spiels haben ihren Nullpunkt am Griff, aber verschieden hoch (Lauf 3 bis 11 cm darüber). Lyras Haltungen gehen von
 // einer Waffe aus, deren Lauf rund 9 cm über der Handfläche liegt (BORE): Jede Waffe wird so weit verschoben, dass ihr Lauf dort liegt
 // (Pistolen nur zu 70 %, ihr Griff ist kürzer) – dann sitzt der Griff in der Hand und das Visier vor dem Auge.
 type Kind = 'rifle' | 'pistol' | 'shotgun';
 export type MannyKind = Kind;
-const HOLD: Record<string, { kind: Kind; grip?: [number, number] }> = {
-  ar39: { kind: 'rifle', grip: [0.42, -0.058] }, k12: { kind: 'rifle', grip: [0.5, -0.05] }, ig3: { kind: 'rifle', grip: [0.42, -0.05] },
-  smg: { kind: 'rifle', grip: [0.45, -0.05] }, ef2: { kind: 'shotgun', grip: [0.6, -0.045] }, p9: { kind: 'pistol' }, sw: { kind: 'pistol' },
+// griff: Mitte der Handfläche x, Unterkante des Vorderschafts z, halbe Breite (m im Rahmen des Waffenknochens; Haltung: manny/ForeGrip.js)
+const HOLD: Record<string, { kind: Kind; griff?: number[] }> = {
+  ar39: { kind: 'rifle', griff: [0.235, 0.02, 0.026] }, k12: { kind: 'rifle', griff: [0.25, 0.04, 0.024] }, ig3: { kind: 'rifle', griff: [0.27, 0.053, 0.023] },
+  smg: { kind: 'rifle', griff: [0.235, 0.056, 0.024] }, ef2: { kind: 'shotgun', griff: [0.215, 0.066, 0.02] }, p9: { kind: 'pistol' }, sw: { kind: 'pistol' },
 };
 const BORE: Record<Kind, number> = { rifle: 0.0893, pistol: 0.0837, shotgun: 0.0995 };      // Höhe der Mündung über dem Waffenknochen (lyra.json, sockets.Muzzle)
-const GRIP_LEFT = 0.07;                                         // die linke Hand (Handgelenk) liegt so weit links neben der Laufachse
 // Lyras Waffen (lyraGuns.ts): Modell im Rahmen des Waffenknochens, mit eigenen Clips für Verschluss und Magazin. Eine Kopie je Art für die Hand der Figur.
 const handGuns: Partial<Record<LyraKind, LyraGun>> = {};
 const lyraGun = (kind: LyraKind) => handGuns[kind] || (handGuns[kind] = makeLyraGun(kind) || undefined) || null;
@@ -126,10 +125,9 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
     an.weapon.mount.add(lg.g);
     // Ebene der Figur übernehmen: Wer eine Waffe in der Ich-Sicht trug, sie wechselte und in der Außensicht wieder nahm, sah sie sonst nicht
     const ebene = an.weapon.mount.layers.mask; lg.g.traverse((o: THREE.Object3D) => { o.layers.mask = ebene; });
-    // Lyras Haltungen sind für Lyras Waffen gemacht: beide Hände wie im Clip. Kolbrück und Voltmark nennen einen eigenen Griffpunkt
-    // (Rahmen der Waffe: x Lauf, z oben), hier in den Rahmen von socket umgerechnet (x rechts, y oben, −z Lauf)
+    // Linke Hand: Griffpunkt der Waffe (LYRA_SPEC, data/handwaffen.ts), Haltung und Finger in manny/ForeGrip.js; ohne ihn wie im Clip (Pistolen)
     const gr = LYRA_SPEC[lyra!].griff;
-    an.weapon.grip = gr ? new THREE.Vector3(-GRIP_LEFT, gr[2], -gr[0]) : null;
+    an.weapon.fore.set(gr ? { art: gr[3] ? 'senkrecht' : 'unten', x: gr[0], z: gr[1], b: gr[2] } : null);
     gun.fit = fitHolder(an, lg.g);
     return;
   }
@@ -139,9 +137,9 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
   // Visierlinie der Waffen des Spiels: knapp über ihrem höchsten Punkt (Zielfernrohr, Kimme), am Griff
   gun.sight.set(0, Math.max(w.muzzle.y + 0.036, new THREE.Box3().setFromObject(w.g).max.y + 0.012), 0);
   an.weapon.socket.add(w.g);
-  const h = HOLD[id] || HOLD.k12, L = -w.muzzle.z, up = (BORE[h.kind] - w.muzzle.y) * (h.kind === 'pistol' ? 0.7 : 1);
+  const h = HOLD[id] || HOLD.k12, up = (BORE[h.kind] - w.muzzle.y) * (h.kind === 'pistol' ? 0.7 : 1);
   w.g.position.set(0, up, 0);
-  an.weapon.grip = h.grip ? new THREE.Vector3(-GRIP_LEFT, w.muzzle.y + h.grip[1] + up, -L * h.grip[0]) : null;
+  an.weapon.fore.set(h.griff ? { art: 'unten', x: h.griff[0], z: h.griff[1], b: h.griff[2] } : null);
   gun.fit = fitHolder(an, w.g);
 }
 // Halterung am Körper (WeaponLayer.js HOLSTER): Langwaffen liegen dort mit dem Kolbenende und der Oberkante an einem festen Punkt. Dafür

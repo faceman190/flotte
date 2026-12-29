@@ -12,7 +12,7 @@
 //   fit       the stances point the barrel only roughly along the view. Whoever owns the figure turns the chest afterwards until the
 //             barrel points at the aim point (mannyAvatar.ts fitGun, weight fitW); with o.late the additives wait for additive(),
 //             called after that – otherwise the fit would take the recoil out again
-//   left hand two bone IK onto the fore grip of the weapon actually carried (the game's weapons are shorter than Lyra's rifle)
+//   left hand onto the fore end of the weapon actually carried, with its own rotation and fingers (ForeGrip.js)
 //
 // The clips are not played by the THREE mixer: the layer samples the tracks itself (ClipStore._decode) and writes the bones
 // directly. apply() has to run after the mixer and after Inertializer.savePure(), before Inertializer.apply() – like PoseLayers.
@@ -23,6 +23,7 @@
 // models, origin at the grip) lies in the hand like Lyra's.
 import * as THREE from 'three';
 import { TwoBoneIK } from './FootIK.js';
+import { ForeGrip, Forearm, GRIP } from './ForeGrip.js';
 
 const R = 'MM_Rifle_', P = 'MM_Pistol_', S = 'MM_Shotgun_';
 const KINDS = {
@@ -140,7 +141,6 @@ export class WeaponLayer {
     if (this.wr) this.wr.add(this.mount);
     const ua = bones.get('upperarm_l'), la = bones.get('lowerarm_l'), hl = bones.get('hand_l');
     this.ikL = ua && la && hl ? new TwoBoneIK(ua, la, hl) : null;
-    this.grip = null;                                     // fore grip in the socket's frame (set with the weapon model), null = as animated
     this.pose = this._buf(); this._tmp = this._buf(); this._tmp2 = this._buf();
     this.w = 0; this.aimW = 0; this.kind = 'rifle'; this.t = 0;
     this.fireT = 9; this.shots = -1; this.hitT = 9; this.hits = -1; this.hitClip = HITS[0];
@@ -151,6 +151,8 @@ export class WeaponLayer {
     // holders on the body and the right arm that reaches them
     this.holders = {}; this.holder = null; this.rucksack = false; this.depth = 0; this.depthLeg = 0; this.fitRear = 0; this.fitTop = 0;
     model.updateWorldMatrix(true, true);
+    this.arms = [new Forearm(bones, 'l', -1.3), new Forearm(bones, 'r', -1.3)];
+    this.fore = new ForeGrip(bones);                      // fore.set(…) with the weapon model, null = both hands as animated
     for (const n of Object.keys(HOLSTER)) this.setHolder(n, HOLSTER[n], bones);
     const ur = bones.get('upperarm_r'), lr = bones.get('lowerarm_r'), hr = bones.get('hand_r');
     this.ikR = ur && lr && hr ? new TwoBoneIK(ur, lr, hr) : null;
@@ -439,19 +441,35 @@ export class WeaponLayer {
     this._additive(this.hitClip, this.hitT, 0, W * T.hitGain);
   }
 
-  /** after the world transform of this frame is set: left hand onto the fore grip of the carried weapon */
+  /** after the world transform of this frame is set: left hand onto the fore end of the carried weapon */
   finalize() {
     if (!this.ready) return;
     if (this.u > 0.001 && this.ikR && this.holder) this._reach();
-    if (!this.ikL || !this.grip || this.ikW < 0.01) return;
-    const { thigh: ua, calf: la, foot: hd } = this.ikL;
-    this.socket.updateWorldMatrix(true, false);
-    const target = this.socket.localToWorld(_v1.copy(this.grip));
-    // the elbow stays on its side: bend towards where it points now
-    ua.updateWorldMatrix(true, false); la.updateWorldMatrix(false, false); hd.updateWorldMatrix(false, false);
-    const S0 = ua.getWorldPosition(_v2), E = la.getWorldPosition(_v3), H = hd.getWorldPosition(_v4);
-    H.sub(S0); E.sub(S0); E.addScaledVector(H, -E.dot(H) / Math.max(1e-6, H.lengthSq()));
-    if (E.lengthSq() > 1e-6) this.ikL.fwd.copy(E).normalize(); else this.ikL.fwd.set(0, -1, 0);
-    this.ikL.solve(target, this.ikW);
+    this._foreHand();
+    for (const a of this.arms) a.apply(Math.min(1, this.w));
+  }
+  _foreHand() {
+    const F = this.fore;
+    if (!this.ikL || !F.ok || !F.spec || this.ikW < 0.01) return;
+    const { thigh: ua, calf: la, foot: hd } = this.ikL, w = this.ikW;
+    this.mount.updateWorldMatrix(true, false); ua.parent.updateWorldMatrix(true, false); ua.updateMatrixWorld(true);
+    this.mount.getWorldQuaternion(_a);
+    const rot = _b.copy(hd.getWorldQuaternion(_c)).slerp(_acc.copy(_a).multiply(F.rot), w);
+    const at = hd.getWorldPosition(_v2).lerp(this.mount.localToWorld(_v1.copy(F.pos)), w);
+    const S0 = ua.getWorldPosition(_v3), E = la.getWorldPosition(_v4), A0 = hd.getWorldPosition(_v1), max = (S0.distanceTo(E) + E.distanceTo(A0)) * 0.985;
+    // a long weapon: the shoulder comes forward, what is still missing slides back along the fore end
+    let miss = at.distanceTo(S0) - max; const cl = ua.parent;
+    if (miss > 0 && cl.isBone) {
+      const C = cl.getWorldPosition(_p1), r = S0.distanceTo(C), dir = _p2.copy(S0).sub(C).normalize(), ax = _p3.crossVectors(dir, _p4.copy(at).sub(S0).normalize()), s = ax.length();
+      if (s > 0.05) { turnBone(cl, _qa.setFromAxisAngle(ax.divideScalar(s), Math.min(GRIP.schulter, miss / (r * s))).clone()); ua.getWorldPosition(S0); la.getWorldPosition(E); miss = at.distanceTo(S0) - max; }
+    }
+    if (miss > 0 && F.spec.art === 'unten') { const b = _p1.set(-1, 0, 0).applyQuaternion(_a), k = _p2.copy(S0).sub(at).normalize().dot(b); if (k > 0.3) at.addScaledVector(b, Math.min(0.05, miss / k)); }
+    // elbow: from its side in the clip downwards (GRIP.ellbogen, frame of the weapon)
+    const ln = _p1.copy(at).sub(S0).normalize(); E.sub(S0); E.addScaledVector(ln, -E.dot(ln));
+    if (E.lengthSq() > 1e-6) E.normalize(); else E.set(0, -1, 0);
+    const g = _p2.fromArray(GRIP.ellbogen).applyQuaternion(_a); g.addScaledVector(ln, -g.dot(ln));
+    if (g.lengthSq() > 1e-4) E.lerp(g.normalize(), GRIP.ellW * w).normalize();
+    solveArm(ua, la, hd, at, rot.clone(), E.clone());
+    F.apply(w);
   }
 }
