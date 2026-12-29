@@ -54,3 +54,7 @@ Thumbs.db
 # Videoaufnahme: Einzelbilder und Schnittpläne
 scripts/video/video/
 scripts/video/plan_*.json
+
+# Zugangsschlüssel (ElevenLabs): nie ins Repository
+.env
+.env.*
