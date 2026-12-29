@@ -77,3 +77,7 @@ eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `W
 
 - Licht, Laser und die Werfer unter dem Lauf sind Zierde: Sie leuchten und schießen nicht.
 - Energiewaffen haben kein `kind` und klingen deshalb wie das Impulsgewehr.
+
+## Werkbank
+
+Die KA-68 lässt sich im Spiel aus Einzelteilen umbauen und lackieren, siehe `docs/werkbank.md`. Dafür kamen dazu: `Kolbrueck_KA68S.glb` (Rahmenschaft KS-L, Präzisionsschaft KS-P) und die Farbmasken `*_maske.webp`. Vorderschaft, langes Magazin, Trommel und Zielfernrohr wurden dabei vereinfacht, damit die vollste Kombination unter 100.000 Dreiecken bleibt (97.656).

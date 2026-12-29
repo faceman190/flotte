@@ -14,7 +14,14 @@ export interface HwWaffe {
   griff: number[] | null;            // linke Hand im Rahmen des Waffenknochens (m): Mitte der Handfläche x, Unterkante z, halbe Breite; vierter Wert 1: Faust um den senkrechten Griff (z Mitte der Faust, Halbmesser); null: beide Hände am Griff. Haltung und Finger: manny/ForeGrip.js
   schuss: { iv: number; n: number; spread: number; auto: boolean; col: string; snd: number; kind?: 'rifle' | 'pistol' | 'shotgun' };
   mag: number; laden: number; ads: number; dreiecke: number;
+  // nur Waffen, die sich an der Werkbank umbauen lassen (data/werkbank.ts)
+  dazu?: { datei: string; teil: string };        // Wechselteil aus einer weiteren Datei
+  griffe?: string;                               // Eintrag in GRIFFE, wenn er nicht so heißt wie die Waffe
+  lack?: { zonen: { f1: number; f2: number; art: number; muster: number }[]; abnutzung: number };
+  wert?: { ziel: number; rueck: number; zeit: number; laerm: number; licht: number; werfer: boolean; leise: boolean };      // ziel: Streuung beim Zielen gegen den üblichen Anteil; rueck, laerm, licht: Faktoren; zeit: Zielzeit (s)
 }
+/** Wer eigene Tabellen je Waffe führt, trägt sich hier ein: gerufen für jede Waffe, die erst im Spiel entsteht (Werkbank) */
+export const HW_NEU: ((k: string, w: HwWaffe) => void)[] = [];
 /** Farbwelten je Firma; die erste steckt in der Modelldatei, die übrigen liegen als lazy/<Satz>_<farbe> */
 export const HW_FARBEN: Record<string, string[]> = { Kolbrueck: ['rot', 'wueste', 'frost', 'nacht'], Voltmark: ['keramik', 'graphit', 'signal', 'nebel'] };
 /** Leuchtfarbe der Voltmark-Farbwelten: Farbe (linear), Stärke */

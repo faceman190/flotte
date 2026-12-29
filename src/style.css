@@ -895,3 +895,70 @@ body.cockpit #ctrlP{bottom:auto;top:64px;transform-origin:top left;opacity:.82}
 #kaRede.an{opacity:1;transform:translate(-50%,0)}
 #kaRede.imF{transform:translateY(8px);box-sizing:border-box;flex-direction:column;gap:3px;padding:10px 16px 11px;font-size:18px;background:rgba(14,10,11,.86)}#kaRede.imF.an{transform:none}
 #kaRede b{color:#e2c48c;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:15px}
+
+/* ---------- Waffenwerkbank (ui/werkbank.ts, docs/werkbank.md): Tafeln über dem Vollbild ---------- */
+#werk{position:fixed;inset:0;z-index:60;width:auto;height:auto;padding:0;background:none;box-shadow:none;display:block;user-select:none}
+#werk.hidden{display:none}
+#werk .wkFlaeche{position:absolute;inset:0;cursor:grab;touch-action:none}
+#werk .wkFlaeche.zieh{cursor:grabbing}
+#werk .wkPunkte{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#werk .wkKopf{position:absolute;left:28px;right:28px;top:20px;display:flex;align-items:center;gap:20px;pointer-events:none}
+#werk .wkKopf>*{pointer-events:auto}
+#werk .wkName{display:flex;flex-direction:column;gap:2px;min-width:0}
+#werk .wkName input{width:300px;max-width:100%;background:rgba(16,22,26,.72);border:1px solid var(--tl);color:var(--th);font:600 22px/1.1 var(--fh);padding:6px 10px;outline:none}
+#werk .wkName input:focus{border-color:var(--tt)}
+#werk .wkName input::placeholder{color:var(--tu)}
+#werk .wkName small{color:var(--tu);font-size:12.5px;padding-left:2px}
+#werk .wkTabs{display:flex;gap:6px;margin-left:auto}
+#werk .wkGeld{display:flex;gap:14px;align-items:center;color:var(--ta);font:500 16px var(--fm);white-space:nowrap}
+#werk button{background:rgba(24,33,40,.86);border:1px solid var(--tl);color:var(--tx);font:600 15px/1.2 var(--fh);letter-spacing:.02em;padding:9px 14px;cursor:pointer;border-radius:0;text-align:left;transition:background .12s,border-color .12s}
+#werk button:hover:not(:disabled){background:rgba(38,51,60,.95);border-color:#48606d}
+#werk button:focus-visible{outline:2px solid var(--tt);outline-offset:2px}
+#werk button:disabled{opacity:.45;cursor:default}
+#werk button.on{border-color:var(--tt);color:var(--tt);background:rgba(28,58,56,.9)}
+#werk button.pri{background:var(--ta);border-color:var(--ta);color:#16110a}
+#werk button.pri:hover:not(:disabled){background:#f4b355;border-color:#f4b355}
+#werk .wkL,#werk .wkR{position:absolute;top:104px;bottom:96px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--tl) transparent}
+#werk .wkI b,#werk .wkI small,#werk .wkWaffen b,#werk .wkWaffen small,#werk .wkZ b,#werk .wkM em,#werk .wkC{text-transform:none;letter-spacing:0}
+#werk .wkFa button{min-height:0;clip-path:none}
+#werk .wkL{left:28px;width:270px;display:flex;flex-direction:column;gap:14px}
+#werk .wkR{right:28px;width:372px;padding-right:8px;display:flex;flex-direction:column;gap:8px}
+#werk .wkWaffen{display:flex;flex-direction:column;gap:6px}
+#werk .wkWaffen button{display:flex;align-items:center;gap:10px;padding:6px 10px}
+#werk .wkWaffen b{display:block;font-size:16px}#werk .wkWaffen small{color:var(--tu);font:12.5px 'IBM Plex Sans',sans-serif}
+#werk .wkKein{background:rgba(19,26,31,.86);border:1px solid var(--tl);padding:14px}#werk .wkKein p{margin:6px 0 10px;font-size:14px;color:var(--tn)}#werk .wkKein b{font:600 17px var(--fh);color:var(--th)}
+#werk .wkW{background:rgba(16,22,26,.8);border:1px solid var(--tl);padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+#werk .wkB{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:13px;color:var(--tn)}
+#werk .wkB b{font:500 13px var(--fm);color:var(--th)}#werk .wkB s{color:var(--tu);margin-right:7px;font-weight:400}
+#werk .wkB i{grid-column:1/3;position:relative;height:5px;background:#26323a;display:block}
+#werk .wkB u,#werk .wkB em{position:absolute;top:0;bottom:0;left:0;background:#a9bac4;transition:width .16s,left .16s}
+#werk .wkB em{background:none}#werk .wkB.up em{background:var(--tt)}#werk .wkB.dn em{background:var(--tw)}
+#werk .up,#werk .wkB.up b{color:var(--tt)}#werk .dn,#werk .wkB.dn b{color:var(--tw)}
+#werk .wkPl{display:flex;flex-wrap:wrap;gap:6px}#werk .wkPl button{padding:7px 11px;font-size:14.5px}
+#werk .wkR h3{margin:8px 0 0;font:600 15px var(--fh);color:var(--th);letter-spacing:0;text-transform:none}#werk .wkR h3 small{color:var(--tu);font:13px 'IBM Plex Sans',sans-serif;margin-left:6px}
+#werk .wkR .hint{margin:4px 0;color:var(--tn);font-size:14px;background:rgba(16,22,26,.7);padding:8px 10px}
+#werk .wkZ{display:flex;justify-content:space-between;gap:10px}#werk .wkZ span{color:var(--tu)}
+#werk .wkT{display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:center;padding:8px 10px 8px 8px;border-left:3px solid var(--rc)}
+#werk .wkT.on{border-left-color:var(--rc);color:var(--tx)}
+#werk .wkP{width:78px;height:62px;display:grid;place-items:center;overflow:hidden}#werk .wkP img,#werk .wkP svg{max-width:78px;max-height:74px;object-fit:contain}
+#werk .wkI b{display:block;font-size:16.5px;color:var(--th)}#werk .wkI small{display:block;color:var(--tn);font:12.5px/1.3 'IBM Plex Sans',sans-serif;margin-top:2px}#werk .wkI small.dn{color:var(--tw)}
+#werk .wkM{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px}#werk .wkM em{font:500 12px var(--fm);font-style:normal;color:var(--tu)}#werk .wkM em.up{color:var(--tt)}#werk .wkM em.dn{color:var(--tw)}#werk .wkM em.hi{color:var(--ta)}
+#werk .wkC{text-align:right;font:500 13.5px var(--fm);color:var(--ta);white-space:nowrap}#werk .wkC b{font-weight:500}#werk .wkC small{margin-left:4px}
+#werk .wkV{align-self:flex-end;padding:4px 9px;font-size:13px;margin-top:-6px;color:var(--tn)}
+#werk .wkFa{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+#werk .wkFa button{aspect-ratio:1;padding:0;border:1px solid rgba(255,255,255,.18)}#werk .wkFa button:hover:not(:disabled){filter:brightness(1.15)}
+#werk .wkFa button.on{outline:2px solid var(--tt);outline-offset:1px}
+#werk .wkFa .werk{background:linear-gradient(135deg,transparent 46%,var(--tw) 46% 54%,transparent 54%),#1a2329}
+#werk input[type=range]{width:100%;accent-color:var(--tt)}
+#werk .wkF{position:absolute;left:28px;right:28px;bottom:22px;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}#werk .wkF>*{pointer-events:auto}
+#werk .wkF p{margin:0 auto 0 0;max-width:52%;color:var(--tn);font-size:14.5px;text-shadow:0 1px 3px #000}
+#werk .wkF .big{width:auto;min-width:250px;min-height:0;clip-path:var(--c8);display:flex;justify-content:space-between;gap:18px;font-size:18px;padding:12px 18px}
+#werk .wkO{position:absolute;left:-15px;top:-15px;pointer-events:auto;display:flex;align-items:center;gap:7px;background:none!important;border:0;padding:0;height:30px}
+#werk .wkO i{width:30px;height:30px;display:block;position:relative}
+#werk .wkO i::before{content:'';position:absolute;inset:8px;border:2px solid #eaf4f4;background:rgba(10,16,18,.55);transform:rotate(45deg);transition:inset .12s}
+#werk .wkO.leer i::before{border-style:dashed;opacity:.75}
+#werk .wkO:hover i::before,#werk .wkO.on i::before{inset:5px;border-color:var(--tt);background:rgba(79,214,196,.3)}
+#werk .wkO span{font:600 14px var(--fh);color:var(--th);text-shadow:0 1px 4px #000,0 0 8px #000;opacity:.85}
+#werk.laedt::after{content:'Modell wird geladen';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--tn);font:600 17px var(--fh)}
+@media(max-width:1180px){#werk .wkL{width:215px}#werk .wkR{width:310px}#werk .wkT{grid-template-columns:56px 1fr auto}#werk .wkP{width:56px}#werk .wkName input{width:210px}#werk .wkO span{display:none}}
+#werk:not(.hidden)~#netBar,body:has(#werk:not(.hidden)) #netBar{visibility:hidden}

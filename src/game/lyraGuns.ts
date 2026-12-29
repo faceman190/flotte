@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MANIFEST } from '../core/assets';
-import { HW } from '../data/handwaffen';
+import { HW, HW_NEU, type HwWaffe } from '../data/handwaffen';
 import { hwVorlage, hwSchuss, hwLauf } from './handwaffen';
 
 // =====================================================================================
@@ -35,10 +35,12 @@ export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number
   launcher: { file: 'lazy/Granatwerfer', muzzle: [0.729, 0, 0.151], view: [0.14, -0.27, -0.5], ads: [0, -0.215, -0.62], griff: [0.3, 0.057, 0.04] },
 };
 
-for (const [k, w] of Object.entries(HW)) {
+const eintragen = (k: string, w: HwWaffe) => {
   LYRA_HALT[k] = w.halt; LYRA_ITEM['waffe_' + k] = k; LYRA_VM[k] = k; LYRA_OF_VM[k] = k;
   LYRA_SPEC[k] = { file: '', muzzle: w.muendung as [number, number, number], view: w.halt === 'pistol' ? [0.105, -0.165, -0.4] : [0.135, -0.235, -0.44], ads: [0, -w.visier, -w.ads], griff: w.griff };
-}
+};
+for (const k in HW) eintragen(k, HW[k]);
+HW_NEU.push(eintragen);      // an der Werkbank umgebaute Waffen
 
 export interface LyraGun { g: THREE.Object3D; mixer: THREE.AnimationMixer; fire: THREE.AnimationAction | null; reload: THREE.AnimationAction | null; shots: number; reloading: boolean; ab?: number; tempo?: number; lauf?: (schuss: boolean, dt: number) => void }
 const tpl: Partial<Record<LyraKind, { scene: THREE.Object3D; clips: THREE.AnimationClip[] } | 'lädt' | 'fehlt'>> = {};

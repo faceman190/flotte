@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { renderer, GLOW } from '../core/engine';
 import { LYRA_ITEM, LYRA_VM, LYRA_OF_VM, LYRA_SPEC, makeLyraGun, driveLyraGun, type LyraGun, type LyraKind } from './lyraGuns';
+import { gearDef } from '../data/gear';
 import { stationTemplate, stationClips } from '../models/stationModels';
 import { applyKit } from '../models/kit';
 
@@ -135,6 +136,7 @@ const WDEFS: Record<string, WDef> = {
 // Welches Modell zur angelegten Waffe gehört. Standard ist das AR-39 (Gewehr der Flotte, auch ohne angelegte Waffe und für Wachen);
 // fehlt eine Datei, nimmt das Spiel den K-12.
 export function viewModelId(gear?: string) {
+  if (gear?.includes('~')) gearDef(gear);      // an der Werkbank umgebaut: in die Waffentabellen eintragen
   const ly = LYRA_ITEM[gear || '']; if (ly) return LYRA_VM[ly];      // Waffen aus dem Lyra-Paket: eigene Modelle (lyraGuns.ts)
   const id = gear === 'waffe_impuls' ? 'ig3' : gear === 'waffe_flinte' ? 'ef2' : gear === 'waffe_pistole' ? 'p9' : gear === 'waffe_splitter' ? 'sw' : gear === 'waffe_smg' ? 'smg' : 'ar39';
   return stationTemplate(WDEFS[id].tpl) ? id : 'k12';

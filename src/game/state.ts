@@ -2,7 +2,7 @@ import { ITEM_IDS, type ItemId } from '../data/items';
 import { UPG_IDS, type UpgId } from '../data/upgrades';
 import { SHIPS, RETIRED, computeStats, type ShipId, type Up , STARTER } from '../data/ships';
 import type { GearSlot, ShipSlot } from '../data/gear';
-import { sanitizeInv, shipMods, type InvItem } from './inventory';
+import { sanitizeWerk, sanitizeInv, shipMods, type InvItem } from './inventory';
 
 // ---------------- Einstellungen ----------------
 const SETTINGS_KEY = 'lf_settings_v1';
@@ -64,6 +64,8 @@ export interface Player {
   inv: InvItem[];                               // Rucksack: ein Eintrag je belegtem Platz
   gear: Partial<Record<GearSlot, string>>;      // angelegte Ausrüstung
   locker: InvItem[];                            // Spind, von jeder Station aus erreichbar
+  wteile?: Record<string, number>;              // Teilelager der Waffenwerkbank: Kennung → Zahl (werkbankLager.ts)
+  wnamen?: Record<string, string>;              // eigene Namen umgebauter Waffen: Modellkennung → Name
   shipGear: Partial<Record<ShipSlot, string>>;  // Module des aktiven Schiffs
   legends?: string[];                                       // gefundene legendäre Stücke (feste Fundorte, src/game/salvage.ts): jedes gibt es je Spielstand einmal
   salvage?: Record<string, { t: number; open: number[] }>;   // je Planet: Zeitpunkt, geöffnete Kisten (Wracks und Versorgungskisten, src/game/salvage.ts)
@@ -155,7 +157,7 @@ export function loadGame(): Player | null {
     const base = newPlayer(d.name || 'Falke');
     const p: Player = { ...base, ...d, cargo: { ...base.cargo, ...d.cargo }, up: { ...base.up, ...d.up } };
     if (!Array.isArray(p.missions)) p.missions = [];
-    sanitizeInv(p);
+    sanitizeInv(p); sanitizeWerk(p);
     startWeapon(p);
     p.fleet = (p.fleet || []).map(r => ({ ...r, cargo: { ...emptyCargo(), ...r.cargo }, up: { ...emptyUp(), ...r.up } }));
     retireShips(p);

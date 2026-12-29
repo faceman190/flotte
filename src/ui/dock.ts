@@ -43,7 +43,7 @@ type Tab = 'markt' | 'ausruester' | 'raffinerie' | 'auftraege' | 'missionen' | '
 let tab: Tab = 'markt';
 let note = '';
 let opening = false;   // nur das erste Bild nach dem Öffnen blendet ein (sonst flackert jeder Klick)
-export const dockHooks = { leaveCity: () => {}, openMap: () => {}, shipChanged: () => {}, enter: (_s: Station) => {}, leave: () => {}, launch: (_done: () => void) => false, leaveBase: () => {} };
+export const dockHooks = { werkbank: () => {}, leaveCity: () => {}, openMap: () => {}, shipChanged: () => {}, enter: (_s: Station) => {}, leave: () => {}, launch: (_done: () => void) => false, leaveBase: () => {} };
 let launched = false;   // der Startablauf im Hangar ist durch: jetzt wirklich ablegen
 
 // Auswahl in den Terminals: gilt, solange ein Terminal offen ist
@@ -455,7 +455,7 @@ function vAusruester(): View {
   const empty = buy ? 'In dieser Auswahl führt der Ausrüster nichts.' : shop.mode === 'verkauf' ? (shop.nurSpind ? 'Im Rucksack liegt nichts zum Einlagern. Angelegtes musst du erst ablegen.' : 'Im Rucksack liegt nichts aus dieser Auswahl.') : 'Im Spind liegt nichts aus dieser Auswahl. Er ist von jedem Ausrüster aus erreichbar.';
   let h = `<section class="pn sh">
     <div class="shTop"><div class="shTabs">${(shop.nurSpind ? ['spind', 'verkauf'] as ShopMode[] : ['kauf', 'verkauf', 'spind'] as ShopMode[]).map(m => `<button data-a="shmode" data-k="${m}" class="${m === shop.mode ? 'on' : ''}">${m === 'kauf' ? 'Kaufen' : m === 'verkauf' ? (shop.nurSpind ? 'Einlagern' : 'Verkaufen') : shop.nurSpind ? 'Im Spind' : 'Spind'}</button>`).join('')}</div>
-      <p class="hint">${shop.nurSpind ? 'Dein Spind im Quartier. Kaufen und verkaufen kannst du beim Ausrüster auf Deck 3.' : buy ? 'Angelegt wird Gekauftes im Flottenband unter „Ausrüstung“ (Taste I).' : shop.mode === 'verkauf' ? 'Händler zahlen 45 % des Werts. Angelegtes musst du erst ablegen.' : 'Der Spind ist von jedem Ausrüster aus erreichbar.'}</p></div>
+      <p class="hint">${shop.nurSpind ? 'Dein Spind im Quartier. Kaufen und verkaufen kannst du beim Ausrüster auf Deck 3.' : buy ? 'Angelegt wird Gekauftes im Flottenband unter „Ausrüstung“ (Taste I).' : shop.mode === 'verkauf' ? 'Händler zahlen 45 % des Werts. Angelegtes musst du erst ablegen.' : 'Der Spind ist von jedem Ausrüster aus erreichbar.'}</p>${shop.nurSpind ? '' : '<button data-a="werkbank">Waffenwerkbank</button>'}</div>
     <div class="shFilt">
       ${buy ? `<label><span class="lb">Ziel</span><select data-f="ziel">${opt('rucksack', `Rucksack · ${P.inv.length}/${invCap()}`, shop.ziel)}${opt('spind', `Spind · ${P.locker.length}/${LOCKER_SLOTS}`, shop.ziel)}</select></label>` : ''}
       <label><span class="lb">Kategorie</span><select data-f="cat">${opt('alle', 'Alle Kategorien', shop.cat)}${SHOP_CATS.map(c => opt(c.k, c.n, shop.cat)).join('')}</select></label>
@@ -767,6 +767,7 @@ $('dockCard').addEventListener('click', e => {
   if (a === 'shmode') { shop.mode = k; shop.sel = ''; shop.probe = false; snd(700, 0.04, 'sine', 0.025, 200); }
   if (a === 'shsel') { shop.sel = k; snd(800, 0.05, 'sine', 0.03, 200); }
   if (a === 'shprobe') shop.probe = !shop.probe;
+  if (a === 'werkbank') { hideItem(); dockHooks.werkbank(); return; }
   if (a === 'gbuy' && gearLock(gearDef(k), st().id, secId())) { note = 'Dafür reicht dein Ruf hier noch nicht.'; render(); return; }
   if (a === 'gbuy') { const pr = gearBuyPrice(k), er = buyGear(k, shop.ziel); note = er || `${gearDef(k)!.n} gekauft: −${fmtN(pr)} Credits. ${shop.ziel === 'spind' ? 'Liegt im Spind.' : 'Liegt im Rucksack: anlegen im Flottenband unter „Ausrüstung“ (Taste I).'}`; if (!er) sfx('ui_confirm', 0.5, 1, () => snd(700, 0.12, 'sine', 0.05, -200)); }
   if (a === 'gsell' || a === 'gsellall') { const nm = gearDef(P.inv[n]?.id || '')?.n || '', cr = sellGear(n, a === 'gsell' ? 1 : 9999); if (cr) { note = `${nm} verkauft: +${fmtN(cr)} Credits.`; snd(600, 0.12, 'sine', 0.05, 200); } }

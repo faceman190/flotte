@@ -16,6 +16,7 @@ window.GTbereit = (async () => {
   if (!window.LG) window.LG = await imp('/src/game/lyraGuns.ts');
   if (!window.LAMP) { window.LAMP = new M.T3.PointLight(0xffffff, 0, 8, 1.2); M.E.scene.add(LAMP); }
   if (!window.__GEAR) window.__GEAR = (await imp('/src/data/gear.ts')).GEAR;
+  if (!window.__HWD) window.__HWD = (await imp('/src/data/handwaffen.ts')).HW;      // Eigenbauten der Werkbank teilen sich Griffe (HW.griffe)
   if (!M.ST.P.gesicht) { const g = await imp('/src/data/gesicht.ts'); M.ST.P.gesicht = g.gesichtCode(g.neuesGesicht()); }
   const H = 0.0015, R = 0.005, ABZUGWEG = 0.003, T3 = M.T3, FERN = 0.05;
   const GT = window.GT = { felder: new Map() };
@@ -247,7 +248,7 @@ window.GTbereit = (async () => {
     return { d: [pack(fl.H, l), R], info, kind };
   };
   /** Waffe mit bloßer Hand und Handschuh lösen und gleich anlegen */
-  GT.rechne = async (id) => { const g = [], info = []; let kind; for (const handschuh of [false, true]) { await GT.nimm(id, { handschuh }); kind = WL().kind; WL().setGriffe(null, kind, WL().griffId); tk(40); const x = GT.loesen(id, g[0]); g.push(x.d); info.push(x.info); } WL().setGriffe(g, kind, WL().griffId); tk(30); return { g, info, key: WL().griffId }; };
+  GT.rechne = async (id) => { const g = [], info = []; let kind; for (const handschuh of [false, true]) { await GT.nimm(id, { handschuh }); kind = WL().kind; WL().setGriffe(null, kind, WL().griffId); tk(40); const x = GT.loesen(id, g[0]); g.push(x.d); info.push(x.info); } WL().setGriffe(g, kind, WL().griffId); tk(30); return { g, info, key: window.__HWD?.[WL().griffId]?.griffe || WL().griffId }; };
   /** alle Waffen rechnen und an scripts/build-griffe.mjs schicken; Stand in GT.stand */
   GT.alles = async (ids = GT.waffen(), senden = true) => { GT.stand = { fertig: 0, von: ids.length, aus: {}, info: {}, fehler: {} }; for (const id of ids) { try { const x = await GT.rechne(id); GT.stand.aus[x.key] = x.g; GT.stand.info[id] = x.info; } catch (e) { GT.stand.fehler[id] = String(e.stack || e); } GT.stand.fertig++; await new Promise((r) => setTimeout(r, 10)); } if (senden) await GT.senden(); return GT.stand; };
   GT.senden = () => fetch('http://127.0.0.1:5199/', { method: 'POST', body: JSON.stringify(GT.stand.aus) }).then((r) => r.text());

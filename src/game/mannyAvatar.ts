@@ -7,6 +7,7 @@ import { buildHandWeapon } from './mineArt';
 import { zielPlan, zielTakt, zielLage, zielBild } from './zielblick';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
 import { GRIFFE } from '../data/griffe';
+import { HW } from '../data/handwaffen';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
 // =====================================================================================
@@ -129,7 +130,7 @@ export function mountGun(an: any, gs: GunState, id: string, lyra: LyraKind | und
     // Linke Hand: Griffpunkt der Waffe (LYRA_SPEC, data/handwaffen.ts), Haltung und Finger in manny/ForeGrip.js; ohne ihn wie im Clip (Pistolen)
     const gr = LYRA_SPEC[lyra!].griff;
     an.weapon.fore.set(gr ? { art: gr[3] ? 'senkrecht' : 'unten', x: gr[0], z: gr[1], b: gr[2] } : null);
-    an.weapon.setGriffe(GRIFFE[lyra!], LYRA_HALT[lyra!], lyra);      // berechnete Griffe beider Hände, sonst wie oben
+    an.weapon.setGriffe(GRIFFE[HW[lyra!]?.griffe || lyra!], LYRA_HALT[lyra!], lyra);      // berechnete Griffe beider Hände, sonst wie oben
     gun.fit = fitHolder(an, lg.g);
     return;
   }

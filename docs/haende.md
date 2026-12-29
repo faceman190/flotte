@@ -50,3 +50,7 @@ MetaHuman-Teile (docs/manny.md).
    dann `buendchen.py` und `handschuh.py`. Zur Ansicht: `faust.py` bzw. `faust.py -- handschuh` rendert Hand und Faust.
 3. `node scripts/build-haende.mjs` spiegelt nach rechts, packt und trägt beide Dateien in die Paketliste ein.
 4. `node scripts/build-itembilder.mjs aus_handschuh_01` für das Bild im Laden.
+
+## Eigenbauten der Werkbank
+
+Umgebaute Waffen teilen sich Griffe: `HW.griffe` nennt den Eintrag in `GRIFFE`. Schlüssel mit `#` (`ka68#k`, `ka68#ks`, `ka68#w`, `ka68#dl`) stehen für Kombinationen, die es ab Werk nicht gibt. `ka68#dl` gilt für den senkrechten Griff neben Laser oder Licht, dort braucht der Daumen Platz. `GT.alles([kennung])` nimmt auch Kennungen von Eigenbauten.

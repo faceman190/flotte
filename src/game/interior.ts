@@ -65,6 +65,14 @@ interface Chat { m: Stand[]; x: number; z: number; sp: number; t: number; gap: b
 // end: Die Figur kommt herein statt hinauszugehen; am Ende des Wegs nimmt sie ihren Platz ein (storyNpc)
 interface Leaver { p: Person; x: number; z: number; path: number[][]; i: number; wait: number; turned: boolean; end?: () => void; name?: string }
 
+/** Werkbank an Bord: ein Ferrox-Schrott flickt 30 Punkte der Hülle. Rückgabe: Meldung */
+export function hulleFlicken(): string {
+  const mx = stats().maxHull;
+  if (P.hull >= mx) return 'Die Hülle ist unbeschädigt.';
+  if (!P.cargo.schrott) return 'Kein Ferrox-Schrott an Bord. Wracks abgeschossener Ferrox liefern welchen.';
+  P.cargo.schrott--; P.hull = Math.min(mx, P.hull + 30); snd(300, 0.3, 'square', 0.03, 200);
+  return `Hülle geflickt: ${Math.ceil(P.hull)}/${mx}.`;
+}
 export const interiorHooks = {
   toCity: () => {},
   openTab: (_tab: string, _note: string, _sub?: string) => {},
@@ -86,6 +94,7 @@ export const interiorHooks = {
   // Hangarbucht eines Mitspielers (hangarbucht.ts, net.ts): an Bord seines Schiffs, wieder von Bord, er legt ab (aus der Station hinaus)
   gastAnBord: (_id: number, _name: string, _cls: string) => {}, gastVonBord: () => {}, mitAblegen: () => {},
   schuetze: () => '' as string,      // Schützenplatz unter dem Rückenturm: an den Turm (turm.ts); Rückgabe = Grund, warum es nicht geht
+  werkbank: () => {},      // Waffenwerkbank (ui/werkbank.ts)
   modulPlatz: (_slot: string) => {},      // Modulplatz im Technikraum: Auswahl öffnen (modulplatz.ts)
 };
 export const IN = {
@@ -1504,15 +1513,9 @@ function shipInter(sp: ShipSpot, info: ShipInfo): Inter {
       act: () => { const d = world.def; openPanel(`Scanner · ${d ? d.name : ''}`, d ? [['Rohstoffe in diesem Gebiet:', '#9a9284'], ...sectorOres(d).map(o => [`${ITEMS[o.k].n}  ${Math.round(o.p * 100)} %`, ITEMS[o.k].c] as [string, string]), ['', '#fff'], ['Frachtraum:', '#9a9284'], ...cargoLines(active ? P.cargo : {})] : []); },
     };
     case 'bench': return {
-      ...base, label: () => active ? `Werkbank: Hülle flicken (1 Ferrox-Schrott → +30) · ${P.cargo.schrott} Schrott` : 'Werkbank (nur auf dem aktiven Schiff)',
-      act: () => {
-        if (!active) return;
-        const mx = stats().maxHull;
-        if (P.hull >= mx) { say('SYSTEM', 'Die Hülle ist unbeschädigt.'); return; }
-        if (!P.cargo.schrott) { say('SYSTEM', 'Kein Ferrox-Schrott an Bord. Wracks abgeschossener Ferrox liefern welchen.'); return; }
-        P.cargo.schrott--; P.hull = Math.min(mx, P.hull + 30);
-        say('SYSTEM', `Hülle geflickt: ${Math.ceil(P.hull)}/${mx}.`); snd(300, 0.3, 'square', 0.03, 200);
-      },
+      // Seit dem 29.12.2026 öffnet sie die Waffenwerkbank; Hülle flicken steht dort als Knopf (hulleFlicken)
+      ...base, label: () => active ? `Werkbank: Waffe umbauen${P.hull < stats().maxHull ? ' · Hülle flicken' : ''}` : 'Werkbank (nur auf dem aktiven Schiff)',
+      act: () => { if (active) interiorHooks.werkbank(); },
     };
     case 'drones': return {
       ...base, label: () => active ? `Drohnenbucht: Drohnen ${P.dronesOn ? 'abschalten' : 'einschalten'}` : 'Drohnenbucht (nur auf dem aktiven Schiff)',

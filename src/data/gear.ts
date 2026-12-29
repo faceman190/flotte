@@ -5,8 +5,9 @@
 // =====================================================================================
 
 import { HW_GEAR } from './handwaffen';
+import { WT_GEAR, wbGear } from './werkbank';
 // Art des Gegenstands: alles bis 'modul' lässt sich anlegen, 'verbrauch' wird benutzt, 'fund' nur verkauft
-export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
+export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'waffenteil' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
 // Plätze am Körper (zwei Module)
 export type GearSlot = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul1' | 'modul2';
 export const GEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 'stiefel', 'rucksack', 'waffe', 'werkzeug', 'modul1', 'modul2'];
@@ -14,7 +15,7 @@ export const GEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 's
 export const WEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 'stiefel', 'rucksack'];
 export const SLOT_N: Record<GearSlot, string> = { helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul1: 'Modul 1', modul2: 'Modul 2' };
 export const KIND_N: Record<GearKind, string> = {
-  helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul: 'Modul', verbrauch: 'Verbrauchsgut', fund: 'Fundstück',
+  helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul: 'Modul', verbrauch: 'Verbrauchsgut', fund: 'Fundstück', waffenteil: 'Waffenteil',
   schiffswaffe: 'Waffensystem', schiffsabwehr: 'Abwehrsystem', schiffsantrieb: 'Antrieb', schiffssystem: 'Bordsystem',
 };
 // Plätze am Schiff (zwei Bordsysteme). Module gehören zum Schiff, in das sie eingebaut sind.
@@ -198,5 +199,6 @@ export const GEAR = {
 export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino && !(GEAR[id] as GearDef).variante);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
 export const GEAR_VARIANTEN = (Object.keys(GEAR) as GearId[]).filter(id => (GEAR[id] as GearDef).variante);      // Ausführungen der Handwaffen
-export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id];
+for (const id in WT_GEAR) GEAR_IDS.push(id as GearId);      // Waffenteile: Beute, im Laden nur an der Werkbank
+export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id] || WT_GEAR[id] || (id && id.includes('~') ? wbGear(id) : undefined);      // mit ~: an der Werkbank umgebaut
 export const slotKind = (s: GearSlot): GearKind => (s === 'modul1' || s === 'modul2' ? 'modul' : s);

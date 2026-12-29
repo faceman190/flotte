@@ -3,6 +3,7 @@ import type { ShipMods } from '../data/ships';
 import { hashStr } from '../core/util';
 import { GEAR_IDS, GEAR_VARIANTEN, GEAR_SLOTS, SHIP_SLOTS, HANDEL_MAX, gearDef, slotKind, shipSlotKind, isShipKind, type GearSlot, type ShipSlot, type StatId } from '../data/gear';
 import { serviceFactor } from './reputation';
+import { standDer } from '../data/werkbank';
 
 // =====================================================================================
 // Persönliches Inventar des Piloten: Rucksack (Plätze), angelegte Ausrüstung, Spind auf den Stationen,
@@ -51,9 +52,10 @@ function fits(list: InvItem[], cap: number, id: string, n: number): boolean {
   if (max > 1) for (const it of list) if (it.id === id) room += max - it.n;
   return room >= n;
 }
-export const canAdd = (id: string, n = 1) => !!gearDef(id) && fits(P.inv, invCap(), id, n);
+export const canAdd = (id: string, n = 1) => !!gearDef(id) && gearDef(id)!.kind === 'waffenteil' || !!gearDef(id) && fits(P.inv, invCap(), id, n);
 export function addItem(id: string, n = 1): number {
   if (!gearDef(id)) return 0;
+  if (gearDef(id)!.kind === 'waffenteil') { const t = (P.wteile ||= {}); t[id] = Math.min(99, (t[id] || 0) + n); invHooks.changed(); return n; }      // Waffenteile: ins Teilelager der Werkbank, kein Platz im Rucksack
   const m = put(P.inv, invCap(), id, n);
   if (m) invHooks.changed();
   return m;
@@ -71,7 +73,7 @@ export function dropAt(i: number, n = 9999) { const m = take(P.inv, i, n); if (m
 export function equip(i: number): string {
   const it = P.inv[i], d = it && gearDef(it.id);
   if (!it || !d) return 'Gegenstand fehlt.';
-  if (d.kind === 'verbrauch' || d.kind === 'fund') return 'Das lässt sich nicht anlegen.';
+  if (d.kind === 'verbrauch' || d.kind === 'fund' || d.kind === 'waffenteil') return 'Das lässt sich nicht anlegen.';
   if (isShipKind(d.kind)) return equipShip(i);
   const slot: GearSlot = d.kind === 'modul' ? (!P.gear.modul1 ? 'modul1' : !P.gear.modul2 ? 'modul2' : 'modul1') : d.kind as GearSlot;
   const old = P.gear[slot];
@@ -206,7 +208,16 @@ export function rollKillLoot(type: string): string {
 }
 
 // Spielstand nach dem Laden in Ordnung bringen: unbekannte Gegenstände entfernen, Mengen begrenzen
+/** Spielstand nach dem Laden: nur bekannte Teile und Namen */
+export function sanitizeWerk(p: { wteile?: any; wnamen?: any }) {
+  const t: Record<string, number> = {}, n: Record<string, string> = {};
+  for (const [id, z] of Object.entries(p.wteile || {})) if (gearDef(id)?.kind === 'waffenteil' && (z as number) > 0) t[id] = Math.min(99, Math.floor(z as number));
+  for (const [vm, s] of Object.entries(p.wnamen || {})) if (typeof s === 'string' && standDer(vm)) n[vm] = s.replace(/[<>&"]/g, '').slice(0, 24);
+  p.wteile = t; p.wnamen = n;
+}
 export function sanitizeInv(p: { inv?: any; gear?: any; locker?: any; shipGear?: any; fleet?: any[] }) {
+  for (const l of [p.inv, p.locker]) if (Array.isArray(l)) for (const it of l) if (typeof it?.id === 'string' && it.id.includes('~') && !gearDef(it.id)) it.id = it.id.split('~')[0];      // umgebaute Waffe mit unbekanntem Code: Grundwaffe statt Verlust
+  if (typeof p.gear?.waffe === 'string' && p.gear.waffe.includes('~') && !gearDef(p.gear.waffe)) p.gear.waffe = p.gear.waffe.split('~')[0];
   const clean = (l: any): InvItem[] => (Array.isArray(l) ? l : []).filter((it: any) => it && gearDef(it.id) && it.n > 0).map((it: any) => ({ id: it.id, n: Math.min(Math.floor(it.n), gearDef(it.id)!.stack || 1) }));
   p.inv = clean(p.inv); p.locker = clean(p.locker).slice(0, LOCKER_SLOTS);
   const g: Record<string, string> = {};

@@ -12,7 +12,7 @@ import { buildDrone, buildViewModel, viewModelId, poseViewModel, type DroneVis, 
 import { weapon, shotSound } from './dungeon';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
-import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir } from './footgun';
+import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, reloadBild, gunWert } from './footgun';
 import { drawFootRing } from '../ui/footHud';
 import { flinch, noteShot } from './avatar';
 import { droneBark } from './barks';
@@ -271,7 +271,7 @@ function shoot() {
     netz.push(...pack(end.x, end.y, end.z), h.ex ? 3 : best ? 1 : h.wall ? 2 : 0);
   }
   coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd });      // kein Feld k oder t: Die tragen die Art der Meldung
-  FELD_EXTRA.laerm(E.x, E.y, E.z, 70);
+  FELD_EXTRA.laerm(E.x, E.y, E.z, 70 * (gunWert()?.laerm ?? 1));
 }
 /** nur für Prüfskripte: Endpunkt der letzten Kugel und Mündung, von der ihre Leuchtspur ausging */
 export const SHOT = { end: new THREE.Vector3(), a: new THREE.Vector3(), n: 0 };
@@ -440,7 +440,7 @@ export function fieldViewModel(show: boolean, bob: number, walked: number) {
   if (overlay.scene !== want && (want || (vm && overlay.scene === vm.scene))) { overlay.scene = want; overlay.camera = want ? vm!.cam : null; }
   if (!show || !vm) return null;
   vm.cam.aspect = view.W / view.H; vm.cam.updateProjectionMatrix();
-  poseViewModel(vm, { walked, bob, kick: FIGHT.kick, reload: GUN.reload > 0 ? 1 - GUN.reload / GUN.reloadT : -1, ads: aimK(), shots: FIGHT.shots });   // mineArt.ts
+  poseViewModel(vm, { walked, bob, kick: FIGHT.kick, reload: reloadBild(), ads: aimK(), shots: FIGHT.shots });   // mineArt.ts
   vm.gun.visible = FIGHT.down <= 0 && !GUN.weg;
   const sup = vm.id === 'smg', f = FIGHT.flash > 0 && (!sup || FIGHT.shots % 3 === 0); vm.flash.visible = f; vm.flashLight.intensity = f ? (sup ? 0.12 : 2.6) : 0;   // SMG mit Schalldämpfer: kleines Mündungsfeuer
   if (f) { ngVmFlash(vm.flash); (vm.flash.material as THREE.SpriteMaterial).rotation = Math.random() * 6.28; vm.flash.scale.setScalar(sup ? 0.03 + Math.random() * 0.02 : 0.11 + Math.random() * 0.08); }

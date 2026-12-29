@@ -5,7 +5,7 @@ import { initWeltLeben, updateWeltLeben } from './game/weltLeben';
 import { crewHooks, crewStadt } from './game/crewStimmen';
 import { dockBark } from './game/barks';
 import * as THREE from 'three';
-import { warm, camera, render, renderStill, prePass, scene, aimShadows, markShadows, hallenLicht, gl, compileFor, warmScene } from './core/engine';
+import { warm, camera, render, renderStill, prePass, BUEHNE, scene, aimShadows, markShadows, hallenLicht, gl, compileFor, warmScene } from './core/engine';
 import { hideBoot } from './core/assets';
 import { updateSky, sunDir, sky } from './core/sky';
 import { updateAmbience, drawFlare, resetAmbienceCamera } from './core/ambience';
@@ -37,7 +37,7 @@ import type { IntroEnd } from './game/intro';
 import { radio, clearRadio } from './ui/radio';
 import { openDock, undock, dockHooks, refreshDock, showMenu, closeMenu, dockTabs } from './ui/dock';
 import { HALLENSCHATTEN } from './game/hangar3';
-import { hallenSonne, quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
+import { hulleFlicken, hallenSonne, quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
 import { hasMeshRoom, meshRoomReady } from './game/meshRoom';
 import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
@@ -55,6 +55,7 @@ import { stationFaction } from './game/reputation';
 import { TESTF } from './game/testflags';
 import { PLANETS, PTYPE, planetBaseId } from './data/planets';
 import { d3 } from './core/util';
+import { openWerkbank, waffenBilderLaden } from './ui/werkbank';
 import { openBand, closeBand, drawBand, bandHooks, openModulPlatz } from './ui/band';
 import { updateControls } from './ui/controls';
 import { netUpdate, NET, isOnline, gastAusstieg, meldeFehler, gastSchiff, gastFahrt, gaestePflege, mitMelden, netSitz } from './game/net';
@@ -92,7 +93,7 @@ import { updateAlteWerft } from './game/altewerft';
 import { updateLeitbojen } from './game/leitbojen';
 import { updateGedenkboje } from './game/gedenkboje';
 import { updateSektor3 } from './game/sektor3';
-import { gunReload, gunHolster } from './game/footgun';
+import { gunReload, gunHolster, gunWerfer } from './game/footgun';
 import { hideFieldViewModel } from './game/fieldfight';
 import { toggleSchnellflug, pickNav, bigSectorHint } from './game/schnellflug';
 import { loadStationModels } from './models/stationModels';
@@ -321,6 +322,7 @@ function resumeAt(at: PlayerAt | null) {
   return false;
 }
 function startGame(p: Player, fresh: boolean) {
+  waffenBilderLaden();
   setMusicMode(fresh ? 'menu' : 'game');
   setPlayer(p);
   fzOrdnen();      // Fahrzeuge an ihren Ort (game/fahrzeuge.ts): an Bord, wenn sie passen, sonst in die Halle
@@ -525,6 +527,8 @@ interiorHooks.schuetze = () => {
   return schuetzeAn(sh.cls, gm ? gm.g : SHIP.g, sh.gast || 0, { yaw: IN.yaw, pitch: IN.pitch }) ? '' : 'Dieses Schiff hat keinen Turm.';
 };
 interiorHooks.modulPlatz = slot => openModulPlatz(slot as ShipSlot);
+dockHooks.werkbank = () => openWerkbank({ kauf: true });
+interiorHooks.werkbank = () => openWerkbank({ kauf: !!G.dockedAt || IN.ship?.ctx === 'hangar', flicken: hulleFlicken });
 // Schiffsmodule tauschen: nur gelandet oder angedockt (Nutzer 26.11.2026), auch in der Ausrüstungs-App
 invHooks.umbau = () => (G.dockedAt || (IN.active && !!IN.station) || (world.surface && (ROVER.active || FOOT.active || (IN.active && IN.ship?.ctx === 'planet' && !IN.ship.gast))) ? '' : 'Umbauen geht nur gelandet oder angedockt.');
 interiorHooks.ausBord = ausBord;
@@ -676,6 +680,7 @@ onKey(code => {
   if (code === 'KeyR' && G.mode === 'rover' && !FOOT.active && ROVER.active && ROVER.kind === 'wiesel' && !G.dead) { if (rennbuggy()) radio('RENNLEITUNG', 'Der Leih-Buggy hat keinen Sensormast an Bord.', '#9fd8ff'); else wieselScan(ROVER.x, ROVER.y, ROVER.z); return; }
   if (code === 'KeyX' && G.mode === 'rover' && !G.dead && (FOOT.active ? footNearShip() : nearShip())) { const t = fahrzeugTauschen(); if (t) radio('SYSTEM', t); return; }
   if (code === 'KeyH' && (G.mode === 'dungeon' || (G.mode === 'rover' && FOOT.active)) && !G.dead) { gunHolster(); return; }      // zu Fuß: Waffe wegstecken / ziehen
+  if (code === 'KeyN' && (G.mode === 'dungeon' || (G.mode === 'rover' && FOOT.active)) && !G.dead) { gunWerfer(); return; }      // Granatwerfer unter dem Lauf
   if (code === 'KeyR' && (G.mode === 'dungeon' || (G.mode === 'rover' && FOOT.active))) { gunReload(); return; }   // zu Fuß: nachladen (footgun.ts)
   if (code === 'KeyG' && G.mode === 'rover' && FOOT.active) { footGrenade(); return; }
   if (code === 'KeyG' && G.mode === 'play') { aufstehen(); return; }      // im Flug vom Pilotensitz aufstehen, Autopilot hält Kurs (bordflug.ts)      // zu Fuß: Granate werfen (in der Mine: dungeonKey)
@@ -1149,7 +1154,8 @@ function loop(now: number, manual = false) {
     syncParticles();
     syncBolts([world.bullets, world.ebullets]);
     render();
-  } else if (world.def && prePass.fn) renderStill();   // Flottenband mit Figurenvorschau (Ausrüstung, Garderobe): Das Spiel steht, die Vorschau braucht trotzdem Bilder
+  } else if (BUEHNE.fn) BUEHNE.fn(dt);      // Waffenwerkbank: eigene Szene im Vollbild
+  else if (world.def && prePass.fn) renderStill();   // Flottenband mit Figurenvorschau (Ausrüstung, Garderobe): Das Spiel steht, die Vorschau braucht trotzdem Bilder
   if (G.mode !== 'play' && G.mode !== 'rover') laserSound(false);
   if (G.mode === 'rover' && !FOOT.active) boosterSound(true, Math.min(1, Math.abs(ROVER.speed) / 26) * 0.45, 0.1);
   else if (G.mode === 'entry') boosterSound(true, 1, 0.6, 0.3);

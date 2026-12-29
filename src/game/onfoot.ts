@@ -1,6 +1,6 @@
 import { blRufZiel } from './bordlift';
 import * as THREE from 'three';
-import { GUN } from './footgun';
+import { reloadBild } from './footgun';
 import { ausArt, leiterFuss, treppenFuss, blende } from './ausstieg';
 import { drawPrompt, drawSpeechBubble, drawMausHinweis } from '../ui/footHud';
 import { CITY, cityTargets, cityDoorNear, cityDoorPos, cityBark, cityBubble } from './city';
@@ -232,7 +232,7 @@ export function updateFoot(dt: number) {
   if (body) me = syncAvatar(scene, me, figGear());
   if (me) {
     me.s.g.visible = body && (VIEW.tp || FIGHT.down <= 0);
-    if (body) driveAvatar(me, dt, { fp: !VIEW.tp, x: FOOT.x, y: FOOT.y + FOOT.jy, z: FOOT.z, yaw: FOOT.yaw, pitch: FOOT.pitch, vx: FOOT.vx, vz: FOOT.vz, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: FOOT.jy > 0.05, ground: footGround, hit: ACT.hit, fire: FIGHT.flash > 0, combat: FIGHT.foes.some(f => !f.dead && f.alert) || FELD_EXTRA.kampf(), reload: GUN.reload > 0 ? 1 - GUN.reload / GUN.reloadT : -1, armed: true, ads: AIM.on, aimAt: ZIEL.ok ? ZIEL.at : null, vorFit: () => { lehnFigur(me!.s.g, FOOT.yaw); gelehnt = true; } });
+    if (body) driveAvatar(me, dt, { fp: !VIEW.tp, x: FOOT.x, y: FOOT.y + FOOT.jy, z: FOOT.z, yaw: FOOT.yaw, pitch: FOOT.pitch, vx: FOOT.vx, vz: FOOT.vz, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: FOOT.jy > 0.05, ground: footGround, hit: ACT.hit, fire: FIGHT.flash > 0, combat: FIGHT.foes.some(f => !f.dead && f.alert) || FELD_EXTRA.kampf(), reload: reloadBild(), armed: true, ads: AIM.on, aimAt: ZIEL.ok ? ZIEL.at : null, vorFit: () => { lehnFigur(me!.s.g, FOOT.yaw); gelehnt = true; } });
     if (body && !gelehnt) lehnFigur(me.s.g, FOOT.yaw);      // Oberkörper zur Seite (lehnen.ts); die neue Figur lehnt schon vor dem Ausrichten des Laufs (vorFit)
   }
 }

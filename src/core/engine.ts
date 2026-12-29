@@ -466,6 +466,20 @@ function renderAlles() {
   }
 }
 
+/**
+ * Vollbild einer eigenen Szene statt der Spielwelt (Waffenwerkbank, ui/werkbank.ts): gleicher Weg wie das Spielbild (MSAA, Leuchten, Filmkurve),
+ * nur mit anderer Szene und Kamera. BUEHNE.fn: gesetzt, solange so eine Ansicht offen ist; main.ts ruft sie je Bild statt der Welt auf.
+ */
+export const BUEHNE: { fn: null | ((dt: number) => void) } = { fn: null };
+export function renderSzene(sc: THREE.Scene, cam: THREE.PerspectiveCamera) {
+  if (vignettePass) vignettePass.uniforms.time.value = (performance.now() % 10000) / 1000;
+  renderer.setRenderTarget(null);
+  if (!view.hiQ || !composer) { renderer.render(sc, cam); return; }
+  const p = composer.passes[0] as RenderPass, s0 = p.scene, c0 = p.camera, b = bloomPass, b0 = b?.strength ?? 0;
+  p.scene = sc; p.camera = cam; if (b) b.strength = b0 * 0.25;      // helle Lacke unter Studiolicht sollen nicht überstrahlen
+  try { composer.render(); } finally { p.scene = s0; p.camera = c0; if (b) b.strength = b0; }
+}
+
 // Fotomodus (fotomodus.ts): ein Bild in fester Größe (z. B. 3840 × 2160) rendern und als PNG holen.
 // toBlob nimmt den Inhalt beim Aufruf mit, deshalb darf die Bildfläche gleich danach wieder auf Fenstergröße.
 /** Wie renderFoto, aber gleich als Data-URL (synchron): für Videobilder Bild für Bild. toBlob wartet im verdeckten Fenster sehr lange. */
