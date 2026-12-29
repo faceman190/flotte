@@ -149,6 +149,10 @@ export function useItem(i: number): string {
 }
 
 // ---------- Ausrüster ----------
+// Ausführungen, die nach der Losziehung in gearStock an keiner Station lägen: feste Plätze
+const VARIANTEN_FEST: Record<string, string[]> = {
+  waffe_kp29_t: ['heimring', 'eisstation'], waffe_vl15_x: ['rotrelais', 'sonnenwacht'], waffe_va60_d: ['kupfermine', 'wachtposten'], waffe_ke40_w: ['splittermine', 'tess'],
+};
 // Angebot einer Station: steht je Station fest. Größere Auswahl in gefährlichen Sektoren.
 export function gearStock(stationId: string, danger: number): string[] {
   return GEAR_IDS.filter(id => {
@@ -158,7 +162,7 @@ export function gearStock(stationId: string, danger: number): string[] {
     if (d.shop === 2 && danger < 3) return false;
     const h = hashStr(stationId + ':' + id) % 100;
     return h < (d.shop === 0 ? 85 : d.shop === 1 ? 55 : 60);
-  }).concat(GEAR_VARIANTEN.filter(id => hashStr(stationId + ':' + id) % 100 < 13));      // rund vier Ausführungen der Handwaffen je Station
+  }).concat(GEAR_VARIANTEN.filter(id => hashStr(stationId + ':' + id) % 100 < 13 || VARIANTEN_FEST[id]?.includes(stationId)));      // rund vier Ausführungen der Handwaffen je Station
 }
 export const gearBuyPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * serviceFactor());
 export const gearSellPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);

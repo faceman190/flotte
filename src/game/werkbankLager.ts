@@ -1,5 +1,5 @@
-import { P } from './state';
-import { serviceFactor } from './reputation';
+import { P, G } from './state';
+import { gearLock, serviceFactor } from './reputation';
 import { invHooks } from './inventory';
 import { gearDef } from '../data/gear';
 import { WB_NAME, WB_PLAETZE, teilVon, vmVon, wbKennt, wbPasst, wbStandItem, type WbPlatzId, type WbStand } from '../data/werkbank';
@@ -12,6 +12,8 @@ export const teilZahl = (id: string) => P.wteile?.[id] || 0;
 export function teilDazu(id: string, n = 1) { const t = (P.wteile ||= {}); t[id] = Math.min(99, (t[id] || 0) + n); if (t[id] <= 0) delete t[id]; }
 export const teilPreis = (id: string) => Math.round((gearDef(id)?.val || 0) * serviceFactor());
 export const teilErloes = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);
+/** Rang, der hier zum Kauf fehlt (null: frei). Wie bei fertigen Waffen: seltene Teile ab „Bekannt“, Spitzenteile ab „Vertraut“. Eigene und gefundene Teile brauchen keinen Rang. */
+export const teilSperre = (id: string) => gearLock(gearDef(id), G.dockedAt?.id || '', P.sector);
 WB_NAME.von = vm => P.wnamen?.[vm] || '';
 
 /** Waffe im Besitz, die an die Werkbank passt: ort −1 = in der Hand, sonst Platz im Rucksack */
@@ -45,6 +47,7 @@ export function wbUmbauen(w: WbWahl, neu: WbStand, name: string, kaufen: boolean
   const f = wbFehlt(alt, neu);
   if (f.l.length) {
     if (!kaufen) return 'Es fehlen Teile.';
+    if (f.l.some(t => teilSperre(t.id))) return 'Dafür reicht dein Ruf hier noch nicht.';
     if (P.credits < f.cr) return 'Zu wenig Credits.';
     P.credits -= f.cr; for (const t of f.l) teilDazu(t.id, t.n);
   }

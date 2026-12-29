@@ -125,6 +125,6 @@ export function unlocks(id: RepId): { lv: number; t: string }[] {
   const out: { lv: number; t: string }[] = [];
   for (const [cls, [f, lv]] of Object.entries(SHIP_RANG)) if (f === id) out.push({ lv, t: `Werft: ${cls === 'wuerger' ? 'Würger' : cls === 'kormoran' ? 'Kormoran' : cls === 'pfeil' ? 'Pfeil' : 'Wisent'}` });
   const wo = id === 'rat' ? 'im Menschenraum' : id === 'wacht' ? 'im Grenzgebiet' : 'an Planetenbasen und Gildehütten';
-  out.push({ lv: 1, t: `Ausrüster ${wo}: seltene Ausrüstung` }, { lv: 3, t: `Ausrüster ${wo}: Spitzenausrüstung` }, { lv: TRUST_LV, t: 'Vertrauensaufträge an ihren Stationen' });
+  out.push({ lv: 1, t: `Ausrüster ${wo}: seltene Ausrüstung und Waffenteile` }, { lv: 3, t: `Ausrüster ${wo}: Spitzenausrüstung und Spitzenteile` }, { lv: TRUST_LV, t: 'Vertrauensaufträge an ihren Stationen' });
   return out.sort((a, b) => a.lv - b.lv);
 }

@@ -8,6 +8,7 @@ Waffen aus Einzelteilen umbauen und lackieren. Stand 29.12.2026: das Sturmgewehr
 - **Ansicht:** Ziehen dreht die Waffe, das Mausrad holt sie heran. Steckplätze: Lauf, Mündung, Visier, Magazin, Unterlauf, Seite, Schaft.
 - **Vorschau:** Darüberfahren zeigt ein Teil sofort an der Waffe, die Balken links zeigen besser (türkis) und schlechter (rot). Ein Klick merkt es vor, erst „Umbauen“ führt alles aus.
 - **Kosten:** Umbauen und Lackieren sind frei. Fehlende Teile kauft man nur an einer Station (auch an Bord, wenn das Schiff dort liegt). Ausgebaute Teile kommen ins Teilelager und lassen sich an Stationen verkaufen.
+- **Ränge:** Kaufen verlangt denselben Ruf wie fertige Waffen (`gearLock`, Fraktion der Station): Stufe 2 (Schalldämpfer, Zielfernrohr, Präzisionslauf, Trommel, Präzisionsschaft) ab „Bekannt“, Stufe 3 (Wärmebildvisier, Granatwerfer) ab „Vertraut“. Ansehen, vormerken und Teile aus dem Lager anbauen geht immer. Die Stufe steht als `rar` in `src/data/werkbank.ts`.
 - **Finden:** Teile liegen in Beute und bei Plünderern. Sie brauchen keinen Platz im Rucksack.
 - **Granatwerfer:** Taste N wechselt zu Fuß zwischen Gewehr und Werfer.
 - **Lack:** fünf Bereiche (Gehäuse, Vorderschaft, Schaft, Magazin, Aufsätze), je zwei Farben, fünf Oberflächen, zehn Muster, dazu Abnutzung für die ganze Waffe.

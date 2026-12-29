@@ -7,7 +7,7 @@ import { HW_FARBEN } from '../data/handwaffen';
 import { bandGast, bandHooks } from './band';
 import { gearIcon } from './icons';
 import { WB, WB_ARTEN, WB_FARBEN, WB_MUSTER, WB_PLAETZE, WB_ZONEN, codeVon, kopie, vmVon, wbPasst, wbStandItem, wbWerte, werkStand, type WbLack, type WbPlatzId, type WbStand, type WbWerte } from '../data/werkbank';
-import { teilErloes, teilPreis, teilVerkaufen, teilZahl, wbFehlt, wbUmbauen, wbWaffen, type WbWahl } from '../game/werkbankLager';
+import { teilErloes, teilPreis, teilSperre, teilVerkaufen, teilZahl, wbFehlt, wbUmbauen, wbWaffen, type WbWahl } from '../game/werkbankLager';
 import { gearBuyPrice, buyGear, canAdd } from '../game/inventory';
 import { ankerSchirm, bildAn, bildAus, bildDrehen, bildFokus, bildZeigen, bildZoom, BILD, RAUM, teileBilder, waffenBild } from './werkbankBild';
 
@@ -110,9 +110,9 @@ function rechts() {
     else {
       const p = W.platz, T = WB[W.neu.waffe].teile[p], std = WB[W.neu.waffe].std[p], l = T.map((_, i) => i); if (std < 0) l.unshift(-1);
       h += l.map(i => {
-        const t = T[i], s = kopie(W.neu); s.teile[p] = i; const g = wbPasst(s, p, i), id = t ? 'wt_' + t.id : '', da = t ? teilZahl(id) : 0, drin = W.alt.teile[p] === i, an = W.neu.teile[p] === i;
+        const t = T[i], s = kopie(W.neu); s.teile[p] = i; const g = wbPasst(s, p, i), id = t ? 'wt_' + t.id : '', da = t ? teilZahl(id) : 0, drin = W.alt.teile[p] === i, an = W.neu.teile[p] === i, sp = t && !da && !drin && W.kauf ? teilSperre(id) : null;
         return `<button class="wkT${an ? ' on' : ''}${g ? ' nein' : ''}" data-a="teil" data-k="${i}" data-v="t${i}" ${g ? 'disabled' : ''} style="--rc:${t ? RARITY[t.rar].c : '#5a6872'}">
-          <span class="wkP" data-bild="${id}">${t ? gearIcon(id, 74) : ''}</span><span class="wkI"><b>${t ? esc(t.n) : 'Ohne'}</b><small>${t ? esc(t.desc) : 'Steckplatz frei lassen.'}</small>${g ? `<small class="dn">${esc(g)}</small>` : `<span class="wkM">${an ? (drin ? '' : '<em class="hi">Vorgemerkt</em>') : marken(s)}</span>`}</span>
+          <span class="wkP" data-bild="${id}">${t ? gearIcon(id, 74) : ''}</span><span class="wkI"><b>${t ? esc(t.n) : 'Ohne'}</b><small>${t ? esc(t.desc) : 'Steckplatz frei lassen.'}</small>${g ? `<small class="dn">${esc(g)}</small>` : `<span class="wkM">${an ? (drin ? '' : '<em class="hi">Vorgemerkt</em>') : marken(s)}</span>${sp ? `<small class="dn">🔒 ${esc(sp)}</small>` : ''}`}</span>
           <span class="wkC">${drin ? '<b class="up">Angebaut</b>' : !t ? '' : da ? `<b class="up">${da} im Lager</b>` : `<b>${fmtN(teilPreis(id))}</b><small>Cr</small>`}</span></button>${t && da && !drin && W.kauf ? `<button class="wkV" data-a="verkauf" data-k="${id}">Eins verkaufen · ${fmtN(teilErloes(id))} Cr</button>` : ''}`;
       }).join('');
     }
@@ -130,9 +130,9 @@ function rechts() {
 }
 const geaendert = () => codeVon(W.alt) !== codeVon(W.neu) || (!!W.wahl && W.name.trim() !== (P.wnamen?.[W.wahl.id.slice(6)] || ''));
 function fuss() {
-  const f = wbFehlt(W.alt, W.neu), an = geaendert(), ok = !!W.wahl && an && (!f.l.length || (W.kauf && P.credits >= f.cr));
-  const t = W.note && performance.now() < W.noteAn ? W.note : !W.wahl ? 'Vorführung: Umbauen geht mit einer eigenen KA-68.' : !an ? 'Umbauen und Lackieren kosten nichts. Bezahlt werden nur neue Teile.' : f.l.length ? `Fehlt: ${f.l.map(x => esc((WBN(x.id)))).join(', ')}${W.kauf ? '' : ' · kaufen geht an einer Station'}` : codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Lackieren kostet nichts.' : 'Alle Teile liegen bereit.';
-  q('.wkF').innerHTML = `<p>${t}</p><button data-a="zurueck" ${codeVon(W.alt) === codeVon(W.neu) ? 'disabled' : ''}>Zurücksetzen</button><button class="pri big" data-a="fertig" ${ok ? '' : 'disabled'}><span>${f.l.length && W.kauf ? (P.credits < f.cr ? 'Zu wenig Credits' : 'Kaufen und umbauen') : W.tab === 'lack' || codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Übernehmen' : 'Umbauen'}</span>${f.cr ? `<span class="mo">${fmtN(f.cr)} Cr</span>` : ''}</button>`;
+  const f = wbFehlt(W.alt, W.neu), an = geaendert(), sp = W.kauf ? f.l.filter(x => teilSperre(x.id)) : [], ok = !!W.wahl && an && !sp.length && (!f.l.length || (W.kauf && P.credits >= f.cr));
+  const t = W.note && performance.now() < W.noteAn ? W.note : !W.wahl ? 'Vorführung: Umbauen geht mit einer eigenen KA-68.' : !an ? 'Umbauen und Lackieren kosten nichts. Bezahlt werden nur neue Teile.' : sp.length ? `Rang fehlt: ${sp.map(x => `${esc(WBN(x.id))} ${esc(teilSperre(x.id)!)}`).join(', ')}. Gefundene Teile brauchen keinen Rang.` : f.l.length ? `Fehlt: ${f.l.map(x => esc((WBN(x.id)))).join(', ')}${W.kauf ? '' : ' · kaufen geht an einer Station'}` : codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Lackieren kostet nichts.' : 'Alle Teile liegen bereit.';
+  q('.wkF').innerHTML = `<p>${t}</p><button data-a="zurueck" ${codeVon(W.alt) === codeVon(W.neu) ? 'disabled' : ''}>Zurücksetzen</button><button class="pri big" data-a="fertig" ${ok ? '' : 'disabled'}><span>${sp.length ? 'Rang nötig' : f.l.length && W.kauf ? (P.credits < f.cr ? 'Zu wenig Credits' : 'Kaufen und umbauen') : W.tab === 'lack' || codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Übernehmen' : 'Umbauen'}</span>${f.cr ? `<span class="mo">${fmtN(f.cr)} Cr</span>` : ''}</button>`;
 }
 const WBN = (id: string) => { for (const w of Object.values(WB)) for (const p of WB_PLAETZE) { const t = w.teile[p.id].find(x => 'wt_' + x.id === id); if (t) return t.n; } return id; };
 
@@ -173,7 +173,7 @@ function tun(a: string, k: string) {
   if (a === 'lackweg') { const w = werkStand(W.neu.waffe); W.neu.lack = w.lack; W.neu.abnutzung = w.abnutzung; W.schau = null; vor = ''; klick(480); bildZeigen(W.neu); rechts(); fuss(); return; }
   const kz = { teil: 't', f1: 'a', f2: 'b', art: 'o', muster: 'm', welt: 'w' }[a];
   if (kz) {
-    setzen(W.neu, kz + k); W.schau = null; if (a !== 'teil') { klick(); if (lackAlle(a)) { rechts(); } }
+    setzen(W.neu, kz + k); W.schau = null; W.note = ''; if (a !== 'teil') { klick(); if (lackAlle(a)) { rechts(); } }
     bildZeigen(W.neu, a === 'teil'); rechts(); werte(); fuss(); return;
   }
   if (a === 'fertig' && W.wahl) {
