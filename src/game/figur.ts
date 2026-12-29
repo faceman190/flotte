@@ -40,6 +40,10 @@ export function halterTiefe(t?: Tracht | null): [number, number] {
 }
 const VERDECKT = FIGUR_TEILE.verdeckt as Partial<Record<Platz, string>>;
 const HAND = '^(hand|thumb|index|middle|ring|pinky|wrist)_';
+// Fremde Hände am Körper (Figur 2, eigenes Gesicht): Am Handgelenk teilen sich Hand und Unterarm die Flächen. Vom Körper muss auch der Rest
+// Haut zwischen Gelenk und Ärmel weg, sonst ragt er neben der neuen Hand heraus; seine Hautpixel verwirft handShader, so bleibt der Saum des
+// Ärmels ganz. Die neue Hand reicht dafür gut 5 cm in den Ärmel hinein und wird dort schmaler.
+const HAND_AB = HAND + '@0.75', NUR_HAND = '^(?!(hand|thumb|index|middle|ring|pinky|wrist)_)@0.93';
 
 // Die wählbaren Figuren. teile: Dateien des Körpers; weg: je Netz (Name klein) Knochen, deren Flächen immer fehlen.
 // Figur 2 ist ein MetaHuman-Kopf: Das Paket liefert dazu keinen Rumpf und keinen Unteranzug (nur Arme und Beine in Haut). Deshalb
@@ -48,8 +52,8 @@ interface KoerperTeil { f: string; weg?: Record<string, string>; nur?: string[] 
 export const FIGUREN: { id: number; n: string; d: string; teile: KoerperTeil[] }[] = [
   { id: 1, n: 'Figur 1', d: 'Kurzes dunkles Haar, Dreitagebart', teile: [{ f: 'lazy/Koerper1' }] },
   { id: 2, n: 'Figur 2', d: 'Graues Haar, Schnurrbart', teile: [
-    { f: 'lazy/Koerper1', weg: { koerper: '^(head$|neck_02$|' + HAND.slice(1) + ')' } },
-    { f: 'lazy/Koerper2', weg: { koerper: '^(?!(hand|thumb|index|middle|ring|pinky|wrist)_)', kopf: '^(?!(head|neck))' } },
+    { f: 'lazy/Koerper1', weg: { koerper: '^(head$|neck_02$)|' + HAND_AB } },
+    { f: 'lazy/Koerper2', weg: { koerper: NUR_HAND, kopf: '^(?!(head|neck))' } },
   ] },
   { id: 3, n: 'Figur 3', d: 'Kräftig, kurzes Haar, glatt rasiert', teile: [{ f: 'lazy/Koerper3' }] },
 ];
@@ -57,8 +61,8 @@ export const FIGUREN: { id: number; n: string; d: string; teile: KoerperTeil[] }
 // Hände; die Hände vom MetaHuman (Figur 2), damit sie den Hautton des Kopfes annehmen; dazu der Kopf aus dem Gesichts-Editor.
 // Die Haare kommen je nach Wahl dazu.
 const GESICHT_KOERPER: KoerperTeil[] = [
-  { f: 'lazy/Gesicht_koerper', weg: { koerper: HAND } },
-  { f: 'lazy/Koerper2', nur: ['koerper'], weg: { koerper: '^(?!(hand|thumb|index|middle|ring|pinky|wrist)_)' } },
+  { f: 'lazy/Gesicht_koerper', weg: { koerper: HAND_AB } },
+  { f: 'lazy/Koerper2', nur: ['koerper'], weg: { koerper: NUR_HAND } },
   { f: KOPF_DATEI },
 ];
 const istGesichtDatei = (f: string) => f.startsWith('lazy/Gesicht_');
@@ -129,19 +133,39 @@ function lassen(file: string) {
 /** Maße eines Ausrüstungsteils in Ruhehaltung (für die Vorschau im Laden); lädt die Datei, falls nötig */
 export async function teilBox(id: string): Promise<THREE.Box3 | null> { const c = holen(teilDatei(id)); const d = await c.p; lassen(teilDatei(id)); return d ? d.box.clone() : null; }
 
-// Flächen eines Netzes, deren drei Ecken überwiegend an Knochen des Ausdrucks hängen
+// Flächen eines Netzes, deren drei Ecken überwiegend an Knochen des Ausdrucks hängen (mit „@0.93“ am Ende: zu mehr als 93 %)
 function maske(n: Netz, src: string): Uint8Array {
   let t = n.masken.get(src); if (t) return t;
-  const re = new RegExp(src), hit = n.bones.map(b => re.test(b)), si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, vin = new Uint8Array(si.count);
+  const [aus, ab] = src.split('@'), re = new RegExp(aus), grenze = ab ? +ab : 0.5, hit = n.bones.map(b => re.test(b)), si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, vin = new Uint8Array(si.count);
   for (let v = 0; v < si.count; v++) {
     let w = 0;
     for (let k = 0; k < 4; k++) if (hit[si.getComponent(v, k)]) w += sw.getComponent(v, k);
-    vin[v] = w > 0.5 ? 1 : 0;
+    vin[v] = w > grenze ? 1 : 0;
   }
   const idx = n.geo.index!.array; t = new Uint8Array(idx.length / 3);
   for (let i = 0; i < t.length; i++) t[i] = vin[idx[3 * i]] & vin[idx[3 * i + 1]] & vin[idx[3 * i + 2]];
   n.masken.set(src, t);
   return t;
+}
+
+// Übergang zwischen Ärmel und fremder Hand (HAND_AB, NUR_HAND). aHand: Anteil der Handknochen je Ecke
+const handAnteil = new WeakMap<Netz, THREE.BufferAttribute>();
+function handAttribut(n: Netz): THREE.BufferAttribute {
+  let a = handAnteil.get(n); if (a) return a;
+  const re = new RegExp(HAND), hit = n.bones.map(b => re.test(b)), si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, w = new Float32Array(si.count);
+  for (let v = 0; v < si.count; v++) for (let k = 0; k < 4; k++) if (hit[si.getComponent(v, k)]) w[v] += sw.getComponent(v, k);
+  handAnteil.set(n, a = new THREE.BufferAttribute(w, 1));
+  return a;
+}
+function handShader(m: THREE.Material, koerper: boolean) {
+  const vor = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { vor.call(m, sh, r);
+    if (koerper) {
+      sh.vertexShader = 'attribute float aHand; varying float vHand;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHand = aHand;');
+      sh.fragmentShader = 'varying float vHand;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (vHand > 0.62 || vHand > 0.02 && diffuseColor.r > 0.09 && diffuseColor.r > diffuseColor.b * 1.23) discard;');
+    } else sh.vertexShader = 'attribute float aHand;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed -= normalize(objectNormal) * 0.012 * (1.0 - smoothstep(0.1, 0.8, aHand));');
+  };
+  m.customProgramCacheKey = () => key + (koerper ? '|aermel' : '|hand');
 }
 
 // ---------- Skelett für Vorschauen ----------
@@ -280,6 +304,11 @@ export class Figur {
     if (gesicht && !Array.isArray(mat) && mat.name === 'ka_haut') { const m1 = mat.clone(); eigen.push(m1); hautShader(m1, this.uHaut); mat = m1; }
     if (ton) {      // eingefärbtes Kleidungsstück: eigenes Material, Bilder bleiben geteilt
       const ein = (m0: THREE.Material) => { const m1 = m0.clone() as THREE.MeshStandardMaterial; m1.color.multiply(new THREE.Color().setRGB(ton[0], ton[1], ton[2])); eigen.push(m1); return m1; };
+      mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
+    }
+    if (!puppe && base && n.name === 'koerper' && weg && (weg === NUR_HAND || weg.endsWith(HAND_AB))) {
+      geo.setAttribute('aHand', handAttribut(n));
+      const ein = (m0: THREE.Material) => { let m1 = m0; if (!eigen.includes(m0)) { m1 = m0.clone(); eigen.push(m1); } handShader(m1, weg !== NUR_HAND); return m1; };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
     }
     const m = new THREE.SkinnedMesh(geo, mat);

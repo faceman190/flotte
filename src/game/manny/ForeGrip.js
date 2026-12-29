@@ -28,7 +28,7 @@ export class Forearm {
   constructor(bones, s, mitte) {
     this.hand = bones.get('hand_' + s); this.mitte = mitte; this.t = 0;
     this.rest = this.hand ? this.hand.quaternion.clone().invert() : null;
-    this.tw = [['lowerarm_twist_01_', 0.72], ['lowerarm_twist_02_', 0.36]].filter(([n]) => bones.get(n + s)).map(([n, k]) => ({ b: bones.get(n + s), q: bones.get(n + s).quaternion.clone(), k }));
+    this.tw = [['lowerarm_twist_01_', 0.92], ['lowerarm_twist_02_', 0.46]].filter(([n]) => bones.get(n + s)).map(([n, k]) => ({ b: bones.get(n + s), q: bones.get(n + s).quaternion.clone(), k }));
   }
   apply(w) {
     if (!this.rest || w < 0.001) return;
