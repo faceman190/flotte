@@ -26,6 +26,7 @@ export interface StoryState {
   ch3?: number | 'done'; c3?: Record<string, any>;                                  // Kapitel 3 (siehe chapter3.ts)
   ch4?: number | 'done'; c4?: Record<string, any>;                                  // Kapitel 4 (siehe chapter4.ts)
   ch5?: number | 'done'; c5?: Record<string, any>;                                  // Kapitel 5 (siehe chapter5.ts)
+  gehoert?: { k: string; n: number };      // bis zu diesem Schritt der laufenden Kette ist der Auftakt (Kapitelkarte, Funk) ganz gelaufen, siehe resumeStory()
 }
 const SPK: Record<string, string> = { VARGAL: '#ffb347', LESER: '#c070ff', ACHTERBERG: '#ffb347', BRUMMER: '#7cc4ff', HOLLWEG: '#bcd8ff', KOMPASS: '#d0c8f0', CREW: '#ffd27a', TAMM: '#e0b030', KRULL: '#ffb347', ROTH: '#f2d36b', KESSLER: '#d8b080', VARGA: '#9fd8ff', BRANDT: '#e8a0c0', MAREN: '#e0e6f0', ACHTERBERG31: '#ffcf8a', WERK: '#c8b090', SANDER: '#a8e0d0', 'KAPITÄN VARGA': '#9fd8ff', BRANDES: '#f0b8a0', HALDEN: '#e8e8f0' };
 const NAMES: Record<string, string> = { VARGAL: 'Kapitän Varga · „Weitsicht“', LESER: 'Ferrit-Leser · Übersetzung', ACHTERBERG: 'Hauptfrau Achterberg', BRUMMER: 'Lotse Brummer · Bastion', HOLLWEG: 'Ratsherr Hollweg', KOMPASS: 'Frachter „Kompass“', CREW: 'Die Crew', TAMM: 'Rika Tamm · Sonnenwacht', KRULL: 'Gildemeisterin Krull', ROTH: 'Wachtmeisterin Roth', KESSLER: 'Vorarbeiter Kessler · Splitter-Mine', VARGA: 'Aufnahme · Kapitän Varga, „Weitsicht“', BRANDT: 'Ilvar Brandt', MAREN: 'Aufnahme · Kommandantin Maren Hollweg, Jahr 31', ACHTERBERG31: 'Aufnahme · Staffelführerin Achterberg, Jahr 31', WERK: 'Schmelzwerk Zwölf · Schichtleitung', SANDER: 'Navigator Emil Sander · „Weitsicht“', 'KAPITÄN VARGA': 'Kapitän Varga', BRANDES: 'Kapitänin Brandes · „Anna“', HALDEN: 'Unbekannte Kennung' };
@@ -45,7 +46,9 @@ function speak(who: string | undefined, text: string) {
   if (!id) { stopVoice(); return Promise.resolve(0); }
   return voice(id, !!who && (RADIO_VOICES.has(who) || G.mode === 'play' || G.mode === 'dungeon'))      // im Schiff und im Wrack kommt jede Stimme über Funk.then(d => { if (who && d) npcSpeak(who, d); return d; });
 }
-export function talk(...lines: Line[]) { queue.push(...lines); if (lineT <= 0) nextLine(); }
+// Auftakt eines Schritts, den der Pilot schon kennt (Spielstand geladen): Karte, Funk und Banner bleiben aus, alles andere wird eingerichtet
+let still = false;
+export function talk(...lines: Line[]) { if (still) return; queue.push(...lines); if (lineT <= 0) nextLine(); }
 function nextLine() {
   const l = queue.shift();
   if (!l) { $('dlg').classList.add('hidden'); lineT = 0; lineTok++; return; }
@@ -73,6 +76,7 @@ interface SceneLine { who?: string; text: string; big?: boolean; t?: number }
 let scene: { lines: SceneLine[]; i: number; t: number; prev: Mode; done: () => void } | null = null;
 export const sceneActive = () => !!scene;
 export function playScene(lines: SceneLine[], done: () => void) {
+  if (still) { done(); return; }
   scene = { lines, i: -1, t: 0, prev: G.mode, done };
   G.mode = 'scene';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -132,12 +136,19 @@ function cur(): { c: Chain; n: number } | null {
   }
   return null;
 }
-let entered = '';
+let entered = '', geladen = false;      // geladen: Der nächste Schritt wird nach dem Laden betreten, nicht neu erreicht
 export function goto(n: number) { const k = cur(); if (!k) return; st()[k.c.key] = n; entered = ''; saveGame(); }
 export function endChain(key: Chain['key']) { st()[key] = 'done'; entered = ''; storyNpcsLeave(); saveGame(); }      // die Runde löst sich auf
 // Scanner-Taste (für Peilungen)
 export const storyCtx = { scanAt: -99 };
 export function noteScan() { storyCtx.scanAt = G.time; }
+// Schon gehört? Der Auftakt eines Schritts kommt nur einmal, nicht bei jedem Einloggen (seit 2026-12-29). Das Ziel steht weiter im Aufgabenfeld.
+const kennt = (key: string, n: number) => { const g = st().gehoert; return !!g && g.k === key && n <= g.n; };
+function stillBetreten(s: Step, geladen: boolean) {
+  const banner = storyHooks.banner, route = P.route;
+  still = true; storyHooks.banner = () => {};
+  try { s.enter(); } finally { still = false; storyHooks.banner = banner; if (geladen) P.route = route; }      // beim Einloggen bleibt die selbst gewählte Route stehen
+}
 export const bastion = () => world.stations.find(s => s.id === 'bastion');
 // „Springe …“ mit dem passenden Verhältniswort je Sektor (bis Alpha 1.18 stand überall „nach“, auch „Springe nach Die Narbe“)
 const JUMP: Record<string, string> = { 'Die Narbe': 'in die <b>Narbe</b>', 'Splittergürtel': 'in den <b>Splittergürtel</b>', 'Stummfeld': 'ins <b>Stummfeld</b>', 'Ferrox-Kern': 'in den <b>Ferrox-Kern</b>',
@@ -292,12 +303,14 @@ const fmtDist = (d: number) => (d >= 1000 ? (d / 1000).toFixed(1).replace('.', '
 // Beim Laden mitten im Prolog: Schritte zu Fuß gehen nur in der Bastion; die Szene wird wiederholt
 registerChain({ key: 'prolog', steps: STEPS, resume: n => (n <= 2 && !IN.active ? 3 : n === 7 ? 6 : n) });
 export function startPrologue() {
-  P.story = { prolog: IN.active && !IN.ship ? 0 : 3 }; S.frei = false;
-  entered = '';
+  P.story = { prolog: IN.active && !IN.ship ? 0 : 3, gehoert: { k: 'prolog', n: -1 } }; S.frei = false;
+  entered = ''; geladen = false;
 }
 // Spielstand geladen: Kette dort fortsetzen, wo es sinnvoll ist. Wer den Prolog hinter sich hat, beginnt Kapitel 1.
 export function resumeStory() {
   if (!P.story) return;
+  // Spielstände von vor dem Merker: Der gespeicherte Schritt gilt als gehört (ein Kapitel, das erst hier beginnt, nicht)
+  const alt = cur(); if (!st().gehoert && alt) st().gehoert = { k: alt.c.key, n: alt.n };
   if (st().prolog === 'done' && st().ch1 === undefined) st().ch1 = 0;
   if (st().ch1 === 'done' && st().ch2 === undefined) st().ch2 = 0;
   if (st().ch2 === 'done' && st().ch3 === undefined) st().ch3 = 0;
@@ -305,7 +318,7 @@ export function resumeStory() {
   if (st().ch4 === 'done' && st().ch5 === undefined) st().ch5 = 0;
   const k = cur();
   if (k && k.c.resume) st()[k.c.key] = k.c.resume(k.n);
-  entered = '';
+  entered = ''; geladen = true;
 }
 export const resumePrologue = resumeStory;
 const startChapter1 = (ms: number) => setTimeout(() => { if (P.story && st().prolog === 'done' && st().ch1 === undefined) { st().ch1 = 0; entered = ''; saveGame(); } }, ms);
@@ -359,8 +372,10 @@ export function updateStory(dt: number) {
   if (entered !== id) {
     // Zeilen eines früheren Schritts, die noch nicht dran waren, verwerfen (wer schnell spielt, hört nichts Veraltetes)
     queue.length = 0; if (lineT > 1.2) lineT = 1.2;
-    entered = id; s.enter();
-  }
+    entered = id;
+    if (kennt(c.key, n)) stillBetreten(s, geladen); else s.enter();      // auch wenn das Laden ein paar Schritte zurückgesetzt hat (resume)
+    geladen = false;
+  } else if (!dialogBusy() && !kennt(c.key, n)) { st().gehoert = { k: c.key, n }; saveGame(); }      // ganz gehört: ab jetzt nicht mehr beim Laden
   if (c.key === 'prolog') {
     // Bis die Bojen abgeflogen sind, fliegt kein Frachter durch die Strecke: Kugeln um die Bojen und um die Mitte zwischen zweien (npc.ts)
     if (n <= 3) { const b = bastion(), wp = st().wp || (b ? bojen(b) : null); if (wp) verkehrSperre([...wp.slice(0, 3), ...[0, 1].map(i => wp[i].map((v, k) => (v + wp[i + 1][k]) / 2))].map(p => ({ x: p[0], y: p[1], z: p[2], r: 420 }))); }
