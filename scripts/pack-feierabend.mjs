@@ -1,9 +1,10 @@
 // Spielschiff „Feierabend“ (docs/kasino.md): packt Modell, Deck, Licht und Daten in fertige Spieldateien und trägt sie in die Paketliste ein,
 // ohne den ganzen Lauf von build-assets.
-//   node scripts/pack-feierabend.mjs [schiff] [deck] [licht] [bilder] [daten]      (ohne Angabe: alles)
+//   node scripts/pack-feierabend.mjs [schiff] [deck] [licht] [bilder] [daten] [stimmen]      (ohne Angabe: alles)
 //   node scripts/pack-feierabend.mjs liste      nur die Paketliste nachtragen (nach einem Zusammenführen, wenn manifest.json von einem anderen Zweig stammt)
 // Quellen: asset-src/glb/deco/Feierabend(Fern).glb (fe_export.py), asset-src/glb/base/Lichtraum2Feierabend.glb (roh, nicht im Repository; fe_lauf.py -- backen),
 // asset-src/tex-world/l2_feierabend_*_lit@*.png und feierabend_*_{c,n}@*.png (Materialbilder), asset-src/data/{deck,lichtraum2}_feierabend.json.
+// Stimmen: asset-src/voice/kasino/<Kennung>.mp3 → sound/v_<Kennung>, wie in build-assets.mjs.
 // Das gepackte Deck liegt zusätzlich in asset-src/fertig/base; daraus nimmt es build-assets.mjs, wenn das rohe Modell fehlt.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
@@ -59,6 +60,7 @@ if (arg.includes('liste')) {
     const [, base] = n.match(/^(.*)@(\d+)\.png$/); legen('tex/' + base, 'webp', await sharp(path.join(SRC, 'tex-world', n)).webp({ quality: /_n$/.test(base) ? 88 : 86, effort: 5, smartSubsample: true }).toBuffer(), 'world');
   }
   if (will('daten')) for (const n of ['deck_feierabend', 'lichtraum2_feierabend']) legen('data/' + n, 'json', fs.readFileSync(path.join(SRC, 'data', n + '.json')), 'core');
+  if (will('stimmen')) for (const n of fs.readdirSync(path.join(SRC, 'voice/kasino')).filter(x => x.endsWith('.mp3'))) legen('sound/v_' + n.slice(0, -4), 'mp3', fs.readFileSync(path.join(SRC, 'voice/kasino', n)), 'world');
 }
 man.packs = {}; for (const f of Object.values(man.files)) { const p = (man.packs[f.pack] ||= { files: 0, size: 0 }); p.files++; p.size += f.size; }
 man.v = hash(Buffer.from(JSON.stringify(man.files))); fs.writeFileSync(MF, JSON.stringify(man));

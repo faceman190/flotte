@@ -204,7 +204,10 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
 - **Auslöser** stehen in `kasinoLeben.ts`: Begrüßung (neu oder schon einmal da), Warten, Kauf, Limit, jede Lage am Tisch, Gewinn und Pech, Bestellung,
   Schaustück, Abschied, Gespräche unter dem Personal, Zurufe von Gästen, große Glocke, Durchsagen. Es redet immer nur einer, dazwischen ist Ruhe.
 - **Texte** stehen in `src/data/kasinoSprueche.ts` (392 Sätze), die Sprecherliste in `docs/voice/kasino.md` schreibt `scripts/kasino-stimmen.mjs`. Aufnahmen
-  gehören nach `asset-src/voice/kasino/<Kennung>.mp3`. Ohne Aufnahme steht der Satz still in der Sprechblase. Kein Satz drängt zum Weiterspielen.
+  liegen in `asset-src/voice/kasino/<Kennung>.mp3` (alle 392, ElevenLabs, siehe `docs/sound/erzeugt.md`). Ohne Aufnahme steht der Satz still in der Sprechblase.
+  Kein Satz drängt zum Weiterspielen.
+- **Stimmen ins Spiel bringen:** `node scripts/pack-feierabend.mjs stimmen`. Nicht `npm run assets` in diesem Worktree: Das baut `public/assets` ganz neu, und die
+  rohen Decks `Lichtraum2HuetteEk` und `Lichtraum2Pumpwerk` (nicht im Repository) fehlen hier, sie fielen aus der Paketliste.
 - **Blick durchs Terminal:** Kartentisch, Kasse und Preisschalter haben ein Fenster (`.kaF`). `kasinoBlick.ts` fährt die Kamera vor die Person, damit man sie
   beim Spielen arbeiten sieht; was sie sagt, steht daneben (`#kaRede`).
 - **An der Bar** kann man mit E bestellen: Bosse mixt, stellt das Glas hin, noch einmal E nimmt es. Kostet nichts, alles ohne Alkohol.
@@ -254,11 +257,15 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 - Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Die Karten auf den Tischen im Raum liegen still. Mitspieler sieht man stehen, nicht sitzen.
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
-- Die Sprüche stehen bisher nur als Text da (Aufnahmen fehlen noch), die Geräusche sind einfache Töne.
+- Die Geräusche sind einfache Töne. Die Aufnahmen sind verschieden laut (Marek am leisesten, Bosse am lautesten) und nicht angeglichen.
 - Was der Geber in der Welt gibt, ist Schau: Die echten Karten zeigt das Terminal. Mitspieler sehen die Bewegungen nicht zur gleichen Zeit.
 - Die Mannschaft nutzt einen Körperbau für alle (es gibt nur einen Körper zum Gesichts-Editor). Gäste und Läufer sind die allgemeinen Stationsfiguren.
 
 ## Was geprüft ist
+
+**Stimmen (29.12.2026):** alle 392 Dateien im Browser dekodiert, keine leer oder doppelt, Länge passt zum Text. Im Entwicklungsfenster liefen Begrüßung, Kasse,
+eine Runde an Tisch 1, Tisch 3, Bar, Gast, ein Gespräch und eine Durchsage; jedes Mal lud das Spiel die Aufnahme zum gezeigten Satz, ohne Fehler. Nicht geprüft:
+jede Aufnahme mit dem Ohr (Aussprache, Betonung).
 
 **Personal und Sprüche (29.12.2026):** im Entwicklungsfenster Begrüßung, Warten, Gespräch, große Glocke, Kasse, Preisschalter mit Tausch, Runden an Tisch 1
 und 2, Bestellung an der Bar, Automat und Abflug ohne Fehler; `kasino-pruefung.mjs` mit 27 Prüfungen in Ordnung. Noch nicht geprüft: mit dem echten
