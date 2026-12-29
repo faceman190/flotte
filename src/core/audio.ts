@@ -1,3 +1,4 @@
+import { angleichen } from './lautheit';
 // Ton: Synthesizer-Effekte, Hintergrundmusik und Bergbaulaser (Sounds aus public/sounds.js)
 let AC: AudioContext | null = null;
 export const audio = { volume: 0.7, music: 0.5, voice: 1 };
@@ -89,6 +90,7 @@ async function loadBuf(key: string) {
   try {
     const ac = ctx(), ab = await (await fetch(src)).arrayBuffer();
     const b = await ac.decodeAudioData(ab);
+    if (key.startsWith('v_ka_')) angleichen(b);   // Kasino-Stimmen sind verschieden laut aufgenommen (lautheit.ts)
     // MP3-Stille am Anfang/Ende überspringen, damit Schleifen nahtlos sind
     const d = b.getChannelData(0), th = 0.004;
     let a = 0, e = d.length - 1;
