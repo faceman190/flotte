@@ -4,7 +4,7 @@ import { BODY_LAYER, bodyPass, koerperWurzeln } from '../core/engine';
 // @ts-ignore – reines JavaScript (aus der Manny-Demo übernommen), ohne Typen
 import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
-import { hwDurchblick } from './handwaffen';
+import { zielPlan, zielTakt, zielLage, zielBild } from './zielblick';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
@@ -214,6 +214,7 @@ export const mannyReady = () => MANNY.on && !!anim && dress();
 export const FP = { back: 0.075, down: 0.165, ads: 1, adsFwd: 0.02 };
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _b = new THREE.Vector3();
 const _h = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _m = new THREE.Vector3();
+const _lage = new THREE.Vector3();
 let headBone: THREE.Object3D | null = null, neckBone: THREE.Object3D | null = null;
 const fpShift = new THREE.Vector3();      // um so viel hat die Ich-Sicht die Figur im letzten Bild verschoben (Welt)
 function setLayer(l: number) { if (st.layer === l || !anim) return; st.layer = l; anim.model.traverse((o: THREE.Object3D) => o.layers.set(l)); }
@@ -231,7 +232,9 @@ export function mannyFirstPerson(cam: THREE.Camera, aim = 0): boolean {
   cam.getWorldDirection(_d);
   // Anteil: die Zielhaltung der Figur selbst (WeaponLayer.aimW). Mit dem Zoom der Kamera (aim) allein stand die Waffe im Kampf in der
   // Zielhaltung vor dem Auge, ohne dass Kimme und Korn auf der Blickachse lagen.
-  aim = Math.max(aim, anim.weapon?.ready ? anim.weapon.aimW * anim.weapon.w : 0);
+  // Kolbrück und Voltmark: das Auge rückt weit heran, deshalb nur so weit, wie die Figur wirklich im Anschlag steht (nicht beim Ziehen und Nachladen).
+  const hw = gun.shown && gun.id.startsWith('lyra:') && zielPlan(gun.id.slice(5)) ? gun.id.slice(5) : null, WL = anim.weapon;
+  aim = hw ? Math.min(aim, WL?.ready ? WL.aimW * WL.w * WL.fitW : 0) : Math.max(aim, WL?.ready ? WL.aimW * WL.w : 0);
   aim = aim * aim * (3 - 2 * aim);
   const ads = aim > 0.001 && gun.shown && !!gun.g;
   // Zielen: Der Lauf zeigt in den Haltungen nur ungefähr in Blickrichtung (wenige Grad daneben). Die ganze Figur so weit drehen, dass er genau
@@ -248,16 +251,20 @@ export function mannyFirstPerson(cam: THREE.Camera, aim = 0): boolean {
   // Halsansatz hinter und unter das Auge, im Raum der Kamera (sie blickt nach −z)
   _m.set(0, -FP.down, FP.back).applyQuaternion(cam.getWorldQuaternion(_q)).add(_s.setFromMatrixPosition(cam.matrixWorld)).sub(_h);
   // Zielen: Visier auf die Blickachse (nur der Anteil quer zur Blickrichtung)
+  // Kolbrück und Voltmark: das Auge an Okular, Leuchtpunkt oder Kimme (zielblick.ts), die übrigen Waffen nur ein Stück heran
+  const lage = ads ? zielLage(hw, cam, aim, _lage) : null;
   if (ads) {
-    _m.addScaledVector(_d, -FP.adsFwd * aim);
+    if (lage) { _s.setFromMatrixPosition(gun.g!.matrixWorld).add(_m).sub(_h.setFromMatrixPosition(cam.matrixWorld)); _m.addScaledVector(_d, (-lage.z - _s.dot(_d)) * aim); }
+    else _m.addScaledVector(_d, -FP.adsFwd * aim);
     gun.g!.localToWorld(_s.copy(gun.sight)).add(_m);
     _s.subVectors(_h.setFromMatrixPosition(cam.matrixWorld), _s); _s.addScaledVector(_d, -_s.dot(_d));
+    if (lage) _s.add(_h.set(lage.x, lage.y, 0).applyQuaternion(cam.quaternion));
     _m.addScaledVector(_s, aim * FP.ads);
   }
   fpShift.copy(_m);
   model.getWorldPosition(_h).add(_m); holder.worldToLocal(_h); model.position.copy(_h);
   model.updateMatrixWorld(true);
-  hwDurchblick(ads && gun.id.startsWith('lyra:') ? gun.id.slice(5) : null, gun.g, cam, aim);      // Zielfernrohr: durch die Optik sehen
+  if (lage) zielBild(hw, gun.g, cam as THREE.PerspectiveCamera, aim);      // Zielfernrohr: durch die Optik sehen
   if (gun.g && st.layer === BODY_LAYER && gun.g.layers.mask !== (1 << BODY_LAYER)) st.layer = 0;      // neue Waffe in der Hand: Ebene neu setzen
   setLayer(BODY_LAYER);
   bodyPass.on = true;
@@ -326,7 +333,7 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
     gait = gaitOf(spd);
   }
   st.fp = !!d.fp && !d.dead;
-  hwDurchblick(null);
+  zielTakt(dtc, spd, d.weapon?.shots ?? 0);
   if (!st.fp) setLayer(0);                                      // Außensicht: wieder im Hauptbild
   const wp = d.dead ? null : d.weapon || MANNY.test;
   if (wp) setGun(wp.id, wp.lyra);

@@ -165,10 +165,11 @@ export const overlay: { scene: THREE.Scene | null; camera: THREE.Camera | null }
 // So ragen Arme und Waffe nie in Wände (wie Unreals „First Person Rendering“), die Figur steht trotzdem im Licht der Szene, und die
 // Nahgrenze des Hauptbilds (0,5 m auf Planeten) schneidet die Hände nicht ab. on setzt die Figur in jedem Bild neu.
 export const BODY_LAYER = 7;
-export const bodyPass = { on: false, was: false, near: 0.03, far: 30, aussen: 1 };      // aussen: Anteil von Sonne und Gegenlicht im Nahdurchgang (Brückensicht: das meiste hält der Rumpf ab)
+export const bodyPass = { on: false, was: false, near: 0.03, far: 30, aussen: 1, fov: 0, wasFov: 0 };      // aussen: Anteil von Sonne und Gegenlicht im Nahdurchgang (Brückensicht: das meiste hält der Rumpf ab)
 // Was im Körperbild gezeichnet werden kann (mannyAvatar.ts trägt das Modell der eigenen Figur ein): Das Körperbild zeichnet direkt auf den
 // Bildschirm, nicht ins Zwischenbild – three braucht dafür eine eigene Shader-Fassung (Filmkurve, Farbraum). warmScene übersetzt sie mit
 // (seit 2026-11-30; vorher stand nach dem Weiterspielen in der Ich-Sicht das erste Bild 6 s auf einem Rechner ohne gespeicherte Shader).
+// fov: eigener Blickwinkel für Körper und Waffe (Grad, gilt für ein Bild; 0: wie das Hauptbild), beim Zielen enger (game/zielblick.ts)
 export const koerperWurzeln = new Set<THREE.Object3D>();
 /** Licht nur für den Körper der Ich-Sicht (beleuchtet die Welt nicht) */
 export function bodyOnly<T extends THREE.Light>(l: T): T { l.layers.set(BODY_LAYER); return l; }      // was: im letzten gezeichneten Bild an (für renderStill)
@@ -179,7 +180,8 @@ function renderBody() {
   // Ausnahme userData.noBody: Lichter, die an der Kamera sitzen (Waffenlampe der Mine) – aus wenigen Zentimetern beleuchten sie Hand und
   // Waffe ungleichmäßig und flackernd; der Körper bekommt dort ein eigenes Licht (dungeon.ts).
   if (now - bodyLightT > 400) { bodyLightT = now; scene.traverse(o => { if ((o as any).isLight) { if (o.userData.noBody) o.layers.disable(BODY_LAYER); else o.layers.enable(BODY_LAYER); } }); }
-  const n = camera.near, f = camera.far, mask = camera.layers.mask, bg = scene.background, au = renderer.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate;
+  const n = camera.near, f = camera.far, weit = camera.fov, mask = camera.layers.mask, bg = scene.background, au = renderer.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate;
+  if (bodyPass.fov > 0) camera.fov = bodyPass.fov;
   camera.near = bodyPass.near; camera.far = bodyPass.far; camera.layers.set(BODY_LAYER); camera.updateProjectionMatrix(); padLights(camera);
   scene.background = null; renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false;      // Himmel nicht noch einmal, Schatten und Lagen vom Hauptbild
   renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
@@ -188,9 +190,39 @@ function renderBody() {
   finally {
     sun.intensity = li; rim.intensity = lr;
     renderer.autoClear = true; scene.background = bg; renderer.shadowMap.autoUpdate = au; scene.matrixWorldAutoUpdate = mw;
-    camera.near = n; camera.far = f; camera.layers.mask = mask; camera.updateProjectionMatrix();
+    camera.near = n; camera.far = f; camera.fov = weit; camera.layers.mask = mask; camera.updateProjectionMatrix();
   }
 }
+// ---------- Zielfernrohr (game/zielblick.ts) ----------
+// Solange die Figur durch eine Optik mit Vergrößerung sieht, wird die Welt ein zweites Mal gezeichnet: quadratisch, mit sehr engem
+// Blickwinkel und nur so groß wie die Linse am Schirm. Schatten und Lagen kommen vom Hauptbild, das meiste liegt außerhalb des engen
+// Blicks und fällt weg. Hohe Qualität: Zwischenbild wie das Hauptbild (gleiche Shader). Einfache Qualität: Das Hauptbild geht dort direkt
+// auf den Schirm; damit keine zweite Shader-Fassung nötig ist, entsteht das Linsenbild in einer Ecke des Schirms, wird abkopiert und vom
+// Hauptbild übermalt. Was näher als 1,6 m liegt (eigener Mündungsqualm), bleibt weg: vergrößert nähme es die Sicht. halb: Tangens des halben Blickwinkels, fertig: 1 = Filmkurve und Farbraum stecken schon im Bild.
+export const lupe = { on: false, was: false, px: 512, halb: 0.1, bild: { value: null as THREE.Texture | null }, fertig: { value: 0 } };
+const lupeCam = new THREE.PerspectiveCamera(10, 1, 0.5, 30000);
+let lupeRT: THREE.WebGLRenderTarget | null = null, lupeTex: THREE.FramebufferTexture | null = null;
+function renderLupe(schirm: boolean) {
+  const c = lupeCam, pr = renderer.getPixelRatio(), W = renderer.getSize(_lupeV).x, H = _lupeV.y, au = renderer.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate;
+  const px = Math.max(64, Math.min(schirm ? Math.min(512, W * pr, H * pr) : 1024, Math.round(lupe.px / 64) * 64));
+  camera.updateMatrixWorld(); c.position.setFromMatrixPosition(camera.matrixWorld); c.quaternion.setFromRotationMatrix(camera.matrixWorld);
+  c.fov = 2 * Math.atan(lupe.halb) * 180 / Math.PI; c.near = Math.max(1.6, camera.near); c.far = camera.far; c.layers.mask = camera.layers.mask; c.updateProjectionMatrix(); c.updateMatrixWorld();
+  renderer.shadowMap.autoUpdate = false; lupe.fertig.value = schirm ? 1 : 0;
+  try {
+    if (schirm) {
+      if (!lupeTex || lupeTex.image.width !== px) { lupeTex?.dispose(); lupeTex = new THREE.FramebufferTexture(px, px); lupeTex.minFilter = lupeTex.magFilter = THREE.LinearFilter; }
+      renderer.setRenderTarget(null); renderer.setViewport(0, 0, px / pr, px / pr); renderer.setScissor(0, 0, px / pr, px / pr); renderer.setScissorTest(true);
+      renderer.render(scene, c); renderer.copyFramebufferToTexture(lupeTex, _lupeV.set(0, 0)); lupe.bild.value = lupeTex;
+    } else {
+      if (!lupeRT) lupeRT = new THREE.WebGLRenderTarget(px, px, { type: THREE.HalfFloatType, samples: 4 }); else if (lupeRT.width !== px) lupeRT.setSize(px, px);
+      scene.matrixWorldAutoUpdate = false; renderer.setRenderTarget(lupeRT); renderer.render(scene, c); lupe.bild.value = lupeRT.texture;
+    }
+  } finally {
+    renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = au; scene.matrixWorldAutoUpdate = mw;
+    if (schirm) { renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); }
+  }
+}
+const _lupeV = new THREE.Vector2();
 // Vor dem Bild: Wer hier eine Funktion einträgt, darf erst selbst etwas zeichnen (Schiffsansicht im Werft-Terminal, src/ui/shipPreview.ts).
 // Das Spielbild übermalt es danach wieder.
 export const prePass: { fn: null | (() => void) } = { fn: null };
@@ -365,7 +397,8 @@ export function warmScene(label: string, prime: null | (() => void) = null, maxM
  * nichts gezeichnet – eine Vorschau (prePass: Figur im Inventar und in der Garderobe) braucht aber den Renderer und malt dabei über das
  * Spielbild, das deshalb danach wieder hergestellt werden muss. Der Körper der Ich-Sicht bleibt, wie er im letzten Bild war.
  */
-export function renderStill() { bodyPass.on = bodyPass.was; render(); }
+function koerperNochmal() { if (bodyPass.was) { bodyPass.on = true; bodyPass.fov = bodyPass.wasFov; lupe.on = lupe.was; } }
+export function renderStill() { koerperNochmal(); render(); }
 // Lichtsatz auffüllen: vor jedem Zeichnen der Hauptszene, vor dem Körperbild der Ich-Sicht (andere Ebene) und vor dem Vorwärmen.
 // Gezählt wird, was three auch zählt: Lampen in der Szene, sichtbar entlang aller Eltern, auf einer Ebene der Kamera.
 const PADG = new THREE.Group(); PADG.name = 'Lichtsatz'; PADG.userData.lichtsatz = true;
@@ -418,10 +451,14 @@ function renderAlles() {
   padLights();
   if (prePass.fn) prePass.fn();
   if (vignettePass) vignettePass.uniforms.time.value = (performance.now() % 10000) / 1000;
-  if (view.hiQ && composer) composer.render();
+  const L = lupe.on && bodyPass.on, zwischen = view.hiQ && !!composer; lupe.was = L; lupe.on = false;
+  if (L && !zwischen) renderLupe(true);
+  if (zwischen) composer!.render();
   else renderer.render(scene, camera);
+  if (L && zwischen) renderLupe(false);
   bodyPass.was = bodyPass.on;
   if (bodyPass.on) { bodyPass.on = false; renderBody(); }
+  bodyPass.wasFov = bodyPass.fov; bodyPass.fov = 0;
   if (overlay.scene && overlay.camera) {
     renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
     renderer.render(overlay.scene, overlay.camera);
@@ -437,7 +474,7 @@ export function renderBild(w: number, h: number, typ = 'image/jpeg', q = 0.92): 
   renderer.setPixelRatio(1); renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(1); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  if (bodyPass.was) bodyPass.on = true;
+  koerperNochmal();
   render();
   const url = gl.toDataURL(typ, q);
   renderer.setPixelRatio(pr);
@@ -450,7 +487,7 @@ export function renderFoto(w: number, h: number, typ = 'image/png', q?: number):
   renderer.setPixelRatio(1); renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(1); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  if (bodyPass.was) bodyPass.on = true;      // Cockpit und eigener Körper (zweiter Durchgang): Das laufende Bild hat den Auftrag schon verbraucht
+  koerperNochmal();      // Cockpit und eigener Körper (zweiter Durchgang): Das laufende Bild hat den Auftrag schon verbraucht
   render();
   const p = new Promise<Blob | null>(r => gl.toBlob(b => r(b), typ, q));
   renderer.setPixelRatio(pr);

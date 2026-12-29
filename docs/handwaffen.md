@@ -17,7 +17,8 @@ Ein Buchstabe hinter dem Namen (KA-68 G, VA-60 P …) ist eine Ausführung: ande
 ## Dateien
 
 - `src/data/handwaffen.ts`: Tabelle aller Ausführungen (Teile, Aufsätze, Mündung, Visier, Griff, Farbe, Schusswerte, Magazin) und die Gegenstände `HW_GEAR`.
-- `src/game/handwaffen.ts`: lädt Modell, Aufsätze und Farbbild und setzt daraus die Waffe zusammen; Durchblick durch Zielfernrohre.
+- `src/game/handwaffen.ts`: lädt Modell, Aufsätze und Farbbild und setzt daraus die Waffe zusammen; Aussparung für den Durchblick.
+- `src/game/zielblick.ts`: Zielen in der Ich-Sicht (Abstand des Auges, Linse, Strichbilder, Leuchtpunkte).
 - `src/game/lyraGuns.ts`: meldet jede Ausführung als eigene Art an. Figur, Mitspieler, Vorschau und Anzeige laufen darüber wie bei KG-30 und SP-12.
 - `asset-src/glb/lazy/Kolbrueck_*.glb`, `Voltmark_*.glb`: je Modell eine Datei mit allen Wechselteilen, je Firma eine mit allen Aufsätzen.
 - `asset-src/lazy/<Satz>_<Farbe>.webp`: Farbwelten. Die erste Farbwelt je Firma steckt in der GLB.
@@ -41,8 +42,26 @@ Alles liegt im Paket `lazy` und wird erst geladen, wenn jemand die Waffe trägt.
 
 Ausführungen tragen `variante: true`: Sie sind nicht in der Beute, der Laden zeigt je Station rund vier davon (`gearStock` in `inventory.ts`). Die 14 Grundmodelle sind normale Beute und Ware.
 
+## Zielen
+
+Rechte Maustaste in der Ich-Sicht: Das Auge rückt an das Visier, die Waffe steht groß im Bild, das Fadenkreuz blendet aus.
+
+| Visier | Vergrößerung | Zeichen |
+|---|---|---|
+| `prisma` | 2,5× | Hufeisen mit Punkt, leuchtet rot |
+| `zf` | 4× | Strichkreuz mit Marken, Mitte leuchtet rot |
+| `fern` | 8× | feines Strichkreuz, Mitte in der Leuchtfarbe |
+| `digital`, `waerme` | 3× | Bildschirm; `waerme` in Grautönen |
+| `spektral` | 6× | Bildschirm in der Leuchtfarbe |
+| `reflex`, `holo` | keine | Leuchtpunkt auf klarem Glas |
+| Kimme und Korn | keine | kleiner Punkt bleibt als Hilfe |
+
+- **Ändern**: Vergrößerung, Größe und Augenabstand je Optik in `OPTIK`, Leuchtpunkte in `PUNKT`, Zeichnung der Strichbilder in `strichbild` (alles in `zielblick.ts`). Bei Leuchtpunkt und Kimme steht der Ort des Auges als `auge` in der Waffentabelle.
+- **Kosten**: Nur Optiken mit Vergrößerung zeichnen die Welt ein zweites Mal, mit engem Blick und nur in Linsengröße (`lupe` in `engine.ts`). Was näher als 1,6 m liegt, fehlt darin (eigener Mündungsqualm).
+- **Maus und Streuung**: Durch eine Optik dreht die Maus langsamer (`zielMaus`), und die Schüsse streuen weniger (`zielRuhe`). Sonst lägen sie sichtbar neben dem Strichbild.
+- Das Strichbild steht fest in der Bildmitte, dorthin geht der Schuss. Die Entfernungsmarken sind Zierde: Geschosse fallen im Spiel nicht. `waerme` und `spektral` färben das Bild nur um, sie zeigen keine echte Wärme.
+
 ## Gut zu wissen
 
-- Beim Zielen in der Ich-Sicht lässt der Shader der Waffe das Fenster der Optik frei (`okular`, `hwDurchblick`). Die Szene wird nicht doppelt gezeichnet. Einen eigenen Zoom je Zielfernrohr gibt es nicht, es gilt der Zoom des Spiels.
 - Licht, Laser und die Werfer unter dem Lauf sind Zierde: Sie leuchten und schießen nicht.
 - Energiewaffen haben kein `kind` und klingen deshalb wie das Impulsgewehr.

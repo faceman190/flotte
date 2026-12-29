@@ -4,6 +4,7 @@ import { clamp } from '../core/util';
 import { settings, G } from '../game/state';
 import { weapon } from '../game/dungeon';
 import { GUN, gunSync, gunMode, aimK, gunSpread, KILL } from '../game/footgun';
+import { ZB } from '../game/zielblick';
 import { LYRA_ITEM, LYRA_HALT } from '../game/lyraGuns';
 import { P } from '../game/state';
 import { grenadeCount } from '../game/granate';
@@ -81,10 +82,13 @@ export function drawFootCross(fov: number) {
   const gap = clamp(Math.tan(gunSpread(w.spread)) / Math.tan(fov * Math.PI / 360) * (H / 2) * (1 + 0.2 * ak), 4, 60) + 3;
   ux.strokeStyle = hit ? AMBER : 'rgba(255,255,255,.82)'; ux.lineWidth = 1.5; ux.shadowColor = 'rgba(0,0,0,.6)'; ux.shadowBlur = 2;
   const len = 7 - 2 * ak;
+  // Wer durch das Visier der Waffe schaut, zielt mit dessen Strichbild, Leuchtpunkt oder Korn: Das Fadenkreuz blendet aus, Treffermarken bleiben
+  const kreuz = ak > 0 ? 1 - clamp((Math.min(ak, ZB.k) - 0.35) / 0.4, 0, 1) : 1; ux.globalAlpha = kreuz;
   for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ux.beginPath(); ux.moveTo(cx + ax * gap, cy + ay * gap); ux.lineTo(cx + ax * (gap + len), cy + ay * (gap + len)); ux.stroke(); }
   const dot = icon('hud_ly_dot');
-  if (dot) { ux.globalAlpha = 0.9; ux.drawImage(dot, cx - 3.5, cy - 3.5, 7, 7); ux.globalAlpha = 1; }
+  if (dot) { ux.globalAlpha = Math.max(0.9 * kreuz, ak > 0 && ZB.k > 0 && ZB.offen ? 0.7 : 0); ux.drawImage(dot, cx - 3.5, cy - 3.5, 7, 7); ux.globalAlpha = 1; }
   else { ux.fillStyle = 'rgba(255,255,255,.8)'; ux.beginPath(); ux.arc(cx, cy, 1.8, 0, TAU); ux.fill(); }
+  ux.globalAlpha = 1;
   // Treffermarke; nach einem Abschuss kurz rot und größer
   const since = (performance.now() - KILL.at) / 1000, kill = since < 0.35;
   if (hit || kill) {
