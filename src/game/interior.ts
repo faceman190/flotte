@@ -48,7 +48,7 @@ import { FZ } from '../models/rover';
 // Der Innenraum steht an der Startöffnung der Station; durch das Kraftfeld des Hangars sieht man den echten Sektor.
 // =====================================================================================
 
-type Rect = [number, number, number, number]; // x0, x1, z0, z1
+type Rect = [number, number, number, number, number?, number[]?]; // x0, x1, z0, z1; dazu Höhe und Umriss (deck.ts)
 interface Inter { x: number; z: number; r: number; label: () => string; act: () => void }
 interface Label { p: THREE.Vector3; text: string; col: string }
 interface Person { g: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; head: THREE.Object3D; mixer?: THREE.AnimationMixer; walk?: THREE.AnimationAction | null; idle?: THREE.AnimationAction | null; moving?: boolean; anim?: CharAnim; fem?: boolean }
@@ -1567,7 +1567,31 @@ export function interact() {
 }
 
 // ---------- Laufen ----------
-function free(x: number, z: number) {
+// Berührt ein Kreis (r) die Sperre? Mit Umriss (konvex, o[5]) zählt der Abstand zur Kante, sonst der zum Rechteck
+function nahAn(x: number, z: number, o: Rect, r: number) {
+  const p = o[5]; if (!p) { const ex = Math.max(o[0] - x, 0, x - o[1]), ez = Math.max(o[2] - z, 0, z - o[3]); return ex * ex + ez * ez < r * r; }
+  let plus = false, minus = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const ax = p[j], az = p[j + 1], ux = p[i] - ax, uz = p[i + 1] - az, wx = x - ax, wz = z - az, t = clamp((wx * ux + wz * uz) / (ux * ux + uz * uz || 1), 0, 1), ex = wx - ux * t, ez = wz - uz * t;
+    if (ex * ex + ez * ez < r * r) return true;
+    if (ux * wz - uz * wx > 0) plus = true; else minus = true;
+  }
+  return !(plus && minus);      // auf derselben Seite aller Kanten: innen
+}
+// An Möbeln entlanggleiten statt hängenbleiben (nur Decks mit deck.koerper): Ist der Weg geradeaus zu, nimmt die Figur die freie Richtung, die der
+// gewünschten am nächsten kommt (bis 80° zur Seite), und wird dabei nach dem Winkel langsamer (höchstens auf 60 %). Frontal vor einer geraden Fläche bleibt sie stehen.
+function gleiten(dx: number, dz: number) {
+  let bx = 0, bz = 0, best = 0; const l2 = dx * dx + dz * dz;
+  const nimm = (x: number, z: number) => { const s = x * dx + z * dz; if (s > best + l2 * 1e-4 && free(IN.x + x, IN.z + z)) { best = s; bx = x; bz = z; } };
+  nimm(dx, 0); nimm(0, dz);
+  for (let i = 1; i <= 8; i++) for (const v of [-1, 1]) { const a = v * i * Math.PI / 18, c = Math.cos(a), s = Math.sin(a); nimm((dx * c - dz * s) * c, (dx * s + dz * c) * c); }
+  if (best < l2 * 0.02) return false;
+  // sonst klebte man bei fast frontalem Anlauf am Möbel: mindestens 60 % des Tempos, wenn dort Platz ist
+  const m = 0.6 * Math.sqrt(l2 / (bx * bx + bz * bz)); if (m > 1 && free(IN.x + bx * m, IN.z + bz * m)) { bx *= m; bz *= m; }
+  IN.x += bx; IN.z += bz; return true;
+}
+// kam: Höhe der Außenkamera über dem Boden; sie sieht über niedrige Sperren (Stühle, Tische) hinweg
+function free(x: number, z: number, kam = 0) {
   if (mesh) { if (azSperrt(x, z, IN.fy) || blSperrt(x, z)) return false;
     if (roomRamps().some(e => !e.boden && e.s * (z - e.door) > -0.3) && doorProgress(roomModel!, 'rampe') < 0.999) return false; if (mesh.floorAt(x, z, IN.fy + IN.jy, IN.jy > 0.05) === null) return false;   // Modell-Raum: Laufkarte (im Sprung: Boden unter den Füßen); Rampe nur offen begehbar
     for (const o of obstacles) if (x > o[0] - 0.3 && x < o[1] + 0.3 && z > o[2] - 0.3 && z < o[3] + 0.3) return false;      // Kisten und Fahrzeug im Laderaum
@@ -1584,7 +1608,10 @@ function free(x: number, z: number) {
   // Durchgänge: im Korridor zählt nur die Breite
   if (!ok && !IN.ship && !deck && Math.abs(x) < CW - R && z > PZ1 - 2 && z < HZ0 + 2) ok = true;
   if (!ok) return false;
-  for (const o of obstacles) if (x > o[0] - R && x < o[1] + R && z > o[2] - R && z < o[3] + R) return false;
+  // Decks mit Sperren nach der wirklichen Form (deck.koerper): schmalere Figur mit rundem Umriss, sonst ein Kasten rundum
+  const K = deck?.koerper;
+  if (K) { for (const o of obstacles) if (x > o[0] - K && x < o[1] + K && z > o[2] - K && z < o[3] + K && !(kam && o[4] && kam > o[4] + 0.15) && nahAn(x, z, o, K)) return false; }
+  else for (const o of obstacles) if (x > o[0] - R && x < o[1] + R && z > o[2] - R && z < o[3] + R) return false;
   for (const o of shipObs) if (x > o[0] - R && x < o[1] + R && z > o[2] - R && z < o[3] + R) return false;
   if (!IN.ship && rampSideBlock(x, z)) return false;
   return true;
@@ -1740,6 +1767,7 @@ export function updateWalk(dt: number) {
     wunsch.z = dzz;
     if (dx || dzz) {
       if (free(IN.x + dx, IN.z + dzz)) { IN.x += dx; IN.z += dzz; }
+      else if (!IN.ship && !mesh && deck?.koerper && gleiten(dx, dzz)) { /* an Rundungen und Ecken vorbei */ }
       else if (free(IN.x + dx, IN.z)) { IN.x += dx; walkV.z = 0; }
       else if (free(IN.x, IN.z + dzz)) { IN.z += dzz; walkV.x = 0; }
       else walkV.x = walkV.z = 0;
@@ -2050,7 +2078,7 @@ export function applyWalkCamera() {
   if (VIEW.tp && me) {
     // Außensicht: über der rechten Schulter, rückt vor Wänden und unter der Decke heran
     const top = ceilY();
-    tpCamPos(_c, IN.x, IN.fy + IN.jy, IN.z, IN.yaw, IN.pitch, (x, y, z) => free(x, z) && y > IN.fy + 0.3 && y < top);
+    tpCamPos(_c, IN.x, IN.fy + IN.jy, IN.z, IN.yaw, IN.pitch, (x, y, z) => free(x, z, y - IN.fy) && y > IN.fy + 0.3 && y < top);
     if (deck) deck.view(_c.x, _c.z);      // die Sichtprüfung des Decks rechnet auch von der Kamera aus
     group.localToWorld(_c);
   } else { if (deck) deck.view(1e9, 1e9); group.localToWorld(_c.set(IN.x, eyeH() + IN.bob + IN.fy + IN.jy, IN.z)); }

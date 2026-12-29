@@ -65,6 +65,19 @@ So läuft ein Besuch ab:
 
 Die Feierabend hat keinen Markt, keine Werft und keine Aufträge. Hangar, Service und Auskunft gibt es wie überall.
 
+### Platz zum Laufen (seit 29.12.2026)
+
+Der Nutzer blieb an Hockern und unsichtbaren Kästen hängen und fand die Gänge zwischen Tischen und Automaten zu eng. Seitdem gilt:
+
+- Zwischen Tischen, Automaten und Bühne sind mindestens 2,4 m frei. Lose Hocker, Säulen und Trennwände stehen nicht mehr mitten im Raum.
+- Jedes Möbel sperrt nach seinem wirklichen Umriss (`umrisse` in `deck_feierabend.json`, gerechnet von `standflaechen()` in `fe_deck.py`), nicht mehr mit einem Kasten.
+  Die Umrisse sind konvex: Nischen zwischen Hocker und Tisch wären Fallen. Bei Stühlen zählt nur der Fuß.
+- Die Figur ist an diesen Umrissen 26 cm statt 45 cm breit (halbe Breite, `koerper`) und gleitet an Rundungen und Ecken vorbei (`gleiten()` in `interior.ts`).
+  Nur frontal vor einer geraden Fläche bleibt sie stehen. Andere Decks sind unverändert.
+- Die Außenkamera sieht über Stühle und Tische hinweg, statt an ihnen nach vorn zu springen.
+
+Prüfen: `KT.lauftest()` in `scripts/kasinotest.js` läuft kreuz und quer durch Spieldeck, Bar und Kasse und zählt, wo die Figur hängenbleibt.
+
 ## Marken
 
 | Regel | Wert | Warum |

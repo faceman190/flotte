@@ -26,7 +26,7 @@ import { settings } from './state';
 // Osten zeigt vom Hangar weg (−z), Norden nach −x.
 // =====================================================================================
 
-type Rect = [number, number, number, number];   // x0, x1, z0, z1
+type Rect = [number, number, number, number, number?, number[]?];   // x0, x1, z0, z1; dazu bei Sperren mit Umriss: Höhe (m, 0 = bis zur Decke) und Ecken (x, z, x, z …, konvex)
 interface Part { cls: string; pos: Float32Array; nrm: Float32Array; col: Uint8Array; idx: Uint32Array }
 interface DeckJson {
   cell: number; karte: string[]; ort: Record<string, string>; tueren: number[][][]; schotte: number[][]; offen: string;
@@ -39,6 +39,9 @@ interface DeckJson {
   typ?: string; licht2?: [string, string];      // typ 'rund': Rundhalle (seit 2026-11-19), eigene Daten (RundJson), kein Zellraster
   fenster?: number[][][];      // Fensterwände zwischen zwei Räumen (Zellpaare, seit 2026-11-24 im Pumpwerk): Die Sichtprüfung sieht hindurch
   stellen?: { art: string; x: number; y: number; tx: number; ty: number }[];      // Bedienstellen ohne Personal (Automaten der „Feierabend“, docs/kasino.md): Gerät und Stehplatz
+  // Sperren nach der wirklichen Form der Möbel (seit 2026-12-29, „Feierabend“): je Möbel Höhe (0 = bis zur Decke) und konvexer Umriss im Plan (x, y, x, y …), statt eines Kastens je Baustein (mod.block);
+  // koerper: halbe Breite der Figur an diesen Sperren (sonst 0,45 m), dazu gleitet sie an Rundungen entlang (interior.ts)
+  umrisse?: number[][]; koerper?: number;
   hoch?: Record<string, number>;      // Räume mit eigener Deckenhöhe (Buchstabe → m, Schmelzhalle des Pumpwerks): Kamera und Sprung reichen höher
 }
 // Rundhalle (asset-src/neu/bastion/rh_spiel.py, docs/rundhalle.md): Laufflächen und Standflächen als Vielecke, Orte mit Deckenhöhe; alles in
@@ -82,6 +85,7 @@ export interface DeckNode { x: number; z: number; stop: null | { face: number; t
 export interface Deck {
   group: THREE.Group; rects: Rect[]; blocks: Rect[]; spots: DeckSpot[]; routes: DeckNode[][]; chats: [number, number, number][];
   stellen?: { art: string; x: number; z: number; tx: number; tz: number }[];      // Bedienstellen ohne Personal (Automaten der „Feierabend“)
+  koerper?: number;      // halbe Breite der Figur an den Sperren (DeckJson.koerper)
   map: { x: number; z: number }; name: string; inside: (z: number) => boolean; area: (x: number, z: number) => string; ceil: (x: number, z: number) => number;
   update: (x: number, z: number) => void; view: (x: number, z: number) => void; way: (off: number) => number[][]; tris: number;
   seen: (x: number, z: number, eb?: string) => boolean; hangarSeen: () => boolean;      // eb: Ebene der Figur, wenn sie in der Vorhalle steht (ohne Angabe Deck 3, '*' = jede)
@@ -172,7 +176,7 @@ const LICHT: Record<string, [string, string][]> = { eisenkrone: [['lichtraum_eis
 // der Öfen, der durch die drei Fenster des Leitstands fällt (im Baukasten die Flächenleuchten „Glutschein“ innen vor den Scheiben).
 // feierabend: weiches Licht von schräg vorn für die Leute hinter den Theken und Tischen (LMSPEC 0: es trifft nur Figuren, nicht die Wände)
 const vorn = (x: number, z: number) => [x + 0.7, 2.7, z + 2.5, -0.7, -1.05, -2.5, 2.3, 1.85, 1.45];
-const LM_SIDE: Record<string, Record<string, number[][]>> = { feierabend: { feierabend_kasse: [vorn(12, 0.2)], feierabend_preise: [vorn(36, -0.2)], feierabend_bar: [vorn(57.4, 17.4)], feierabend_spieldeck: [vorn(28, 19.75), vorn(34.2, 26.15), vorn(40.2, 19.75)] }, eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
+const LM_SIDE: Record<string, Record<string, number[][]>> = { feierabend: { feierabend_kasse: [vorn(12, 0.2)], feierabend_preise: [vorn(36, -0.2)], feierabend_bar: [vorn(57.4, 17.4)], feierabend_spieldeck: [vorn(28, 19.35), vorn(34.6, 24.95), vorn(40.2, 19.35)] }, eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
 const SPOTS_MAX = 9;     // so viele Schlüssellampen höchstens (jeder Strahler wird in jedem beleuchteten Material der Szene mitgerechnet)
 const KEYS_MAX = 6;      // so viele Strahler werfen Schatten (je Strahler eine Schattenkarte in jedem beleuchteten Material der Szene)
 interface LmMesh { geo: THREE.BufferGeometry; mat: THREE.Material; mw: THREE.Matrix4; tris: number }
@@ -859,6 +863,10 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   const lmUse = lm ? [...lm.rooms.map(R => (deckTune.scharf && lm.rooms2.find(q => q.name === R.name)) || R), ...(deckTune.scharf ? lm.rooms2.filter(q => !lm.rooms.some(R => R.name === q.name)) : [])] : [];      // je Raum die neue Art, wenn vorhanden
   for (const R of lmUse) for (const [r, c] of R.cells) lmZone.add(zoneOf(r, c));
   const placed = assemble(D, PARTS, (x, y, a) => [gx(y), gz(x), a + Math.PI / 2], (x, y) => { const z = zoneOf(Math.round(-y / C), Math.round(x / C)); return lmZone.has(z) ? '' : z; }, rect, blocks);
+  for (const u of D.umrisse || []) {
+    const p: number[] = []; for (let i = 1; i < u.length; i += 2) p.push(gx(u[i + 1]), gz(u[i]));
+    const xs = p.filter((_, i) => !(i & 1)), zs = p.filter((_, i) => i & 1); blocks.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), u[0], p]);
+  }
   const { group, meshes } = placed; let tris = placed.tris;
   for (const q of meshes) { q.m.userData.sh = false; q.m.castShadow = q.m.receiveShadow = false; }
   // Lichträume dieses Decks: Netze, Zellmitten (Innenraum), Mitte für die Raumspiegelung, Nebenstrahler
@@ -1072,7 +1080,7 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   };
   return {
     route,
-    group, rects, blocks, spots, routes, chats, tris, map: { x: gx(D.karte_xy[1]), z: gz(D.karte_xy[0]) }, name: D.ort.G, stellen: D.stellen?.map(s => ({ art: s.art, x: gx(s.y), z: gz(s.x), tx: gx(s.ty), tz: gz(s.tx) })),
+    group, rects, blocks, spots, routes, chats, tris, map: { x: gx(D.karte_xy[1]), z: gz(D.karte_xy[0]) }, name: D.ort.G, koerper: D.koerper, stellen: D.stellen?.map(s => ({ art: s.art, x: gx(s.y), z: gz(s.x), tx: gx(s.ty), tz: gz(s.tx) })),
     inside: (z: number) => z < hz0 - 0.2 && z > zMin,
     area: (x, z) => D.ort[up(cellCh(x, z))] || D.ort.G,
     ceil: (x, z) => { const ch = cellCh(x, z); return isG(ch) ? MS.decke[0] : D.hoch?.[up(ch)] ? D.hoch[up(ch)] - 1.4 : MS.decke[1]; },

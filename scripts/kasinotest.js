@@ -65,3 +65,20 @@ KT.film = async (tab, akt, zeiten, o = {}) => {
   let b = document.getElementById('ktBild'); if (!b) { b = document.createElement('img'); b.id = 'ktBild'; b.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99999;background:#000'; document.body.appendChild(b); }
   b.src = cv.toDataURL('image/jpeg', 0.9); return h.handOrt('r').map(x => +x.toFixed(3));
 };
+// KT.lauftest(): läuft auf jedem Deckteil geradewegs von einem freien Punkt zum nächsten (W gehalten, Blick aufs Ziel) und zählt, wo die Figur
+// hängenbleibt; „vorn“ = steht frontal vor einem breiten Möbel (richtig so), „nische“ = auch ein Schritt schräg zur Seite führt nicht weiter. Ergebnis in KT.lauf
+KT.lauftest = async (n = 60, saat = 7) => {
+  const I = DT.I, IN = I.IN, K = (await KT.modul('/src/core/input.ts')).keys, R = DT.E.renderer.render, hy = DT.DK.deckTune.hybrid, aus = {}; KT.lauf = 'läuft'; const rnd = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
+  DT.E.renderer.render = function () {}; DT.DK.deckTune.hybrid = false;
+  const geh = (tx, tz, max, dreh = 0) => { let still = 0, j = 0; K.KeyW = true; for (; j < max; j++) { const dx = tx - IN.x, dz = tz - IN.z; if (Math.hypot(dx, dz) < 0.5) break; IN.yaw = Math.atan2(-dx, -dz) + dreh; const x = IN.x, z = IN.z; lf.tick(1 / 30); still = Math.hypot(IN.x - x, IN.z - z) < 0.01 ? still + 1 : 0; if (still > 12) break; } K.KeyW = false; return j; };
+  for (const [name, a, b, c, d, m] of [['Spieldeck', 10.2, 43.8, -31.8, -16.2, 1], ['Bar', 52.2, 67.8, -31.8, -20.4, 0.5], ['Kasse', 4.2, 19.8, -7.8, -2.6, 0.25]]) {
+    const frei = () => { for (;;) { const p = [-(c + rnd() * (d - c) + 12), -53 - a - rnd() * (b - a)]; if (I.walkFree(...p)) return p; } }, e = aus[name] = { laeufe: Math.round(n * m), da: 0, vorn: [], nische: [] };
+    for (let i = 0; i < e.laeufe; i++) {
+      const s = frei(), t = frei(); IN.x = s[0]; IN.z = s[1]; geh(...t, 700); if (Math.hypot(t[0] - IN.x, t[1] - IN.z) < 0.5) { e.da++; continue; }
+      const x = IN.x, z = IN.z, ort = [-(z + 53), -(x + 12)].map(v => +v.toFixed(1)).join(' '); let raus = 0;
+      for (const w of [0.7, -0.7]) { IN.x = x; IN.z = z; geh(...t, 20, w); raus = Math.max(raus, Math.hypot(IN.x - x, IN.z - z)); }
+      (raus > 1 ? e.vorn : e.nische).push(ort); if (i % 4 === 3) await KT.warte(0);
+    }
+  }
+  DT.E.renderer.render = R; DT.DK.deckTune.hybrid = hy; return (KT.lauf = aus);
+};

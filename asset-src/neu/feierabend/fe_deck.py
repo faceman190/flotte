@@ -91,13 +91,13 @@ ROUTES = [
     # Kasse ↔ Automaten an der Südwand (Westtür des Spieldecks)
     hin_und_her([stop(13.0, -3.4, 90, [6, 12], 0.8, 'ka_kasse'), [12.0, -7.0], [12.0, -11.6], [17.6, -12.4], [18.0, -17.4], [16.2, -20.0], [16.2, -27.4], stop(17.0, -29.9, -90, [16, 34], 1.0)]),
     # Bar ↔ Spieldeck: zuschauen am mittleren Tisch
-    hin_und_her([stop(58.4, -21.4, 90, [10, 20], 0.9), [55.0, -24.0], [47.6, -24.0], [43.0, -24.0], [39.0, -24.2], stop(37.4, -27.2, 180, [12, 24], 0.9)]),
+    hin_und_her([stop(58.4, -21.4, 90, [10, 20], 0.9), [55.0, -24.0], [47.6, -24.0], [43.0, -24.0], [39.4, -24.2], stop(37.9, -26.4, 180, [12, 24], 0.9)]),
     # Preisschalter ↔ Automaten im Westen
     hin_und_her([stop(37.0, -2.8, 90, [8, 16], 0.9, 'ka_preise'), [36.0, -7.0], [35.6, -11.8], [24.0, -12.2], [18.4, -12.2], [18.0, -17.4], [14.6, -19.0], stop(12.2, -21.0, 180, [14, 30], 0.9)]),
     # Runde über die Promenade
     [[7.0, -12.4], [20.0, -12.4], [34.0, -12.4], [47.4, -12.2], [48.4, -18.0], [48.2, -28.0], stop(48.0, -30.2, -90, [6, 12], 0.7), [47.6, -20.0], [47.4, -11.8], [30.0, -11.6], [12.0, -11.6], stop(7.0, -11.4, 90, [4, 8], 0.4)],
     # Bargäste
-    hin_und_her([stop(64.8, -20.0, 0, [14, 28], 0.9), [63.4, -23.6], [58.0, -24.6], stop(56.4, -29.4, 180, [10, 22], 0.9)]),
+    hin_und_her([stop(64.8, -20.0, 0, [14, 28], 0.9), [63.4, -23.2], [57.4, -23.9], stop(56.4, -29.4, 180, [10, 22], 0.9)]),
 ]
 CHATS = [[64.6, -25.0, 2], [23.6, -26.8, 2], [45.6, -14.0, 2]]
 KARTE_XY = [54.6, -29.6]
@@ -119,19 +119,19 @@ def furnish():
     for i in range(7): automat(13.0 + i * 2.0, -31.5, PI, 1.6, 'abcdabc'[i])
     for i in range(4): automat(10.5, -20.6 - i * 2.1, PI / 2, 1.6, 'cbda'[i])
     put('rondell', 21.0, -22.6); put('rondellring', 21.0, -22.6)
-    for (x, a, v) in ((26.2, PI, 'b'), (28.0, PI, 'a')): automat(x, -26.42, a, 1.6, v)
-    for (x, a, v) in ((26.2, 0.0, 'c'), (28.0, 0.0, 'd')): automat(x, -27.30, a, 1.6, v)
-    put('raumteiler', 24.5, -20.2, PI / 2); put('raumteiler', 37.2, -20.4, PI / 2); put('raumteiler', 31.0, -26.4, PI / 2)
-    tisch(1, 28.0, -20.6, 'Geber', 'Karten kommen gleich. Setz dich, wenn du willst.'); tisch(2, 34.2, -27.0, 'Geberin', 'Hier wird leise gespielt und ordentlich gemischt.'); tisch(3, 40.2, -20.6, 'Geber', 'Platz ist genug. Zuschauen kostet nichts.')
-    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', 10.6, -16.6); put('kuebel', 43.4, -16.6); put('pouf', 35.2, -31.2, 0.5); put('pouf', 35.8, -30.4, 0.2)
-    put('stele', 15.0, -16.8); put('stele', 26.6, -16.9); put('stele', 38.6, -31.3); put('kuebel', 25.4, -31.6); put('pouf', 26.6, -23.9, 0.4); put('pouf', 31.4, -23.2, 0.9); put('pouf', 43.2, -26.6, 0.2)
+    for (x, a, v) in ((26.2, PI, 'b'), (28.0, PI, 'a')): automat(x, -25.76, a, 1.6, v)
+    for (x, a, v) in ((26.2, 0.0, 'c'), (28.0, 0.0, 'd')): automat(x, -26.64, a, 1.6, v)
+    # Laufwege (29.12.2026): zwischen Tischen, Automaten und Bühne überall mindestens 2,4 m frei; keine losen Hocker, Säulen oder Trennwände mitten im Raum
+    tisch(1, 28.0, -20.2, 'Geber', 'Karten kommen gleich. Setz dich, wenn du willst.'); tisch(2, 34.6, -25.8, 'Geberin', 'Hier wird leise gespielt und ordentlich gemischt.'); tisch(3, 40.2, -20.2, 'Geber', 'Platz ist genug. Zuschauen kostet nichts.')
+    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', 10.6, -16.6); put('kuebel', 43.4, -16.6)
+    put('stele', 14.6, -16.2); put('stele', 26.6, -16.2); put('stele', 35.4, -31.8)
     # Bar (x 51,7 … 68,3; Tür im Westen bei y = −24, Fenster im Osten)
     put('bartresen', 57.0, -18.6); meister('barmann', 57.4, -17.4, -90, 57.4, -20.3, 'Barmann', 'Kräutersprudel, Eistee, Malz aus der Hydrokultur. Wer noch fliegt, kriegt hier nichts anderes.')
     for y, f in ((-19.4, 'petrol'), (-23.4, 'cognac'), (-28.6, 'petrol')): put('sitzgruppe_' + f, 66.2, y, -PI / 2)
-    put('sitzgruppe_schwarz', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('teppich_bar', 61.4, -26.7); put('stehtisch', 59.9, -26.2); put('stehtisch', 63.0, -26.6, 1.0); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
+    put('sitzgruppe_schwarz', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('teppich_bar', 61.4, -26.7); put('stehtisch', 59.2, -26.2); put('stehtisch', 62.7, -25.8, 1.0); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
     put('schleuse', 0.0, -12.0, 0.0)
-    put('aufsteller', 13.9, -5.4, 0.35); put('aufsteller', 38.4, -16.9, -0.2); put('aufsteller', 16.0, -16.7, 0.25); put('abfall', 10.7, -30.6); put('abfall', 24.0, -31.8); put('abfall', 45.1, -13.6); put('abfall', 28.2, -13.8)
-    put('stele', 21.0, -13.9); put('stele', 33.0, -10.1); put('pouf', 9.4, -10.2, 0.3); put('kuebel', 45.0, -10.2)
+    put('aufsteller', 14.4, -7.8, 0.35); put('aufsteller', 38.4, -16.2, -0.2); put('abfall', 10.3, -30.6); put('abfall', 45.1, -13.6); put('abfall', 28.2, -13.8)
+    put('stele', 21.0, -13.9); put('stele', 33.0, -10.1); put('kuebel', 45.0, -10.2)
 def cameras():
     w, h = len(PLAN[0]) * CELL, len(PLAN) * CELL
     ocam('Plan', (w / 2 - 3, -h / 2 + 3, 90), (w / 2 - 3, -h / 2 + 3.001, 0), max(w, h * 16 / 9) + 3)
@@ -171,14 +171,68 @@ def mod_blocks():      # Standflächen je Baustein: Umriss der Teile zwischen 0,
             if b[1] < -W + 0.3: box_[n] = None; continue
             b[0] = -W - 0.02
     return box_
+def standflaechen():
+    # Unsichtbare Sperren nach der wirklichen Form (29.12.2026): der konvexe Umriss jedes Möbels, von oben gesehen (Höhen 0,15 … 1,75 m), dazu die Höhe (die Außenkamera
+    # sieht über Stühle und Tische hinweg). Blätter, Sitze und Lehnen der Stühle zählen nicht: Dort sperrt nur der Fuß. Konvex, weil Nischen zwischen Hocker und Tisch
+    # beim Laufen Fallen wären; ein Automat zählt zusammen mit seinem Stuhl, Lücken zwischen Nachbarautomaten sind zu.
+    import numpy as np
+    Z0, Z1, TIEF = 0.15, 1.75, 1.30; dg = bpy.context.evaluated_depsgraph_get(); first, alle = {}, []
+    WEG = ('Schablone', 'Schrift', 'Laufspur', 'Rostspur', 'Staubspur', 'Fleck', 'Abrieb', 'Blatt', 'Sitz', 'Keder', 'Lehnen')
+    for e in C_DECK.objects:
+        if e.type == 'EMPTY' and e.instance_collection and e.instance_collection.name.startswith(('Wand ', 'Objekt ')) and e.instance_collection.name != 'Objekt schleuse':
+            n = e.instance_collection.name; first.setdefault(n, e); alle.append((n, e.matrix_world.copy()))
+    par = {e.name: n for n, e in first.items()}; inv = {n: np.array(e.matrix_world.inverted()) for n, e in first.items()}; punkte = {n: [] for n in first}; netze = {}
+    for it in dg.object_instances:
+        if not it.is_instance or it.parent is None: continue
+        n = par.get(it.parent.original.name); ob = it.object
+        if not n or ob.type not in ('MESH', 'CURVE', 'FONT') or ob.original.name.startswith(WEG): continue
+        k = ob.original.name
+        if k not in netze:
+            me = ob.to_mesh(); me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', v); t = np.empty(len(me.loop_triangles) * 3, dtype=np.int64); me.loop_triangles.foreach_get('vertices', t); netze[k] = (v.reshape(-1, 3), t.reshape(-1, 3)); ob.to_mesh_clear()
+        v, t = netze[k]
+        if not len(t): continue
+        T = inv[n] @ np.array(it.matrix_world); q = (v @ T[:3, :3].T + T[:3, 3])[t]; q = q[(q[:, :, 2].max(1) > Z0) & (q[:, :, 2].min(1) < Z1)]
+        if not len(q): continue
+        L = np.linalg.norm(q - np.roll(q, 1, axis=1), axis=2).max(1); s = np.clip(np.ceil(L / 0.035), 1, 200).astype(int)
+        for m in np.unique(s):
+            w = q[s == m]; ij = np.array([(i, j) for i in range(m + 1) for j in range(m + 1 - i)]) / m; b = np.column_stack((ij, 1 - ij.sum(1))); p = np.einsum('kc,tcd->tkd', b, w).reshape(-1, 3); punkte[n].append(p[(p[:, 2] > Z0) & (p[:, 2] < Z1)])
+    def welt(n, mw):
+        if not punkte[n]: return np.zeros((0, 3))
+        p = np.concatenate(punkte[n]); T = np.array(mw)
+        return (p[p[:, 0] > -W - 0.05] if n.startswith('Wand ') else p) @ T[:3, :3].T + T[:3, 3]
+    def huelle(p):      # konvexer Umriss gegen den Uhrzeigersinn
+        q = sorted(set(map(tuple, np.round(p[:, :2], 3).tolist()))); u = []
+        for lauf in (q, q[::-1]):
+            h = []
+            for a in lauf:
+                while len(h) > 1 and (h[-1][0] - h[-2][0]) * (a[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (a[0] - h[-2][0]) <= 0: h.pop()
+                h.append(a)
+            u += h[:-1]
+        return u
+    teile = []; auto = [(n, mw, welt(n, mw)) for n, mw in alle if 'automat' in n]; sitz = [welt(n, mw) for n, mw in alle if n == 'Objekt stuhl']
+    for n, mw, w in auto: teile.append((n, np.concatenate([w] + [q for q in sitz if math.hypot(q[:, 0].mean() - mw.translation.x, q[:, 1].mean() - mw.translation.y) < 1.0])))
+    for i, (n, a, wa) in enumerate(auto):
+        for (_, b, wb) in auto[i + 1:]:
+            if (a.translation - b.translation).length < 2.2 and abs(math.remainder(a.to_euler().z - b.to_euler().z, 2 * PI)) < 0.1: teile.append((n, np.concatenate((wa, wb))))
+    teile += [(n, welt(n, mw)) for n, mw in alle if 'automat' not in n and n != 'Objekt stuhl']
+    aus = []
+    for n, w in teile:
+        if not len(w): continue
+        u = huelle(w)
+        while len(u) > 4:      # Ecken weglassen, die kaum 1 cm ausmachen
+            d = [abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / max(1e-6, math.hypot(c[0] - a[0], c[1] - a[1])) for a, b, c in zip(u[-1:] + u[:-1], u, u[1:] + u[:1])]; k = d.index(min(d))
+            if d[k] > 0.01: break
+            u.pop(k)
+        h = float(w[:, 2].max()); aus.append([0 if h > TIEF else round(max(0.5, h), 2)] + [round(v, 2) for q in u for v in q])
+    return aus
 def daten_schreiben():
-    blocks = mod_blocks(); order = sorted(blocks); inst_ = []
+    blocks = mod_blocks(); flaechen = standflaechen(); order = sorted(blocks); inst_ = []
     for e in C_DECK.objects:
         if e.type != 'EMPTY' or not e.instance_collection or e.instance_collection.name not in blocks: continue
         mw = e.matrix_world; inst_.append([order.index(e.instance_collection.name), round(mw.translation.x, 3), round(mw.translation.y, 3), round(mw.to_euler('XYZ').z, 4), 0, round(mw.translation.z, 3)])
     data = {'cell': CELL, 'karte': KARTE, 'ort': ORT, 'tueren': sorted([sorted(list(d)) for d in DOORS]), 'schotte': [], 'offen': OFFEN,
             'personal': SPOTS, 'stellen': STELLEN, 'wege': ROUTES, 'gruppen': CHATS, 'karte_xy': KARTE_XY, 'masse': MASSE,
-            'mod': [{'n': n, 'o': '', 'block': [round(v, 3) for v in blocks[n]] if blocks[n] else None} for n in order], 'inst': inst_}
+            'koerper': 0.26, 'umrisse': flaechen, 'mod': [{'n': n, 'o': '', 'block': None} for n in order], 'inst': inst_}
     root = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
     open(os.path.join(root, 'asset-src', 'data', 'deck_feierabend.json'), 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     parts = {}
@@ -189,6 +243,6 @@ def daten_schreiben():
     json.dump({'rooms': rooms, 'cell': CELL, 'glb': 'Lichtraum2Feierabend.glb', 'json': 'lichtraum2_feierabend.json', 'mark': 'lm2-feierabend.txt', 'vsamples': 96,
                'clamp_direct': 2.0, 'clamp_indirect': 0.5, 'deflicker': 2.5, 'vsmooth': 0.25, 'big': 0.05, 'samples': 192, 'hide_colls': ['Blatt', 'Kameras'], 'spuren': True},
               open(os.path.join(HERE, 'lm2_feierabend.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    return {'bausteine_mit_flaeche': sum(1 for b in blocks.values() if b), 'einsaetze': len(inst_), 'teile': len(rooms)}
+    return {'sperren': len(flaechen), 'einsaetze': len(inst_), 'teile': len(rooms)}
 N_CELLS = assemble(); furnish(); cameras(); bpy.context.view_layer.update(); INFO = daten_schreiben()
 result = {'zellen': N_CELLS, 'bausteine': len(MOD), 'instanzen': len(C_DECK.objects) + len(C_CEIL.objects), 'tueren': len(DOORS), 'personal': len(SPOTS), 'stellen': len(STELLEN), **INFO}
