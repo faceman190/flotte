@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './skelettnah';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -165,7 +166,7 @@ export const overlay: { scene: THREE.Scene | null; camera: THREE.Camera | null }
 // So ragen Arme und Waffe nie in Wände (wie Unreals „First Person Rendering“), die Figur steht trotzdem im Licht der Szene, und die
 // Nahgrenze des Hauptbilds (0,5 m auf Planeten) schneidet die Hände nicht ab. on setzt die Figur in jedem Bild neu.
 export const BODY_LAYER = 7;
-export const bodyPass = { on: false, was: false, near: 0.03, far: 30, aussen: 1, fov: 0, wasFov: 0 };      // aussen: Anteil von Sonne und Gegenlicht im Nahdurchgang (Brückensicht: das meiste hält der Rumpf ab)
+export const bodyPass = { on: false, was: false, near: 0.03, far: 30, aussen: 1, fov: 0, wasFov: 0, env: null as THREE.Texture | null, envKraft: 1, wasEnv: null as THREE.Texture | null };      // aussen: Anteil von Sonne und Gegenlicht im Nahdurchgang (Brückensicht: das meiste hält der Rumpf ab)
 // Was im Körperbild gezeichnet werden kann (mannyAvatar.ts trägt das Modell der eigenen Figur ein): Das Körperbild zeichnet direkt auf den
 // Bildschirm, nicht ins Zwischenbild – three braucht dafür eine eigene Shader-Fassung (Filmkurve, Farbraum). warmScene übersetzt sie mit
 // (seit 2026-11-30; vorher stand nach dem Weiterspielen in der Ich-Sicht das erste Bild 6 s auf einem Rechner ohne gespeicherte Shader).
@@ -174,21 +175,27 @@ export const koerperWurzeln = new Set<THREE.Object3D>();
 /** Licht nur für den Körper der Ich-Sicht (beleuchtet die Welt nicht) */
 export function bodyOnly<T extends THREE.Light>(l: T): T { l.layers.set(BODY_LAYER); return l; }      // was: im letzten gezeichneten Bild an (für renderStill)
 let bodyLightT = 0;
+/** Lampen mit userData.nah (m): Sie hängen so tief, dass man daran vorbeistreift. Näher als dieser Abstand leuchten sie Waffe und Arme nicht mehr stärker an, sonst wären sie weiß. */
+let nahLampen: THREE.PointLight[] = [];
+const _lp = new THREE.Vector3(), _kp = new THREE.Vector3();
 function renderBody() {
   // Lichter gelten nur für Ebenen, auf denen sie selbst liegen: alle auch auf die Körper-Ebene legen (neue Lichter spätestens nach 0,4 s)
   const now = performance.now();
   // Ausnahme userData.noBody: Lichter, die an der Kamera sitzen (Waffenlampe der Mine) – aus wenigen Zentimetern beleuchten sie Hand und
   // Waffe ungleichmäßig und flackernd; der Körper bekommt dort ein eigenes Licht (dungeon.ts).
-  if (now - bodyLightT > 400) { bodyLightT = now; scene.traverse(o => { if ((o as any).isLight) { if (o.userData.noBody) o.layers.disable(BODY_LAYER); else o.layers.enable(BODY_LAYER); } }); }
+  if (now - bodyLightT > 400) { bodyLightT = now; nahLampen = []; scene.traverse(o => { if ((o as any).isLight) { if (o.userData.nah) nahLampen.push(o as THREE.PointLight); if (o.userData.noBody) o.layers.disable(BODY_LAYER); else o.layers.enable(BODY_LAYER); } }); }
   const n = camera.near, f = camera.far, weit = camera.fov, mask = camera.layers.mask, bg = scene.background, au = renderer.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate;
   if (bodyPass.fov > 0) camera.fov = bodyPass.fov;
   camera.near = bodyPass.near; camera.far = bodyPass.far; camera.layers.set(BODY_LAYER); camera.updateProjectionMatrix(); padLights(camera);
   scene.background = null; renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false;      // Himmel nicht noch einmal, Schatten und Lagen vom Hauptbild
   renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
+  const ev = scene.environment, ei = scene.environmentIntensity; if (bodyPass.env) { scene.environment = bodyPass.env; scene.environmentIntensity = bodyPass.envKraft; }      // Himmel des Planeten statt Weltraumnebel (himmelslicht.ts)
   const li = sun.intensity, lr = rim.intensity; sun.intensity *= bodyPass.aussen; rim.intensity *= bodyPass.aussen;
+  _kp.setFromMatrixPosition(camera.matrixWorld);
+  const ls = nahLampen.map(l => { const i = l.intensity, d = _lp.setFromMatrixPosition(l.matrixWorld).distanceTo(_kp); if (d < l.userData.nah) l.intensity *= Math.pow(Math.max(0.05, d) / l.userData.nah, l.decay); return i; });
   try { renderer.render(scene, camera); }
   finally {
-    sun.intensity = li; rim.intensity = lr;
+    nahLampen.forEach((l, k) => { l.intensity = ls[k]; }); sun.intensity = li; rim.intensity = lr; scene.environment = ev; scene.environmentIntensity = ei;
     renderer.autoClear = true; scene.background = bg; renderer.shadowMap.autoUpdate = au; scene.matrixWorldAutoUpdate = mw;
     camera.near = n; camera.far = f; camera.fov = weit; camera.layers.mask = mask; camera.updateProjectionMatrix();
   }
@@ -397,7 +404,7 @@ export function warmScene(label: string, prime: null | (() => void) = null, maxM
  * nichts gezeichnet – eine Vorschau (prePass: Figur im Inventar und in der Garderobe) braucht aber den Renderer und malt dabei über das
  * Spielbild, das deshalb danach wieder hergestellt werden muss. Der Körper der Ich-Sicht bleibt, wie er im letzten Bild war.
  */
-function koerperNochmal() { if (bodyPass.was) { bodyPass.on = true; bodyPass.fov = bodyPass.wasFov; lupe.on = lupe.was; } }
+function koerperNochmal() { if (bodyPass.was) { bodyPass.on = true; bodyPass.fov = bodyPass.wasFov; bodyPass.env = bodyPass.wasEnv; lupe.on = lupe.was; } }
 export function renderStill() { koerperNochmal(); render(); }
 // Lichtsatz auffüllen: vor jedem Zeichnen der Hauptszene, vor dem Körperbild der Ich-Sicht (andere Ebene) und vor dem Vorwärmen.
 // Gezählt wird, was three auch zählt: Lampen in der Szene, sichtbar entlang aller Eltern, auf einer Ebene der Kamera.
@@ -460,7 +467,7 @@ function renderAlles() {
   if (L && zwischen) renderLupe(false);
   bodyPass.was = bodyPass.on;
   if (bodyPass.on) { bodyPass.on = false; renderBody(); }
-  bodyPass.wasFov = bodyPass.fov; bodyPass.fov = 0;
+  bodyPass.wasFov = bodyPass.fov; bodyPass.fov = 0; bodyPass.wasEnv = bodyPass.env; bodyPass.env = null;
   if (nachBild.fn) nachBild.fn(renderer);
   if (overlay.scene && overlay.camera) {
     renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();

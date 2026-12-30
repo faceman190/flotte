@@ -56,7 +56,7 @@ function turnBone(bone, qWorld) {
  * Arm onto a point: upper arm ua, forearm la, hand hd; the wrist goes to target (world) and takes the rotation quat, the elbow lies on the
  * side of pole (world direction). Solved from the positions alone, so it does not depend on which way the elbow is bent now.
  */
-function solveArm(ua, la, hd, target, quat, pole) {
+export function solveArm(ua, la, hd, target, quat, pole) {
   ua.updateWorldMatrix(true, false); la.updateWorldMatrix(false, false); hd.updateWorldMatrix(false, false);
   const S = ua.getWorldPosition(_p1), K = la.getWorldPosition(_p2), A = hd.getWorldPosition(_p3);
   const l1 = S.distanceTo(K), l2 = K.distanceTo(A);

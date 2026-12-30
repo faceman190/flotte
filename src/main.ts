@@ -97,6 +97,7 @@ import { updateLeitbojen } from './game/leitbojen';
 import { updateGedenkboje } from './game/gedenkboje';
 import { updateSektor3 } from './game/sektor3';
 import { gunReload, gunHolster, gunWerfer } from './game/footgun';
+import { ichAnsehen } from './game/ichsicht';
 import { hideFieldViewModel, FIGHT } from './game/fieldfight';
 import { toggleSchnellflug, pickNav, bigSectorHint } from './game/schnellflug';
 import { loadStationModels } from './models/stationModels';
@@ -704,7 +705,8 @@ onKey(code => {
   if (code === 'KeyF' && G.mode === 'play' && !world.surface && !G.dead && !nearDock()) { startEva(); return; }
   if (G.mode === 'eva') { if (code === 'KeyF') evaF(); else if (code === 'KeyE') evaE(); return; }
   // F: aus dem Rover aussteigen / wieder einsteigen
-  if (code === 'KeyF' && G.mode === 'rover' && !G.dead) { if (FOOT.active) { if (footNearRover()) enterRover(); } else leaveRover(); return; }
+  if (code === 'KeyF' && G.mode === 'rover' && !G.dead) { if (FOOT.active) { if (footNearRover()) enterRover(); else ichAnsehen(); } else leaveRover(); return; }
+  if (code === 'KeyF' && G.mode === 'dungeon' && !G.dead) { ichAnsehen(); return; }      // Waffe ansehen (ichsicht.ts)
   if (code === 'KeyK' && G.mode === 'play' && !G.dead) { cockpitUmschalten(); return; }      // Cockpit-Sicht ↔ Verfolgersicht
   if (code === 'KeyV' && G.mode === 'play') { CAM.lock = !CAM.lock; if (CAM.lock) radio('SYSTEM', 'Freie Kamera: Maus schaut um das Schiff, Pfeiltasten lenken. V beendet sie.'); return; }
   if (G.mode === 'walk' && aufzugTaste(code)) return;      // auf der Aufzugsbühne der Krake: 1 bis 3 wählen das Deck

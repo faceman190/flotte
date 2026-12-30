@@ -17,6 +17,7 @@ import { SECTOR } from '../data/galaxy';
 import { FOOT } from '../game/onfoot';
 import { grenadeCount } from '../game/granate';
 import { GUN, gunVorrat } from '../game/footgun';
+import { ICH } from '../game/ichsicht';
 import { aufstehGrund } from '../game/bordflug';
 import { RN, inRennen, rennZone, rennPrompt, rennbuggy } from '../game/rennen';
 
@@ -54,6 +55,7 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     if (DUN.prompt) r.push(['E', DUN.prompt, true]);
     if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5 && gunVorrat()) r.push(['R', 'Nachladen']);
     if (fresh()) r.push(['Rechtsklick halten', 'Zielen']);
+    if (fresh() && ICH.aktiv) r.push(['F', 'Waffe ansehen']);
     if (P.gear?.waffe && (fresh() || GUN.weg)) r.push(['H', GUN.weg ? 'Waffe ziehen' : 'Waffe wegstecken']);
     if (grenadeCount() > 0) r.push(['G', 'Granate werfen']);
     if (fresh()) r.push(['Q / E halten', 'Zur Seite lehnen']);
@@ -65,6 +67,7 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     if (FOOT.act === 'rover' && !FOOT.prompt) r.push(['F', 'In den Rover steigen', true]);   // steht die Aufforderung schon da (E), nicht doppelt
     if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5 && gunVorrat()) r.push(['R', 'Nachladen']);
     if (fresh()) r.push(['Rechtsklick halten', 'Zielen']);
+    if (fresh() && ICH.aktiv && FOOT.act !== 'rover') r.push(['F', 'Waffe ansehen']);
     if (P.gear?.waffe && (fresh() || GUN.weg)) r.push(['H', GUN.weg ? 'Waffe ziehen' : 'Waffe wegstecken']);
     if (grenadeCount() > 0) r.push(['G', 'Granate werfen']);
     if (fresh() || FELD_EXTRA.kampf()) r.push(['Q / E halten', 'Zur Seite lehnen']);      // lehnen.ts

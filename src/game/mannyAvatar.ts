@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { MANIFEST, whenIdle } from '../core/assets';
-import { BODY_LAYER, bodyPass, koerperWurzeln } from '../core/engine';
+import { BODY_LAYER, bodyPass, camera, koerperWurzeln } from '../core/engine';
 // @ts-ignore – reines JavaScript (aus der Manny-Demo übernommen), ohne Typen
 import { MannyAnimator } from './manny/MannyAnimator.js';
 import { buildHandWeapon } from './mineArt';
 import { zielPlan, zielTakt, zielLage, zielBild } from './zielblick';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
 import { GRIFFE } from '../data/griffe';
+import { ICH, ichKann, ichMuendung, ichSetzen, ichTakt, ichZurueck } from './ichsicht';
 import { HW } from '../data/handwaffen';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
@@ -199,6 +200,7 @@ function fitGun(at: THREE.Vector3, w: number) {
 /** Mündung der Waffe in der Hand der Figur (Weltkoordinaten); false, solange die Figur keine Waffe zeigt */
 export function mannyMuzzle(out: THREE.Vector3): boolean {
   if (!gun.shown || !gun.g || !anim?.weapon?.mount.visible || !anim.weapon.inHand) return false;
+  if (st.fp && ICH.aktiv && ichMuendung(camera, out)) return true;      // eigene Ich-Sicht (ichsicht.ts)
   gun.g.updateWorldMatrix(true, false);
   gun.g.localToWorld(out.copy(gun.muzzle));
   if (st.fp && anim.model.position.lengthSq() < 1e-8) out.add(fpShift);      // Ich-Sicht: die Figur steht in diesem Bild noch unverschoben (die Kamera kommt erst)
@@ -235,7 +237,9 @@ export function mannyFirstPerson(cam: THREE.Camera, aim = 0): boolean {
   // Zielhaltung vor dem Auge, ohne dass Kimme und Korn auf der Blickachse lagen.
   // Kolbrück und Voltmark: das Auge rückt weit heran, deshalb nur so weit, wie die Figur wirklich im Anschlag steht (nicht beim Ziehen und Nachladen).
   const hw = gun.shown && gun.id.startsWith('lyra:') && zielPlan(gun.id.slice(5)) ? gun.id.slice(5) : null, WL = anim.weapon;
-  aim = hw ? Math.min(aim, WL?.ready ? WL.aimW * WL.w * WL.fitW : 0) : Math.max(aim, WL?.ready ? WL.aimW * WL.w : 0);
+  // Waffen mit eigener Ich-Sicht (ichsicht.ts): Hier rückt nur der Körper an den Kopf, Waffe und Arme setzt danach ichSetzen
+  const ich = hw && WL?.ready && WL.inHand && ichKann(hw) ? hw : null, ichZiel = aim; if (ich) aim = 0; else ICH.aktiv = false;
+  aim = ich ? 0 : hw ? Math.min(aim, WL?.ready ? WL.aimW * WL.w * WL.fitW : 0) : Math.max(aim, WL?.ready ? WL.aimW * WL.w : 0);
   aim = aim * aim * (3 - 2 * aim);
   const ads = aim > 0.001 && gun.shown && !!gun.g;
   // Zielen: Der Lauf zeigt in den Haltungen nur ungefähr in Blickrichtung (wenige Grad daneben). Die ganze Figur so weit drehen, dass er genau
@@ -265,12 +269,15 @@ export function mannyFirstPerson(cam: THREE.Camera, aim = 0): boolean {
   fpShift.copy(_m);
   model.getWorldPosition(_h).add(_m); holder.worldToLocal(_h); model.position.copy(_h);
   model.updateMatrixWorld(true);
+  if (ich && !ichSetzen(cam as THREE.PerspectiveCamera, WL, gun.g!, ich, ichZiel, wurfAnteil(WL))) ICH.aktiv = false;
   if (lage) zielBild(hw, gun.g, cam as THREE.PerspectiveCamera, aim);      // Zielfernrohr: durch die Optik sehen
   if (gun.g && st.layer === BODY_LAYER && gun.g.layers.mask !== (1 << BODY_LAYER)) st.layer = 0;      // neue Waffe in der Hand: Ebene neu setzen
   setLayer(BODY_LAYER);
   bodyPass.on = true;
   return true;
 }
+/** Granatwurf: so weit folgt die linke Hand der Bewegung der Figur (Clip 1,1 s) */
+const wurfAnteil = (WL: any) => { const t = WL.tossT; return t < 1.15 ? Math.max(0, Math.min(1, t / 0.12, (1.15 - t) / 0.25)) : 0; };
 const _mv = new THREE.Vector2(), _vel = new THREE.Vector2();
 // Bremsweg der Spielphysik nach dem Loslassen: Das Tempo fällt in allen drei Laufstellen mit rund 12–13 pro Sekunde
 // (interior.ts 12, onfoot.ts und dungeon.ts 13), der Rest des Wegs ist also Tempo × 0,08 s.
@@ -334,7 +341,8 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
     gait = gaitOf(spd);
   }
   st.fp = !!d.fp && !d.dead;
-  zielTakt(dtc, spd, d.weapon?.shots ?? 0);
+  ichZurueck(); if (!st.fp) ICH.aktiv = false;
+  zielTakt(dtc, spd, d.weapon?.shots ?? 0); ichTakt(dtc, spd, !!d.sprint, vy, air, d.weapon?.shots ?? 0, d.weapon?.reload ?? -1);
   if (!st.fp) setLayer(0);                                      // Außensicht: wieder im Hauptbild
   const wp = d.dead ? null : d.weapon || MANNY.test;
   if (wp) setGun(wp.id, wp.lyra);

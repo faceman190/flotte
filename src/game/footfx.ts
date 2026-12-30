@@ -55,7 +55,7 @@ type Muendung = () => { p: THREE.Vector3; d: THREE.Vector3 } | null;
 let lauf: Muendung | null = null;
 /** Mündungsfeuer, Spuren und Einschläge des Schusses dieses Bildes. nah: Ich-Sicht, ziel: Anteil des Zielens, muz: Mündung in späteren Bildern (Hülsen, Rauch) */
 export function shotFlush(a: THREE.Vector3, dir: THREE.Vector3, S: Stil, nah: boolean, ziel: number, muz: Muendung) {
-  muendungsfeuer(S, a, dir, nah, ziel); huelse(S, muz); laufHitze(S); lauf = muz;
+  muendungsfeuer(S, a, dir, nah, ziel); huelse(S, muz, nah); laufHitze(S); lauf = muz;
   const n = trail.length;
   trail.forEach((k, i) => { const t = schussSpur(S, a, k.end, i, n); if (t > 0.012) spaet.push({ t, k, S, n }); else einschlag(k, S, n); });
   trail.length = 0; updateSchuss(0);

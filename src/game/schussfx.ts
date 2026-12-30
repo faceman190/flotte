@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, camera, renderer, BODY_LAYER } from '../core/engine';
+import { scene, camera, renderer, bodyPass, BODY_LAYER } from '../core/engine';
 import { rand, clamp } from '../core/util';
 import { HW, HW_LEUCHT } from '../data/handwaffen';
 import { ngSpawn } from './ngfx';
@@ -262,7 +262,10 @@ function bild(art: number, p: V, s: number, s1: number, life: number, c: THREE.C
   if (bilder.length >= LMAX) bilder.shift();
   bilder.push({ x: p.x, y: p.y, z: p.z, ax: achse?.x || 0, ay: achse?.y || 0, az: achse?.z || 0, s0: s, s1, hoch, rot: art === 4 ? rand(-0.5, 0.5) : rand(0, 6.28), art, t: 0, life, sd: rand(0, 60), i, r: c.r, g: c.g, b: c.b, nah: istNah });
 }
-let istNah = false, nahT = 0;
+let istNah = false;
+/** Eigene Ich-Sicht (ichsicht.ts): k = Verhältnis der Blickwinkel Hauptbild zu Körperbild, auswurf = Mündung und Laufrichtung, wie sie im Körperbild stehen */
+const _nr = new THREE.Vector3(), _nu = new THREE.Vector3(), _nc = new THREE.Vector3(), _np = new THREE.Vector3();
+export const NAHBILD: { k: number; auswurf: ((p: V, d: V) => boolean) | null } = { k: 1, auswurf: null };
 /** Funken um die Richtung d: glühen, fallen, springen vom Boden ab. heiss: kühlen wie Metall von Gelb über Orange nach Rot ab */
 function funke(p: V, d: V, n: number, v: number, life: number, streu: number, c: THREE.Color, w = 0.006, heiss = true, grav = 9.8, fest = false, lang = 0.022) {
   for (let k = 0; k < n; k++) {
@@ -303,7 +306,7 @@ let zahl = 0;
 /**
  * Mündungsfeuer. p: Mündung, dir: Schussrichtung, nah: Ich-Sicht (kleiner, damit das Ziel zu sehen bleibt), ziel: Anteil des Zielens 0..1.
  */
-export function muendungsfeuer(S: Stil, p: V, dir: V, nah = false, ziel = 0) { istNah = nah; if (nah) nahT = 0.7; feuer(S, p, dir, nah, ziel); istNah = false; }
+export function muendungsfeuer(S: Stil, p: V, dir: V, nah = false, ziel = 0) { istNah = nah; feuer(S, p, dir, nah, ziel); istNah = false; }
 function feuer(S: Stil, p: V, dir: V, nah: boolean, ziel: number) {
   warmSchuss(); zahl++;
   const k = Math.sqrt(S.gross) * (nah ? 0.62 - 0.24 * ziel : 1.05), rk = nah ? 0.6 - 0.25 * ziel : 1, C = S.farbe, hof = nah ? 0.2 : 0.42;      // k: große Waffen größer, aber nicht im gleichen Maß
@@ -436,31 +439,34 @@ export function schussEinschlag(S: Stil, p: V, dir: V, stoff: string, n: V | nul
 
 // ---------- Hülsen: fliegen rechts heraus, springen auf dem Boden, bleiben ein paar Sekunden liegen ----------
 type HArt = 'messing' | 'schrot';
-interface Hx { p: V; v: V; q: THREE.Quaternion; w: V; t: number; delay: number; r: number; l: number; ruht: boolean; von: (() => { p: V; d: V } | null) | null }
-const HMAX = 40, HLIEGT = 7, huelsen: Record<HArt, { m: THREE.InstancedMesh | null; l: Hx[] }> = { messing: { m: null, l: [] }, schrot: { m: null, l: [] } };
+interface Hx { p: V; v: V; q: THREE.Quaternion; w: V; t: number; delay: number; r: number; l: number; ruht: boolean; nah: boolean; von: (() => { p: V; d: V } | null) | null }
+const HMAX = 40, HLIEGT = 7, huelsen: Record<HArt, { m: THREE.InstancedMesh | null; n: THREE.InstancedMesh | null; l: Hx[] }> = { messing: { m: null, n: null, l: [] }, schrot: { m: null, n: null, l: [] } };
 const MASS: Record<Exclude<Huelse, ''>, [HArt, number, number]> = { klein: ['messing', 0.0048, 0.019], mittel: ['messing', 0.005, 0.036], gross: ['messing', 0.0066, 0.056], schrot: ['schrot', 0.0092, 0.058] };
 function huelsenNetz(k: HArt) {
   const H = huelsen[k]; if (H.m) return H.m;
   // Drehkörper entlang y, Länge 1, Halbmesser 1: Rand, Nut, Körper, Schulter und Hals bzw. Pappe mit Messingfuß
   const pr: [number, number, number][] = k === 'messing' ? [[0, 0, 0], [1, 0, 0], [1, 0.03, 0], [0.86, 0.05, 0], [0.86, 0.08, 0], [1, 0.1, 0], [0.95, 0.72, 0], [0.7, 0.82, 0], [0.7, 1, 0], [0.55, 1, 0], [0.5, 0.86, 1]] : [[0, 0, 0], [1.08, 0, 0], [1.08, 0.04, 0], [1, 0.05, 0], [1, 0.24, 0], [0.97, 0.25, 2], [0.97, 1, 2], [0.8, 1, 2], [0.7, 0.8, 1]];
-  const g = new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0], q[1] - 0.5)), 12), N = g.getAttribute('position').count, col = new Float32Array(N * 3), F = [[0.9, 0.5, 0.17], [0.03, 0.025, 0.02], [0.5, 0.03, 0.02]];
+  const g = new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0], q[1] - 0.5)), 12), N = g.getAttribute('position').count, col = new Float32Array(N * 3), F = [[0.78, 0.46, 0.17], [0.03, 0.025, 0.02], [0.5, 0.03, 0.02]];
   for (let i = 0; i < N; i++) col.set(F[pr[i % pr.length][2]], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  H.m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: k === 'messing' ? 0.55 : 0.15, roughness: 0.38, emissive: k === 'messing' ? 0x2a1b08 : 0x140302, side: THREE.DoubleSide }), HMAX);
-  H.m.frustumCulled = false; H.m.userData.sh = false; H.m.count = 0; scene.add(H.m); return H.m;
+  H.m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: k === 'messing' ? 0.92 : 0.15, roughness: 0.34, emissive: k === 'messing' ? 0x120a03 : 0x140302, side: THREE.DoubleSide }), HMAX);
+  H.m.frustumCulled = false; H.m.userData.sh = false; H.m.count = 0; scene.add(H.m);
+  // eigene Hülsen in der ersten halben Sekunde: nur im Körperbild (näher am Auge, als das Hauptbild zeichnet, und mit dessen Blickwinkel)
+  H.n = new THREE.InstancedMesh(g, H.m.material, 12); H.n.frustumCulled = false; H.n.userData.sh = false; H.n.count = 0; H.n.layers.set(BODY_LAYER); scene.add(H.n); return H.m;
 }
 /** Bodenhöhe an x, z in Weltkoordinaten (setzen Planet und Mine) */
 export const SCHUSSBODEN: { fn: ((x: number, z: number, y: number) => number) | null } = { fn: null };
 /** von: Mündung und Richtung im Augenblick des Auswurfs (Repetierer werfen erst beim Durchladen aus) */
-export function huelse(S: Stil, von: () => { p: V; d: V } | null) {
+export function huelse(S: Stil, von: () => { p: V; d: V } | null, nah = false) {
   if (!S.huelse) return;
   const [k, r, l] = MASS[S.huelse], H = huelsen[k]; huelsenNetz(k);
   if (H.l.length >= HMAX) H.l.shift();
-  const s: Hx = { p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), t: 0, delay: S.nach, r, l, ruht: false, von };
+  const s: Hx = { p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), t: 0, delay: S.nach, r, l, ruht: false, nah, von };
   (s as any).mx = S.mx; H.l.push(s);
 }
 function auswurf(s: Hx): boolean {
   const o = s.von!(); s.von = null; if (!o) return false;
+  if (s.nah && NAHBILD.auswurf) { const p = o.p.clone(), d = o.d.clone(); if (NAHBILD.auswurf(p, d)) { o.p = p; o.d = d; } }
   _r.crossVectors(o.d, UP).normalize(); _u.crossVectors(_r, o.d);
   s.p.copy(o.p).addScaledVector(o.d, 0.09 - (s as any).mx).addScaledVector(_r, 0.028).addScaledVector(_u, 0.012);      // Auswurf knapp vor dem Griff
   s.v.copy(_r).multiplyScalar(rand(2.4, 3.3)).addScaledVector(_u, rand(1.1, 1.8)).addScaledVector(o.d, rand(-0.5, 0.15));
@@ -485,7 +491,7 @@ export function updateSchuss(dt: number) {
   hitzeT += dt; wT -= dt; if (hitzeT > 0.18) hitze = Math.max(0, hitze - dt * 0.42);
   if (!BAND) return;
   PX.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, renderer.domElement.clientHeight || 900);
-  BAND.n = WENDEL.n = BILD.n = GLUTN.n = NAH.n = 0; nahT -= dt;
+  BAND.n = WENDEL.n = BILD.n = GLUTN.n = NAH.n = 0;
   // Bänder
   for (let k = baender.length - 1; k >= 0; k--) {
     const o = baender[k], frisch = o.t === 0; o.t += frisch ? 0.008 : dt;      // im Bild des Schusses schon das erste Stück zeigen (updateSchuss(0) aus shotFlush)
@@ -529,13 +535,16 @@ export function updateSchuss(dt: number) {
     else if (f.heiss) schreib(BAND, _t1, 0, _t2, 0, f.w, 3, u, 0, 1.6 * (0.25 + h), f.r, f.g * (0.25 + 0.75 * h), f.b * h * h);
     else schreib(BAND, _t1, 0, _t2, 0, f.w * (0.4 + 0.6 * h), 3, u, 0, 1.8 * h, f.r, f.g, f.b);
   }
-  // Leuchtbilder
+  // Leuchtbilder; im Körperbild steht die Mündung bei anderem Blickwinkel: Ort und Größe umrechnen
+  const nk = 1 / NAHBILD.k, um = NAHBILD.k !== 1 && NAH.n < NAH.max; if (um) { camera.updateMatrixWorld(); _nr.setFromMatrixColumn(camera.matrixWorld, 0); _nu.setFromMatrixColumn(camera.matrixWorld, 1); _nc.setFromMatrixPosition(camera.matrixWorld); }
   for (let k = bilder.length - 1; k >= 0; k--) {
     const o = bilder[k], u = o.t / o.life; if (u >= 1) { bilder.splice(k, 1); continue; }
     const s = o.s0 + (o.s1 - o.s0) * u;
     for (const I of o.nah && NAH.n < NAH.max ? [BILD, NAH] : [BILD]) {
       const n = I.n++, A = I.a, st = I === NAH ? o.i * 0.55 : o.i;
-      A.iPos.setXYZ(n, o.x, o.y, o.z); A.iAx.setXYZ(n, o.ax, o.ay, o.az); A.iS.setXYZ(n, s, s * o.hoch, o.rot); A.iCol.setXYZ(n, o.r, o.g, o.b); A.iP.setXYZW(n, o.art, u, o.sd, st);
+      if (I === NAH && um) { _np.set(o.x, o.y, o.z); const dx = _np.sub(_nc).dot(_nr) * (nk - 1), dy = _np.dot(_nu) * (nk - 1); A.iPos.setXYZ(n, o.x + _nr.x * dx + _nu.x * dy, o.y + _nr.y * dx + _nu.y * dy, o.z + _nr.z * dx + _nu.z * dy); A.iS.setXYZ(n, s * nk, s * o.hoch * nk, o.rot); }
+      else { A.iPos.setXYZ(n, o.x, o.y, o.z); A.iS.setXYZ(n, s, s * o.hoch, o.rot); }
+      A.iAx.setXYZ(n, o.ax, o.ay, o.az); A.iCol.setXYZ(n, o.r, o.g, o.b); A.iP.setXYZW(n, o.art, u, o.sd, st);
     }
     o.t += dt;      // erst zeichnen, dann altern: Auch bei wenigen Bildern je Sekunde ist das Feuer mindestens einmal voll zu sehen
   }
@@ -547,7 +556,7 @@ export function updateSchuss(dt: number) {
   // Hülsen
   for (const H of Object.values(huelsen)) {
     if (!H.m || (!H.l.length && !H.m.count)) continue;
-    let n = 0;
+    let n = 0, nn = 0; const N = H.n!; (H.m.material as THREE.MeshStandardMaterial).envMap = bodyPass.wasEnv;      // auf Planeten spiegelt sich deren Himmel (himmelslicht.ts)
     for (let k = H.l.length - 1; k >= 0; k--) {
       const s = H.l[k];
       if (s.von) { if ((s.delay -= dt) > 0) continue; if (!auswurf(s)) { H.l.splice(k, 1); continue; } }
@@ -563,15 +572,15 @@ export function updateSchuss(dt: number) {
         }
       }
       const kl = Math.min(1, (HLIEGT - s.t) * 2);
-      H.m.setMatrixAt(n++, _m.compose(s.p, s.q, _s.set(s.r * kl, s.l * kl, s.r * kl)));
+      _m.compose(s.p, s.q, _s.set(s.r * kl, s.l * kl, s.r * kl)); if (s.nah && s.t < 0.5 && nn < 12) N.setMatrixAt(nn++, _m); else H.m.setMatrixAt(n++, _m);
     }
-    if (nahT > 0) H.m.layers.enable(BODY_LAYER); else H.m.layers.disable(BODY_LAYER);      // eigene Hülsen fliegen näher am Auge vorbei, als das Hauptbild zeichnet
+    N.count = nn; N.instanceMatrix.needsUpdate = true;
     H.m.count = n; H.m.instanceMatrix.needsUpdate = true;
   }
 }
 export function clearSchuss() {
   baender = []; funken = []; bilder = []; flecken = []; hitze = 0;
-  for (const H of Object.values(huelsen)) { H.l = []; if (H.m) H.m.count = 0; }
+  for (const H of Object.values(huelsen)) { H.l = []; if (H.m) H.m.count = H.n!.count = 0; }
   if (BAND) for (const I of [BAND, WENDEL, BILD, GLUTN, NAH]) { I.n = 0; I.ende(); }
 }
 /** nur für Prüfskripte */

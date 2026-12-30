@@ -41,6 +41,45 @@ exportiert werden. Übernommen ist die **Methode**.
   Waffen der höchste Punkt des Modells (man schaut über das Zielfernrohr hinweg).
 - **Mündung**: Leuchtspur und Mündungsfeuer kommen in beiden Ansichten aus der Waffe der Figur (`avatarMuzzle`).
 
+## Eigene Haltung für Waffe und Arme (seit 30.12.2026)
+
+Bis dahin hielt die Figur die Waffe in der Ich-Sicht so wie in der Außensicht: klein am Bildrand, Nachladen mit den Bewegungen eines
+fremden Gewehrs. Für Modelle in `src/data/ichwaffen.ts` (`ICH_WAFFEN`, bisher nur die KA-68 als Muster) stellt `src/game/ichsicht.ts`
+beides selbst. Körper, Kleidung und Handschuhe bleiben die der Figur; Mitspieler und Außensicht sehen weiter deren Bewegungen. Ein Modell
+ohne Eintrag läuft über den alten Weg.
+
+- **Waffe im Raum der Kamera:** `ort`, `dreh`, `weite` (eigener Blickwinkel des Körperbilds), `lauf` (Sprint). Dazu Federn für Rückstoß
+  (`rueck`, mit langsamer Schulterfeder, die sich im Dauerfeuer aufbaut), Umsehen, Schritte und Landung (`gewicht`).
+- **Arme:** Rechts greift die Hand in den gerechneten Griff (`data/griffe.ts`), links in die `lagen`. Eine Lage nennt den Punkt der
+  Handfläche, die Richtung der Finger und wohin die Fläche zeigt, bezogen auf Waffe, Magazin, Hebel oder Kamera. Reicht der Arm nicht,
+  rückt die Schulter außerhalb des Bildes nach (`ichZurueck` stellt sie vor der nächsten Bewegung wieder her).
+- **Nachladen** (`laden`) und **Ansehen** (`ansehen`, Taste F): Schritte für Waffe, linke Hand, Magazin und Hebel in einer Zeit.
+  `klang` legt die vorhandenen Ladeklänge auf die Augenblicke, in denen die Hand zieht, einsetzt und durchlädt. Ansehen bricht bei
+  Schuss, Zielen, Nachladen, Sprint und zweitem F ab. Am Rover heißt F weiter „einsteigen“.
+- **Zwei Blickwinkel:** Körperbild und Hauptbild haben verschiedene. `ichMuendung` rechnet die Mündung für das Hauptbild um; was im
+  Körperbild liegt (Feuer an der Mündung, eigene Hülsen in der ersten halben Sekunde), bekommt den Ort über `NAHBILD` (`schussfx.ts`).
+
+### Licht auf Waffe und Armen
+
+- `core/himmelslicht.ts`: Umgebung aus Himmel und Boden des Planeten (unter Tage: Fels) statt des Weltraumnebels, nur im Körperbild.
+- `userData.nah` an einem Punktlicht (Deckenlampen der Mine): Näher als dieser Abstand wird es für das Körperbild nicht mehr heller.
+- `core/skelettnah.ts`: Die Minen liegen bei y = −60 000. Knochen in Weltkoordinaten sind dort nur auf 4 bis 8 mm genau, Hände wurden
+  zackig. Figuren in der Tiefe rechnen jetzt von dieser Höhe aus. Gilt für alle Figuren, auch Mitspieler.
+- Enge Ärmel: Innerhalb des Ärmels ist die Haut der Hände schmaler (`figur.ts` `engeHaut`), sonst käme sie bei stark gebeugtem
+  Handgelenk durch den Stoff.
+
+### Griffe rechnen
+
+Die Finger der linken Hand schließt `scripts/ichgriffe.js` (im Spiel ausführen, baut auf `scripts/grifftest.js` auf): Die Lage aus
+`ichwaffen.ts` rückt wenige mm an die Waffe, dann beugt sich jeder Finger, bis die Haut anliegt, einmal für die bloße Hand, einmal für
+den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ichgriffe-schreiben.mjs` macht daraus
+`src/data/ichgriffe.ts`. Vordere Griffe der Werkbank (Senkrechtgriff und andere) nehmen die Hand aus `data/griffe.ts`.
+
+### Neues Modell
+
+Eintrag in `ICH_WAFFEN` anlegen, Lagen stellen, Griffe rechnen, Zeiten von `laden` an die Klänge legen, dann alle Ausführungen und
+mindestens ein enges und ein dickes Kleidungsstück ansehen. Revolver, Unterhebler und Doppelflinte brauchen eigene Abläufe.
+
 ## Kleidung (seit 24.11.2026)
 
 Die Figur trägt jetzt, was der Pilot angelegt hat ([spielcharakter.md](spielcharakter.md)): In der Ich-Sicht sieht man Handschuhe, Ärmel,
@@ -58,5 +97,4 @@ Weste, Beine und Stiefel. Helm, Kopf und Haare hängen am Kopfknochen und versch
   Figur, und überstrahlten sie aus wenigen Zentimetern; die hellen Flecken wanderten mit jeder kleinen Bewegung (Flackern). Lichter mit
   `userData.noBody` beleuchten den Körper der Ich-Sicht nicht mehr (`engine.ts` `renderBody`); in der Mine bekommt er zwei eigene
   Lichter (`dungeon.ts` `bodyLamp`, `bodyFlash`; `engine.ts` `bodyOnly`).
-- **Hülsenauswurf** gibt es nur in der alten Ich-Sicht.
 - Tod in der Ich-Sicht: Die Figur wird ausgeblendet, die Kamera sinkt wie bisher.

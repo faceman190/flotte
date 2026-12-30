@@ -33,6 +33,9 @@ import { drawFootRing, drawPrompt, drawFootCross } from '../ui/footHud';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
 import { noteToss, bodyView, fpBody } from './avatar';
+import { ichKamera } from './ichsicht';
+import { himmelslicht } from '../core/himmelslicht';
+import { TIEF } from '../core/skelettnah';
 import { noteFoot } from './avatar';
 import { VIEW, STANCE, ACT, flinch, noteShot, readNetFlags, footPace, footBrake, footAccel, setIntent, makeAvatar, driveAvatar, avatarMuzzle, tpCamPos, resetTpCam, newRemoteFig, driveRemote, dropRemote, gearFromNet, figGear, type Avatar, type RemoteFig } from './avatar';
 import { TESTF } from './testflags';
@@ -47,7 +50,7 @@ import { TESTF } from './testflags';
 // Der Dungeon liegt weit unter der Welt (y = -60000), damit von der Oberfläche nichts ins Bild ragt.
 // =====================================================================================
 const EYE = () => (STANCE.crouch ? 1.08 : 1.62);                       // Augenhöhe (geduckt tiefer)
-const TS = 3.2, BASE = new THREE.Vector3(0, -60000, 0);
+const TS = 3.2, BASE = new THREE.Vector3(0, TIEF, 0);
 type Vec2 = [number, number];
 // kind 'wrack': Schiffswrack statt Bergwerk (Metallgänge, Notlicht, Ferrit-Bewuchs; betreten aus dem All, zurück ins Schiff).
 // kind 'archiv': Anlage der Erbauer (Kapitel 4): gebaut wie das Wrack, kaltes Licht, betreten von der Oberfläche und dorthin zurück.
@@ -1103,7 +1106,7 @@ export function enterDungeon(e: Entrance) {
   const TH = THEME[thKey] || THEME.fels;
   if (fog) { saved.fogC = fog.color.getHex(); saved.fogD = fog.density; fog.color.set(TH.fog); fog.density = 0.048; }
   pool = [];
-  for (let k = 0; k < 5; k++) { const l = new THREE.PointLight(TH.lamp, 0, 13, 1.6); group.add(l); pool.push(l); }
+  for (let k = 0; k < 5; k++) { const l = new THREE.PointLight(TH.lamp, 0, 13, 1.6); l.userData.nah = 3; group.add(l); pool.push(l); }
   const hell = gunWert()?.licht ?? 1;      // Waffenlicht (Werkbank)
   head = new THREE.SpotLight(0xe6eeff, 18 * hell, 38 * Math.sqrt(hell), 0.6, 0.55, 1.0); scene.add(head); scene.add(head.target);
   mflash = new THREE.PointLight(0xffb060, 0, 9, 1.6); scene.add(mflash);
@@ -1494,7 +1497,8 @@ export function updateDungeon(dt: number) {
 // Kamera, Stirnlampe und Waffe im Bild
 export function dungeonCamera() {
   camera.position.set(BASE.x + DUN.x, BASE.y + EYE() + DUN.bob - (DUN.dead > 0 ? (2.2 - DUN.dead) * 0.5 : 0), BASE.z + DUN.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(DUN.pitch + kickView(DUN.kick), DUN.yaw, 0); aimShake(camera.rotation);
+  camera.rotation.order = 'YXZ'; camera.rotation.set(DUN.pitch + kickView(DUN.kick), DUN.yaw, 0); aimShake(camera.rotation); if (!VIEW.tp) ichKamera(camera.rotation);
+  if (!VIEW.tp) himmelslicht(0x4a4f55, 0x1b1e22, 0x3a342d, 0, 0.9);      // Waffe und Arme spiegeln Fels statt Weltraumnebel
   if (VIEW.tp && me) {
     // Außensicht: über der rechten Schulter; hält Abstand zu Felswänden
     tpCamPos(_v, DUN.x, 0, DUN.z, DUN.yaw, DUN.pitch, (x, y, z) => free(x, z, 0.28) && y > 0.25 && y < 2.6);

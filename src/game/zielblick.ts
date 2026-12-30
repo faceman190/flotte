@@ -52,6 +52,8 @@ function plan(id: string | null): Plan | null {
     farbe: f.map(v => 0.12 + 0.88 * Math.sqrt(v / hell)) as [number, number, number] });
 }
 export const zielPlan = (id: string) => !!plan(id);
+/** Kimme und Korn oder Leuchtpunkt: keine Optik mit eigener Linse */
+export const zielOffen = (id: string) => !plan(id)?.o;
 /** Stand für Fadenkreuz, Maus und Streuung: k = Anteil Zielhaltung mit eigenem Visier (0..1), zoom = Vergrößerung der Optik (1: keine) */
 export const ZB = { k: 0, zoom: 1, offen: false };      // offen: Kimme und Korn ohne Leuchtpunkt
 /** Faktor für das Mausgefühl: durch eine starke Optik dreht dieselbe Handbewegung weniger */
@@ -86,10 +88,10 @@ export function zielLage(id: string | null, cam: THREE.Camera, aim: number, out:
   return out;
 }
 /** nach dem Setzen der Figur: Blickwinkel, Durchblick und Linse */
-export function zielBild(id: string | null, g: THREE.Object3D | null | undefined, cam: THREE.PerspectiveCamera, aim: number) {
+export function zielBild(id: string | null, g: THREE.Object3D | null | undefined, cam: THREE.PerspectiveCamera, aim: number, weit = cam.fov) {      // weit: Blickwinkel der Waffe ohne Zielen (ichsicht.ts: eigener)
   const p = plan(id); if (!p || !g || aim <= 0.001) return;
   ZB.k = aim; ZB.zoom = p.o?.zoom ?? 1; ZB.offen = !p.o && !p.pt;
-  const th = Math.tan(cam.fov * Math.PI / 360), tb = th + (Math.tan(p.fov * Math.PI / 360) - th) * aim;
+  const th = Math.tan(cam.fov * Math.PI / 360), tw = Math.tan(weit * Math.PI / 360), tb = tw + (Math.tan(p.fov * Math.PI / 360) - tw) * aim;
   bodyPass.fov = 2 * Math.atan(tb) * 180 / Math.PI;
   if (p.pt) { leuchtpunkt(p, p.pt, HW[id!].visier, g, cam, aim, tb); return; }
   if (p.loch && aim > 0.3) { g.updateWorldMatrix(true, false); const r = (HW[id!].loch?.[1] ?? LOCHKIMME.r) * Math.min(1, (aim - 0.3) / 0.6); hwDurchblick(_w.copy(g.localToWorld(_v.set(p.linse, 0, HW[id!].visier))).applyMatrix4(cam.matrixWorldInverse), r, r, 1, LOCHKIMME.tief, LOCHKIMME.tief); }

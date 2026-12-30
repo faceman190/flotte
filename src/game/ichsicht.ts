@@ -1,0 +1,257 @@
+import * as THREE from 'three';
+import { bodyPass } from '../core/engine';
+import { HW } from '../data/handwaffen';
+import { ICH_WAFFEN, type Bewegung, type HandLage, type IchWaffe, type LageSchritt } from '../data/ichwaffen';
+import { ICH_GRIFFE } from '../data/ichgriffe';
+import { GRIFFE } from '../data/griffe';
+import { hwLadeSchritte, hwSchrittTon } from './hwTon';
+import { NAHBILD } from './schussfx';
+import { zielLage, zielBild, zielPlan, zielOffen } from './zielblick';
+// @ts-ignore – reines JavaScript, ohne Typen
+import { solveArm } from './manny/WeaponLayer.js';
+
+// =====================================================================================
+// Eigene Ich-Sicht für Waffe und Arme (seit 30.12.2026, docs/ichsicht.md). Bis dahin hielt die Figur die Waffe in der Ich-Sicht so wie in der
+// Außensicht: klein am Bildrand, mit den Bewegungen eines fremden Gewehrs. Jetzt gilt für Waffen aus ICH_WAFFEN:
+//  1. Die Waffe bekommt ihren Platz vor der Kamera: Haltung, Zielen, Sprint, dazu Federn für Rückstoß, Umsehen, Schritte, Landung.
+//  2. Beide Arme der Figur greifen danach: rechts in den berechneten Griff (data/griffe.ts), links in die Lagen aus data/ichwaffen.ts.
+//     Kleidung und Handschuhe sind die getragenen; die Schultern rücken unsichtbar mit, wo der Arm nicht reicht.
+//  3. Nachladen und Ansehen sind Bewegungen aus Schritten: Waffe, linke Hand, Magazin und Spannhebel in einer Zeit.
+// Nur das eigene Bild: Mitspieler und Außensicht zeigen weiter die Bewegungen der Figur.
+// =====================================================================================
+type V3 = [number, number, number];
+const RAD = Math.PI / 180, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), weich = (x: number) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+export const ICH = { on: true, aktiv: false, id: '', schau: -1, test: null as null | { laden?: number; schau?: number; ruhig?: boolean } };      // schau: Zeit im Ansehen (s), −1 = nicht
+
+// ---------- Federn ----------
+/** gedämpfte Feder: f Schwingungen je Sekunde, d Dämpfung (1 = ohne Überschwingen) */
+class Feder {
+  x = 0; v = 0; constructor(public f: number, public d: number) {}
+  schritt(ziel: number, dt: number) { const w = this.f * 2 * Math.PI; for (let r = dt; r > 1e-6; r -= 1 / 240) { const h = Math.min(r, 1 / 240); this.v += (w * w * (ziel - this.x) - 2 * this.d * w * this.v) * h; this.x += this.v * h; } return this.x; }
+  aus() { this.x = this.v = 0; }
+}
+const F = {
+  zieh: [new Feder(3.4, 0.62), new Feder(3.4, 0.62)], dreh: [new Feder(2.6, 0.55), new Feder(2.6, 0.55), new Feder(2.4, 0.6)],      // Umsehen: Versatz x y, Drehung nick gier roll
+  stoss: [new Feder(4.2, 0.5), new Feder(4.2, 0.5), new Feder(4.3, 0.66)], kipp: [new Feder(4.1, 0.46), new Feder(3.9, 0.45), new Feder(4.3, 0.4)],      // Rückstoß und Stöße aus Bewegungen
+  schulter: new Feder(1.7, 0.9), fall: new Feder(2.6, 0.45), kopf: [new Feder(6, 0.5), new Feder(5, 0.45)],
+};
+const alle = [...F.zieh, ...F.dreh, ...F.stoss, ...F.kipp, F.schulter, F.fall, ...F.kopf];
+
+// ---------- Stand ----------
+const T = { dt: 0.016, tempo: 0, sprint: 0, vy: 0, luft: false, shots: -1, laden: -1, lade0: -1, schau0: -1, weg: 0, zeit: 0, yaw: 0, pitch: 0, neu: true, lauf: 0, gang: 0, zieh: 1, ziel: 0, reihe: 0, reiheT: 9 };
+/** je Bild vor der Haltung (mannyAvatar.ts): Zeit, Tempo, Schusszähler, Nachladen 0..1 oder −1 */
+export function ichTakt(dt: number, tempo: number, sprint: boolean, vy: number, luft: boolean, shots: number, laden: number) {
+  T.dt = dt; T.tempo += (tempo - T.tempo) * Math.min(1, dt * 9); T.sprint = sprint && tempo > 3.5 && !luft ? 1 : 0; T.zeit += dt; T.weg += tempo * dt;
+  if (T.luft && !luft) F.fall.v -= clamp(-T.vy, 0, 9) * 0.055; if (!T.luft && luft && vy > 1) F.fall.v -= 0.10; T.luft = luft; if (luft) T.vy = vy;
+  T.laden = laden; T.reiheT += dt;
+  if (T.shots >= 0 && shots > T.shots) schuss(); T.shots = shots;
+}
+const zufall = (a: number) => (Math.random() * 2 - 1) * a;
+let W: IchWaffe | null = null;
+function schuss() {
+  ICH.schau = -1; if (!W || !ICH.aktiv) return; const r = W.rueck, wert = HW[ICH.id]?.wert?.rueck ?? 1, z = T.ziel, h = (1 - 0.62 * z) * wert;
+  T.reihe = T.reiheT < 0.25 ? Math.min(8, T.reihe + 1) : 0; T.reiheT = 0; const an = 1 + (T.reihe ? 0 : 0.35);      // der erste Schuss trifft unvorbereitet, danach hält der Schütze dagegen
+  F.stoss[2].v += r.zurueck * (1 - 0.45 * z) * wert * an * (0.92 + Math.random() * 0.16); F.stoss[1].v += r.heben * h; F.stoss[0].v += zufall(0.03) * h;
+  F.kipp[0].v += r.hoch * h * an * (0.85 + Math.random() * 0.3); F.kipp[1].v += zufall(r.seite) * h - r.seite * 0.25 * h; F.kipp[2].v += (Math.random() < 0.72 ? -1 : 1) * r.roll * (0.6 + Math.random() * 0.4) * h;
+  F.schulter.v += 0.075 * h; F.kopf[1].v += zufall(9) * wert * (1 - 0.4 * z);
+}
+/** für das eigene Bild geeignet? id: Kennung der Waffe (ka68, ka68_g …) */
+export const ichKann = (id: string | null): boolean => ICH.on && !!id && !!HW[id] && !!ICH_WAFFEN[HW[id].modell];
+/** Waffe ansehen (Taste F); false: geht gerade nicht. Schießen, Zielen, Nachladen und Sprinten brechen ab. */
+export function ichAnsehen(): boolean { if (!ICH.aktiv || !W || T.laden >= 0 || T.ziel > 0.05) return false; ICH.schau = ICH.schau >= 0 ? -1 : 0; T.schau0 = -1; return true; }
+/** Zeiten der Ladeklänge, passend zur Bewegung der Hand; null: wie in der Klangtabelle */
+export const ichKlang = (id: string): number[] | null => (ICH.aktiv && ICH.id === id && W ? W.klang : null);
+
+// ---------- Schritte ----------
+/** weiche Kurve durch die Schritte (kubisch, ohne über ruhende Stellen hinauszuschießen) */
+function kurve(k: number[][], t: number, out: number[]) {
+  const n = k[0].length - 1; let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++;
+  const a = k[i], b = k[i + 1] || a, p = k[i - 1] || a, c = k[i + 2] || b, h = Math.max(1e-6, b[0] - a[0]), u = clamp((t - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+  for (let j = 1; j <= n; j++) {
+    const s0 = (a[j] - p[j]) / Math.max(1e-6, a[0] - p[0]), s1 = (b[j] - a[j]) / h, s2 = (c[j] - b[j]) / Math.max(1e-6, c[0] - b[0]);
+    const m = (x: number, y: number) => (x * y <= 0 ? 0 : 2 * x * y / (x + y)), ma = i ? m(s0, s1) : 0, mb = c !== b ? m(s1, s2) : 0;
+    out[j - 1] = (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * h * ma + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * h * mb;
+  }
+  return out;
+}
+
+// ---------- Rechnen ----------
+const EINS = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4();
+const BASIS = new THREE.Matrix4().set(0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 1);      // Raum der Waffe → Kameraraum
+const wCam = new THREE.Matrix4(), mWelt = new THREE.Matrix4(), mMag = new THREE.Matrix4(), mHeb = new THREE.Matrix4(), lage = new THREE.Vector3(), MUZ = { p: new THREE.Vector3(), t: -1 };
+const _a6 = [0, 0, 0, 0, 0, 0], _b6 = [0, 0, 0, 0, 0, 0], _k2 = [0, 0];
+const drehung = (nick: number, gier: number, roll: number, out: THREE.Quaternion) => out.setFromEuler(_e.set(nick * RAD, gier * RAD, roll * RAD, 'YXZ'));
+/** Handlage → Ort und Drehung des Handgelenks im Bezugsraum. Finger entlang +x der linken Hand, Handfläche +y; bei = Mitte der Handfläche */
+const HANDFLAECHE = new THREE.Vector3(0.072, 0.020, 0);
+export function handMatrix(L: HandLage, out: THREE.Matrix4): THREE.Matrix4 {
+  const x = _v.fromArray(L.finger).normalize(), y = _w.fromArray(L.flaeche); y.addScaledVector(x, -y.dot(x)).normalize(); const z = _p.crossVectors(x, y);
+  out.makeBasis(x, y, z); const o = _p.copy(HANDFLAECHE).applyMatrix4(out); return out.setPosition(L.bei[0] - o.x, L.bei[1] - o.y, L.bei[2] - o.z);
+}
+interface Griffe { [lage: string]: { m: THREE.Matrix4; a: number[] } }
+let griffe: Griffe = {}, griffKey = '';
+const OFFEN = [0.1, -0.1, 0.1, 0.1, 0, 0.35, 0.45, 0.25, 0, 0.42, 0.5, 0.3, 0, 0.48, 0.55, 0.3, 0, 0.5, 0.6, 0.3];      // lockere Hand auf dem Weg
+/** Griffe der linken Hand für diese Waffe und Haut (0 bloß, 1 Handschuh) */
+function griffeFuer(id: string, w: IchWaffe, haut: number) {
+  const key = id + haut; if (key === griffKey) return griffe; griffKey = key; griffe = {};
+  const G = ICH_GRIFFE[HW[id].modell] || {}, eigen = HW[id].griffe ?? id, m = magArt(id);
+  // Vordergriff, Werfer oder Zweibein unter dem Lauf: dafür gibt es schon gerechnete Griffe (data/griffe.ts). Trommel und Kurzmagazin: eigene Lage, wenn es sie gibt.
+  for (const n in w.lagen) { const d = n === 'vorn' && eigen !== w.grund ? GRIFFE[eigen]?.[haut]?.[0] : ((n === 'mag' && G['mag_' + m]) || G[n])?.[haut]; griffe[n] = d ? { m: new THREE.Matrix4().compose(_p.fromArray(d, 0), _q.fromArray(d, 3).normalize(), EINS), a: d.slice(7, 27) } : { m: handMatrix((n === 'mag' && w.lagen['mag_' + m]) || w.lagen[n], new THREE.Matrix4()), a: OFFEN }; }
+  return griffe;
+}
+/** Art des Magazins an dieser Ausführung: '' normal, sonst kurz, lang oder trommel */
+export const magArt = (id: string) => ['magazin_kurz', 'magazin_lang', 'trommel'].find(n => HW[id].ohne.indexOf(n) < 0)?.replace('magazin_', '') ?? '';
+/** Griffe neu lesen (Prüfskripte) */
+export const ichNeu = () => { griffKey = ''; teile = null; };
+
+// Magazin und Spannhebel des Modells: Lage im Raum der Waffe
+interface Teil { o: THREE.Object3D; ruhe: THREE.Matrix4; vor: THREE.Matrix4; inv: THREE.Matrix4 }
+let teile: { g: THREE.Object3D; mag: Teil | null; heb: Teil[]; warm: boolean } | null = null;
+const MAGAZINE = ['magazin', 'magazin_lang', 'magazin_kurz', 'trommel'], hellMat = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>();
+function teileVon(g: THREE.Object3D) {
+  if (teile?.g === g) return teile;
+  const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), T_ = (n: string): Teil | null => { const o = g.getObjectByName(n); if (!o || !o.parent) return null; const vor = new THREE.Matrix4().multiplyMatrices(gi, o.parent.matrixWorld); return { o, ruhe: new THREE.Matrix4().compose(o.position, o.quaternion, o.scale), vor, inv: vor.clone().invert() }; };
+  g.updateWorldMatrix(true, true); gi.copy(g.matrixWorld).invert();
+  const hu = g.getObjectByName('huelse'); if (hu) hu.visible = false;      // die Hülse aus dem Schussclip: ausgeworfene Hülsen fliegen in schussfx.ts und bleiben liegen
+  // Der Schatten des Magazinschachts ist ins Magazin eingebacken; einzeln in der Hand wäre dessen oberes Ende schwarz
+  for (const n of MAGAZINE) g.getObjectByName(n)?.traverse((o: any) => { if (o.material?.aoMap && o.material.aoMapIntensity > 0.5) { let m = hellMat.get(o.material); if (!m) { m = o.material.clone() as THREE.MeshStandardMaterial; m.aoMapIntensity = 0.25; hellMat.set(o.material, m); } o.material = m; } });
+  return (teile = { g, mag: MAGAZINE.map(T_).find(t => t?.o.visible) || null, heb: ['spannhebel', 'verschluss'].map(T_).filter(Boolean) as Teil[], warm: false });
+}
+const setze = (t: Teil, m: THREE.Matrix4 | null) => { if (m) _m.multiplyMatrices(t.inv, m).multiply(t.vor).multiply(t.ruhe); else _m.copy(t.ruhe); _m.decompose(t.o.position, t.o.quaternion, t.o.scale); };
+
+// Knochen, die nur in diesem Bild verschoben sind
+const alt: { b: THREE.Object3D; p: THREE.Vector3 }[] = [];
+/** vor der nächsten Haltung: Schultern zurück an ihren Platz */
+export function ichZurueck() { for (const a of alt) a.b.position.copy(a.p); alt.length = 0; if (!ICH.aktiv) NAHBILD.k = 1; }
+
+const SCHULTER = { r: new THREE.Vector3(0.185, -0.205, 0.03), l: new THREE.Vector3(-0.185, -0.215, 0.0) }, ELLBOGEN = { r: new THREE.Vector3(0.30, -0.46, 0.02), l: new THREE.Vector3(-0.25, -0.50, -0.16) };
+const _s = new THREE.Vector3(), _z = new THREE.Vector3(), _pol = new THREE.Vector3();
+/** Arm im Kameraraum: Hand nach h (Matrix im Kameraraum), Schulter und Ellbogen auf ihrer Seite */
+function arm(seite: 'l' | 'r', ik: any, h: THREE.Matrix4, cam: THREE.Camera) {
+  const ua = ik.thigh as THREE.Object3D, la = ik.calf as THREE.Object3D, hd = ik.foot as THREE.Object3D, l1 = la.position.length(), l2 = hd.position.length();
+  h.decompose(_z, _q, _v); const S = _s.copy(SCHULTER[seite]), d = _w.subVectors(_z, S), weit = d.length(), max = (l1 + l2) * 0.93;
+  if (weit > max) S.addScaledVector(d, (weit - max) / weit);
+  _pol.copy(ELLBOGEN[seite]).sub(S).transformDirection(cam.matrixWorld);
+  alt.push({ b: ua, p: ua.position.clone() }); ua.parent!.updateWorldMatrix(true, false); ua.position.copy(ua.parent!.worldToLocal(S.applyMatrix4(cam.matrixWorld))); ua.updateMatrixWorld(true);
+  const rot = cam.getWorldQuaternion(_r).multiply(_q).clone(); solveArm(ua, la, hd, _z.applyMatrix4(cam.matrixWorld).clone(), rot, _pol.clone());
+}
+const linksA = new Array(20).fill(0), hA = new THREE.Matrix4(), hB = new THREE.Matrix4(), hE = new THREE.Matrix4(), pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
+/** linke Hand zur Zeit t: Matrix im Kameraraum, Winkel der Finger in linksA */
+function handZeit(w: IchWaffe, G: Griffe, B: Bewegung | null, t: number, ruhe: string) {
+  const in_ = (n: string, out: THREE.Matrix4) => { const L = w.lagen[n], g = G[n]; if (L.an === 'kamera') return out.copy(g.m); out.copy(wCam); if (L.an === 'magazin') out.multiply(mMag); else if (L.an === 'hebel') out.multiply(mHeb); return out.multiply(g.m); };
+  if (!B) { for (let i = 0; i < 20; i++) linksA[i] = G[ruhe].a[i]; return in_(ruhe, hE); }
+  const k = B.hand, name = (n: string) => (n === 'vorn' ? ruhe : n); let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++; const a = k[i], b = k[i + 1], na = name(a[1]), nb = name(b[1]), roh = clamp((t - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1), u = weich(roh);
+  in_(na, hA); if (na === nb) { for (let j = 0; j < 20; j++) linksA[j] = G[na].a[j]; return hE.copy(hA); }
+  in_(nb, hB); hA.decompose(pA, qA, _v); hB.decompose(pB, qB, _v); pA.lerp(pB, u); if (b[2]) pA.addScaledVector(_v.fromArray(b[2]), Math.sin(Math.PI * u)); qA.slerp(qB, weich(roh * 1.12));
+  // Finger: zuerst öffnen, unterwegs locker, kurz vor dem Ziel schließen
+  const los = weich(roh / 0.28), zu = weich((roh - 0.66) / 0.34); for (let j = 0; j < 20; j++) { const x = G[na].a[j] + (OFFEN[j] - G[na].a[j]) * los; linksA[j] = x + (G[nb].a[j] - x) * zu; }
+  return hE.compose(pA, qA, EINS);
+}
+const _wurf = new THREE.Matrix4();
+
+/** Umsehen, Schritte und Atem auf die Federn; Ergebnis steht in F */
+function bewegen(cam: THREE.Camera, w: IchWaffe) {
+  const dt = Math.max(1e-4, T.dt); cam.getWorldDirection(_v); const yaw = Math.atan2(-_v.x, -_v.z), pitch = Math.asin(clamp(_v.y, -1, 1));
+  if (T.neu) { T.yaw = yaw; T.pitch = pitch; T.neu = false; for (const f of alle) f.aus(); }
+  let dy = yaw - T.yaw; dy -= Math.round(dy / (2 * Math.PI)) * 2 * Math.PI; const dp = pitch - T.pitch; T.yaw = yaw; T.pitch = pitch;
+  const vy = clamp(dy / dt, -7, 7), vp = clamp(dp / dt, -6, 6), g = w.gewicht;
+  F.zieh[0].schritt(vy * 0.0042 * g, dt); F.zieh[1].schritt(-vp * 0.0036 * g, dt);
+  F.dreh[0].schritt(-vp * 1.25 * g, dt); F.dreh[1].schritt(-vy * 1.45 * g, dt); F.dreh[2].schritt(vy * 1.5 * g, dt);
+  for (const f of F.stoss) f.schritt(0, dt); for (const f of F.kipp) f.schritt(0, dt); F.schulter.schritt(0, dt); F.fall.schritt(0, dt); for (const f of F.kopf) f.schritt(0, dt);
+  if (ICH.test?.ruhig) for (const f of alle) f.aus();
+}
+
+/**
+ * Waffe und Arme für dieses Bild. cam: Kamera, steht schon; WL: Waffenschicht der Figur (manny/WeaponLayer.js); g: Waffenmodell; ziel 0..1;
+ * wurf: Anteil, zu dem die linke Hand der Bewegung der Figur folgt (Granate). Der Körper sitzt schon am Kopf.
+ */
+export function ichSetzen(cam: THREE.PerspectiveCamera, WL: any, g: THREE.Object3D, id: string, ziel: number, wurf: number): boolean {
+  const w = ICH_WAFFEN[HW[id].modell]; if (!WL?.ikL || !WL.ikR || !WL.griffR.d) return false;
+  if (ICH.id !== id || W !== w) { ICH.id = id; W = w; T.neu = true; T.zieh = 0; ICH.schau = -1; teile = null; }
+  ICH.aktiv = true; const dt = T.dt; cam.updateMatrixWorld(); bewegen(cam, w);
+  // ---- Anteile
+  T.ziel = ziel; T.zieh = Math.min(1, T.zieh + dt / 0.42);
+  const lad = ICH.test?.laden ?? T.laden, laedt = lad >= 0;
+  if (ICH.test?.schau !== undefined) ICH.schau = ICH.test.schau * w.ansehen.dauer; else if (ICH.schau >= 0) { ICH.schau += dt; if (ICH.schau >= w.ansehen.dauer || laedt || ziel > 0.02 || T.sprint) ICH.schau = -1; }
+  const sch = ICH.schau >= 0 ? ICH.schau / w.ansehen.dauer : -1;
+  const rennt = T.sprint && !laedt && sch < 0 && ziel < 0.05 && T.reiheT > 0.35 && wurf < 0.05 ? 1 : 0; T.lauf += (rennt - T.lauf) * (1 - Math.exp(-dt * (rennt ? 7 : 12)));
+  const la = weich(T.lauf), zk = ziel;
+  // ---- Bewegung aus Schritten
+  const B = laedt ? w.laden : sch >= 0 ? w.ansehen : null, t = laedt ? lad : sch; mMag.identity(); mHeb.makeTranslation(w.hebel.ort[0], w.hebel.ort[1], w.hebel.ort[2]);
+  // wurde das Ansehen abgebrochen, klingt die Lage weich aus
+  if (B) kurve(B.waffe, t, _a6); else _a6.fill(0);
+  if (B) { AUS.t = 0; for (let i = 0; i < 6; i++) AUS.v[i] = _a6[i]; } else if (AUS.t < 1) { AUS.t = Math.min(1, AUS.t + dt / 0.22); const k = 1 - weich(AUS.t); for (let i = 0; i < 6; i++) _a6[i] = AUS.v[i] * k; }
+  const P = teileVon(g); let zug = 0, sicht = true;
+  if (B?.magazin) { kurve(B.magazin, t, _b6); magMatrix(_b6, P.mag, mMag); if (B.weg) for (const [a, b] of B.weg) if (t > a && t < b) sicht = false; }
+  if (B?.hebel) { kurve(B.hebel, t, _k2); zug = clamp(_k2[0], 0, 1) * w.hebel.weg; mHeb.setPosition(w.hebel.ort[0] - zug, w.hebel.ort[1], w.hebel.ort[2]); }
+  if (B?.stoss) { const v = laedt ? T.lade0 : T.schau0; for (const s of B.stoss) if (s[0] > v && s[0] <= t && v >= 0) { for (let i = 0; i < 3; i++) { F.stoss[i].v += s[1 + i]; F.kipp[i].v += s[4 + i]; } } }
+  if (sch >= 0 && T.schau0 >= 0 && w.ansehen.klang) for (const [z, i] of w.ansehen.klang) if (z > T.schau0 && z <= sch) { const s = hwLadeSchritte('waffe_' + id)?.[i]; if (s) hwSchrittTon(s); }
+  if (B?.kamera) { kurve(B.kamera, t, _k2); KOPF.x = _k2[0]; KOPF.z = _k2[1]; } else { const k = Math.exp(-dt * 9); KOPF.x *= k; KOPF.z *= k; }
+  T.lade0 = laedt ? lad : -1; T.schau0 = sch;
+  // ---- Schritte und Atem (Acht: seitlich ein Bogen je Doppelschritt, auf und ab zwei)
+  const gk = clamp(T.tempo / 4.2, 0, 1.25) * (T.luft ? 0.2 : 1); T.gang += (gk - T.gang) * Math.min(1, dt * 8);
+  const ph = T.weg * (la > 0.5 ? 1.9 : 2.35), gg = T.gang * (1 - 0.86 * zk) * (1 + 1.5 * la), at = (1 - 0.8 * zk) * (1 - 0.7 * Math.min(1, T.gang)), z = T.zeit, still = ICH.test?.ruhig ? 0 : 1;
+  const bx = still * (Math.sin(ph) * 0.0058 * gg + Math.sin(z * 0.85) * 0.0011 * at), by = still * (-Math.abs(Math.cos(ph)) * 0.0076 * gg + 0.0038 * gg + Math.sin(z * 1.7) * 0.0019 * at), bn = still * (Math.sin(ph * 2 + 0.6) * 0.42 * gg + Math.sin(z * 1.7 - 0.5) * 0.22 * at), bg = still * Math.cos(ph) * 0.55 * gg, br = still * (Math.sin(ph + 0.4) * 1.15 * gg + Math.sin(z * 0.85) * 0.25 * at);
+  // ---- Lage der Waffe: Haltung → Sprint → Zielen
+  const hx = w.ort[0] + w.lauf.ort[0] * la + _a6[0], hy = w.ort[1] + w.lauf.ort[1] * la + _a6[1], hz = w.ort[2] + w.lauf.ort[2] * la + _a6[2];
+  const hn = w.dreh[0] + w.lauf.dreh[0] * la + _a6[3], hg = w.dreh[1] + w.lauf.dreh[1] * la + _a6[4], hr = w.dreh[2] + w.lauf.dreh[2] * la + _a6[5];
+  const auf = 1 - weich(T.zieh), schw = 1 - 0.78 * zk, optik = zk > 0.001 && !zielOffen(id) ? zk : 0, kip = 1 - 0.75 * zk, kipO = kip * (1 - optik);
+  const px = hx + bx + F.zieh[0].x * schw + F.stoss[0].x, py = hy + by + F.zieh[1].x * schw + F.fall.x + F.stoss[1].x * (1 - optik) - auf * 0.26, pz = hz + F.stoss[2].x + F.schulter.x + auf * 0.05;
+  const nick = hn + bn + F.dreh[0].x * schw + F.kipp[0].x + F.schulter.x * 160 + F.fall.x * 60 - auf * 38, gier = hg + bg + F.dreh[1].x * schw + F.kipp[1].x + auf * 16, roll = hr + br + F.dreh[2].x * schw + F.kipp[2].x + auf * 14;
+  lageMatrix(px, py, pz, nick, gier, roll, wCam);
+  const L = zk > 0.001 && zielPlan(id) ? zielLage(id, cam, 1, lage) : null;
+  if (L) {      // Zielen: Visierlinie auf die Blickachse; Federn wirken schwächer weiter, durch eine Optik fast nur nach hinten
+    const vis = HW[id].visier, zr = zielOffen(id) ? w.zurueck : 0;
+    // Drehpunkt am Auge, damit Kimme und Korn beim Rückstoß zusammenbleiben und nur das Korn wandert
+    drehung((bn * 0.12 + F.dreh[0].x * 0.10 + F.kipp[0].x * 0.36) * (1 - optik), (bg * 0.12 + F.dreh[1].x * 0.10 + F.kipp[1].x * 0.34) * (1 - optik), br * 0.2 + F.dreh[2].x * 0.35 + F.kipp[2].x * (optik ? 0.2 : 0.55), _q);
+    _m.compose(_p.set(L.x, L.y, 0), _q, EINS); _n.copy(BASIS).setPosition(0, -vis, L.z - zr + F.stoss[2].x * 0.9); _m.multiply(_n);
+    wCam.decompose(pA, qA, _v); _m.decompose(pB, qB, _v); const u = weich(zk); pA.lerp(pB, u); pA.y -= Math.sin(Math.PI * u) * 0.012; qA.slerp(qB, u); drehung(0, 0, -Math.sin(Math.PI * u) * 3.5, _q); qA.premultiply(_q);
+    wCam.compose(pA, qA, EINS);
+  }
+  mWelt.multiplyMatrices(cam.matrixWorld, wCam);
+  // ---- Teile der Waffe
+  if (P.mag) { if (B?.magazin) { setze(P.mag, mMag); P.mag.o.visible = sicht; P.warm = true; } }
+  if (B?.hebel) { for (const h of P.heb) setze(h, _n.makeTranslation(-zug, 0, 0)); P.warm = true; }
+  if (!B && P.warm) { P.warm = false; if (P.mag) { setze(P.mag, null); P.mag.o.visible = true; } for (const h of P.heb) setze(h, null); }
+  // ---- rechter Arm: Hand in ihren Griff, die Waffe hängt an ihr
+  const GR = WL.griffR; _n.compose(_p.copy(GR.pos), _q.copy(GR.rot), EINS); arm('r', WL.ikR, hE.multiplyMatrices(wCam, _n), cam);
+  const wr = WL.wr as THREE.Object3D; _n.invert().decompose(wr.position, wr.quaternion, _v); wr.updateMatrixWorld(true); GR.finger_(1, sch >= 0 || laedt || la > 0.3 ? 0 : WL.abzug);
+  // ---- linker Arm
+  const G = griffeFuer(id, w, WL.haut), h = handZeit(w, G, B, t, 'vorn'), GL = WL.griffL;
+  if (wurf > 0.001) { const hd = WL.ikL.foot as THREE.Object3D; _wurf.copy(cam.matrixWorld).invert().multiply(hd.matrixWorld); h.decompose(pA, qA, _v); _wurf.decompose(pB, qB, _v); h.compose(pA.lerp(pB, wurf), qA.slerp(qB, wurf), EINS); }
+  arm('l', WL.ikL, h, cam); fingerL(GL, 1 - wurf);
+  for (const a of WL.arms) a.apply(1);
+  MUZ.p.fromArray(HW[id].muendung).applyMatrix4(wCam); MUZ.t = T.zeit;
+  // ---- Blickwinkel: Waffe und Arme mit eigener Brennweite, beim Zielen enger
+  bodyPass.fov = w.weite; if (L) zielBild(id, g, cam, zk, w.weite);
+  NAHBILD.k = ichWeite(cam); NAHBILD.auswurf = auswurf;
+  return true;
+}
+const AUS = { t: 1, v: [0, 0, 0, 0, 0, 0] }, KOPF = { x: 0, z: 0 };
+const DREHPUNKT = new THREE.Vector3(0.06, 0.03, 0);      // um diesen Punkt der Waffe dreht sie sich (Kameraraum: hinter dem Griff, Höhe des Schafts)
+function lageMatrix(x: number, y: number, z: number, nick: number, gier: number, roll: number, out: THREE.Matrix4) {
+  DREHPUNKT.set(0, 0.06, 0.02); drehung(nick, gier, roll, _q); out.compose(_p.set(x, y, z).add(DREHPUNKT), _q, EINS); _m.copy(BASIS).setPosition(-DREHPUNKT.x, -DREHPUNKT.y, -DREHPUNKT.z); return out.multiply(_m);
+}
+/** Magazin: Versatz und Drehung um die Mitte seiner Oberkante, im Raum der Waffe */
+function magMatrix(v: number[], t: Teil | null, out: THREE.Matrix4) {
+  const c = _w.set(0.12, 0, 0.04); _q.setFromEuler(_e.set(v[5] * RAD, v[3] * RAD, v[4] * RAD, 'ZYX')); out.compose(_p.set(v[0], v[1], v[2]).add(c), _q, EINS); return out.multiply(_m.makeTranslation(-c.x, -c.y, -c.z));
+}
+const _fq = new THREE.Quaternion();
+function fingerL(G: any, w: number) {
+  if (w < 0.001) return; const b = G.ichBasis || (G.ichBasis = G.haltung(null));
+  G.still.forEach((S: any, i: number) => S.b.quaternion.slerp(b.still[i], w));
+  G.finger.forEach((f: any, i: number) => { for (let j = 0; j < 3; j++) f.b[j].quaternion.slerp(G.gelenk(i, j, b, linksA, i * 4, _fq), w); });
+  G.hand.updateMatrixWorld(true);
+}
+/** nach dem Setzen der Kameradrehung: Kopf geht bei Schuss, Nachladen und Ansehen leicht mit (nicht bei der Bildmitte während des Zielens) */
+export function ichKamera(r: { x: number; z: number }) {
+  if (!ICH.on || (!ICH.aktiv && Math.abs(KOPF.x) + Math.abs(KOPF.z) < 0.01)) return;
+  r.z += (F.kopf[1].x * 0.12 + KOPF.z + F.dreh[2].x * 0.05) * RAD;
+}
+/** Mündung in Weltkoordinaten, so versetzt, dass sie im Hauptbild (weiterer Blickwinkel) an derselben Stelle steht wie im Körperbild; false: keine */
+export function ichMuendung(cam: THREE.PerspectiveCamera, out: THREE.Vector3): boolean {
+  if (!ICH.aktiv && T.zeit - MUZ.t > 0.1) return false; out.copy(MUZ.p); const k = ichWeite(cam); out.x *= k; out.y *= k; cam.updateMatrixWorld(); out.applyMatrix4(cam.matrixWorld); return true;
+}
+/** Mündung und Laufrichtung in Weltkoordinaten, wie sie im Körperbild stehen (für ausgeworfene Hülsen) */
+function auswurf(p: THREE.Vector3, d: THREE.Vector3) { if (!ICH.aktiv || !W) return false; p.fromArray(HW[ICH.id].muendung).applyMatrix4(mWelt); d.set(1, 0, 0).transformDirection(mWelt); return true; }
+/** Verhältnis der Blickwinkel Hauptbild zu Körperbild (1: gleich) */
+export const ichWeite = (cam: THREE.PerspectiveCamera) => { const f = bodyPass.fov || bodyPass.wasFov; return f > 0 ? Math.tan(cam.fov * RAD / 2) / Math.tan(f * RAD / 2) : 1; };

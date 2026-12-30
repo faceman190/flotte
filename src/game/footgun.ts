@@ -7,6 +7,7 @@ import { LYRA_ITEM, lyraGunReady } from './lyraGuns';
 import { P } from './state';
 import { HW, HW_NEU, type HwWaffe } from '../data/handwaffen';
 import { zielRuhe } from './zielblick';
+import { ichKlang } from './ichsicht';
 import { hwLaden, hwStill, hwLadeSchritte, hwSchrittTon, type Schritt } from './hwTon';
 import { muniFuer } from '../data/munition';
 import { MUN_40, geladen, munLaden, munRest, munZahl, setGeladen } from './munition';
@@ -104,6 +105,7 @@ export function gunReload() {
   gunSync();
   if (!GUN.max || GUN.weg || GUN.reload > 0 || GUN.mag >= GUN.max || !gunVorrat()) return;
   GUN.reload = GUN.reloadT; GUN.part = 0; hwStill(); schritte = GUN.werfer ? null : hwLadeSchritte(GUN.id);
+  const ik = schritte && ichKlang(GUN.id.slice(6)); if (ik) schritte = schritte!.map((s, i) => { const n = [...s] as Schritt; n[1] = ik[i] ?? s[1]; return n; });      // Ich-Sicht: Klänge im Takt der Hand (ichwaffen.ts)
   if (GUN.werfer) sfx('gw_lade_a0', 0.4, 1.25, () => sfx('gear', 0.25, 1.6));
   else if (!GUN.kind && !schritte) sfx('gear', 0.25, 1.6, () => snd(260, 0.08, 'triangle', 0.03, -60));
 }

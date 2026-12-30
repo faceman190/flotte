@@ -165,6 +165,39 @@ function maske(n: Netz, src: string): Uint8Array {
   return t;
 }
 
+// ---------- Haut im Ärmel ----------
+// Enge Ärmel liegen direkt auf der Haut. Beugt sich das Handgelenk stark (Nachladen, Ich-Sicht), käme sie durch den Stoff. Deshalb wird die Haut
+// der Hände innerhalb des Ärmels schmaler; am Saum hat sie ihre volle Breite, so bleibt der Ärmel auch von vorn gefüllt.
+// Gemessen wird ab dem Drehgelenk im Unterarm, das auch das Handmodell hat (etwa 9 cm vor dem Handgelenk), positiv zur Hand hin.
+const ARM_RE = /^(hand|lowerarm|wrist)_/, ARM_DREH = 'lowerarm_twist_01_', SAUM = new WeakMap<Netz, number>(), ENG = new WeakMap<Netz, Map<string, THREE.BufferAttribute>>();
+/** Wie weit der linke Ärmel eines Kleidungsstücks rundum mindestens reicht (m ab ARM_DREH, -1 = kein Ärmel) */
+function saum(n: Netz) {
+  let e = SAUM.get(n); if (e !== undefined) return e;
+  e = -1; const li = n.bones.indexOf(ARM_DREH + 'l');
+  if (li >= 0) {
+    const M = n.inv[li], po = n.geo.attributes.position as THREE.BufferAttribute, si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, p = new THREE.Vector3(), weit = new Array(12).fill(-1), an = n.bones.map(b => ARM_RE.test(b) && b.endsWith('_l'));
+    for (let v = 0; v < po.count; v++) {
+      let w = 0; for (let k = 0; k < 4; k++) if (an[si.getComponent(v, k)]) w += sw.getComponent(v, k);
+      if (w < 0.6) continue;
+      p.fromBufferAttribute(po, v).applyMatrix4(M); const k = Math.floor((Math.atan2(p.z, p.y) / Math.PI + 1) * 5.999); weit[k] = Math.max(weit[k], p.x);
+    }
+    e = Math.min(...weit);
+  }
+  SAUM.set(n, e); return e;
+}
+function engeHaut(n: Netz, bis: number): THREE.BufferAttribute {
+  const key = bis.toFixed(3); let je = ENG.get(n); if (!je) ENG.set(n, je = new Map()); let a = je.get(key); if (a) return a;
+  const po = n.geo.attributes.position as THREE.BufferAttribute, si = n.geo.attributes.skinIndex, sw = n.geo.attributes.skinWeight, p = new THREE.Vector3(), arr = new Float32Array(po.count * 3);
+  const inv = ['l', 'r'].map(s => n.inv[n.bones.indexOf(ARM_DREH + s)]), zur = inv.map(m => m.clone().invert()), seite = n.bones.map(b => (b.endsWith('_l') ? 0 : 1));
+  for (let v = 0; v < po.count; v++) {
+    let s = 0, g = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > g) { g = w; s = seite[si.getComponent(v, k)]; } }
+    p.fromBufferAttribute(po, v).applyMatrix4(inv[s]);
+    const u = Math.max(0, Math.min(1, (bis - 0.002 - (s ? -p.x : p.x)) / 0.014)), f = 1 - 0.26 * u * u * (3 - 2 * u);
+    p.y *= f; p.z *= f; p.applyMatrix4(zur[s]).toArray(arr, v * 3);
+  }
+  a = new THREE.BufferAttribute(arr, 3); je.set(key, a); return a;
+}
+
 // ---------- Hände ----------
 // Gelenke „<name>_half_<seite>“ der Hände gibt es im Skelett nicht: Sie sitzen auf dem Gelenk gleichen Namens und drehen die Hälfte seiner
 // Beugung mit. So bleiben Knöchel und Fingerglieder beim Greifen rund, statt innen einzufallen.
@@ -380,11 +413,14 @@ export class Figur {
   private maskieren(an: Set<Platz>, ids: string[]) {
     const zu = ids.some(id => AR_ZU.has(id));      // geschlossener Helm (data/ausruestung.ts)
     const zonen = PLAETZE.filter(p => an.has(p) && VERDECKT[p]).map(p => VERDECKT[p]!);
+    const kleid = an.has('overall') ? this.inst.filter(i => !i.netz.koerper && i.file !== HAENDE) : [];      // aufgekrempelt (ka_haut): Haut bleibt, wie sie ist
+    const bis = kleid.some(i => ([] as THREE.Material[]).concat(i.netz.mat).some(m => m.name === 'ka_haut')) ? -1 : Math.max(-1, ...kleid.map(i => saum(i.netz)));
     for (const i of this.inst) {
       // unter einem geschlossenen Helm fehlen Kopf, Augen, Bart und Brauen
       if ((i.file === KOPF_DATEI && i.netz.name !== 'kopf') || i.file.startsWith('lazy/Gesicht_haar') || /^(bart|augenbrauen)/.test(i.netz.name)) i.mesh.visible = !zu;
       if (i.file.startsWith('lazy/Gesicht_haar_frisur') || i.file === 'lazy/Gesicht_haar_haare') { i.mesh.visible = !an.has('helm'); continue; }
       if (i.netz.name === 'haende' && an.has('handschuh')) { i.mesh.visible = false; continue; }      // der Handschuh reicht selbst bis in den Ärmel
+      if (i.netz.name === 'haende') i.mesh.geometry.setAttribute('position', bis > 0.04 ? engeHaut(i.netz, bis) : i.netz.geo.attributes.position);
       if (i.netz.name.startsWith('buendchen')) { i.mesh.visible = !an.has('overall'); continue; }      // Overalls bringen ihren eigenen Ärmel mit
       if (!i.base) continue;
       if (i.netz.name === 'haare') { i.mesh.visible = !an.has('helm'); continue; }

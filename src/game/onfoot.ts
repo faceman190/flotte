@@ -21,6 +21,9 @@ import { VIEW, STANCE, ACT, footPace, footBrake, footAccel, setIntent, eyeH, syn
 import { viewModelId } from './mineArt';
 import { zielMaus } from './zielblick';
 import { haltezoom, zoomFov } from './haltezoom';
+import { ichKamera } from './ichsicht';
+import { himmelslicht } from '../core/himmelslicht';
+import { PTYPE } from '../data/planets';
 import { AIM, ZIEL, aimUpdate, aimFov, aimShake, aimK, kickView } from './footgun';
 import { bodyView, fpBody } from './avatar';
 import { drawFootCross } from '../ui/footHud';
@@ -245,9 +248,10 @@ export function footCamera(dt: number) {
   if (VIEW.tp && me) tpCamPos(_c, FOOT.x, FOOT.y + FOOT.jy, FOOT.z, FOOT.yaw, FOOT.pitch, (x, y, z) => y > padGround(x, z) + 0.3 && !baseBlocked(x, z, y - 1.2) && !(CITY.walk && wallBetween(FOOT.x, FOOT.z, x, z, y - 1.8)) && !(ROVER.model && Math.hypot(x - ROVER.x, z - ROVER.z) < 2.2) && !treeNear(x, z, 1.1), dt);
   else _c.set(FOOT.x, FOOT.y + FOOT.jy + eyeH() + FOOT.bob, FOOT.z);
   camera.position.copy(_c);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(FOOT.pitch + kickView(FIGHT.kick), FOOT.yaw, 0); aimShake(camera.rotation); lehnKamera(camera, FOOT.yaw, VIEW.tp);
+  camera.rotation.order = 'YXZ'; camera.rotation.set(FOOT.pitch + kickView(FIGHT.kick), FOOT.yaw, 0); aimShake(camera.rotation); if (!VIEW.tp) ichKamera(camera.rotation); lehnKamera(camera, FOOT.yaw, VIEW.tp);
   if (FIGHT.down > 0 && !VIEW.tp) camera.position.y -= (3 - FIGHT.down) * 0.4;
   const fpb = FOOT.active && !VIEW.tp && !!me && fpBody(camera, aimK());      // Ich-Sicht: der eigene Körper statt der Waffe allein
+  if (fpb) { const p = planetOf(P.sector), T = p && PTYPE[p.type]; if (T) himmelslicht(T.sky[0], T.sky[1], T.ground[1], T.fog); }
   fieldViewModel(FOOT.active && !VIEW.tp && !fpb, FOOT.bob, FOOT.walked);
   fieldShotFx(() => (FOOT.active && me && (VIEW.tp || fpb) ? avatarMuzzle(me) : null));      // Leuchtspur des Schusses: von der Mündung, wie sie in diesem Bild steht
   { const f = zoomFov(aimFov(72)); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
