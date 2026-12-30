@@ -169,7 +169,8 @@ function maske(n: Netz, src: string): Uint8Array {
 // Enge Ärmel liegen direkt auf der Haut. Beugt sich das Handgelenk stark (Nachladen, Ich-Sicht), käme sie durch den Stoff. Deshalb wird die Haut
 // der Hände innerhalb des Ärmels schmaler; am Saum hat sie ihre volle Breite, so bleibt der Ärmel auch von vorn gefüllt.
 // Gemessen wird ab dem Drehgelenk im Unterarm, das auch das Handmodell hat (etwa 9 cm vor dem Handgelenk), positiv zur Hand hin.
-const ARM_RE = /^(hand|lowerarm|wrist)_/, ARM_DREH = 'lowerarm_twist_01_', SAUM = new WeakMap<Netz, number>(), ENG = new WeakMap<Netz, Map<string, THREE.BufferAttribute>>();
+// Der Einsatzhandschuh steckt mit seinem Strickbund im Ärmel und wird dort ebenso schmaler (die anderen Handschuhe tragen ihre Stulpe außen).
+const IM_AERMEL = 'lazy/Teil_handschuh_01', ARM_RE = /^(hand|lowerarm|wrist)_/, ARM_DREH = 'lowerarm_twist_01_', SAUM = new WeakMap<Netz, number>(), ENG = new WeakMap<Netz, Map<string, THREE.BufferAttribute>>();
 /** Wie weit der linke Ärmel eines Kleidungsstücks rundum mindestens reicht (m ab ARM_DREH, -1 = kein Ärmel) */
 function saum(n: Netz) {
   let e = SAUM.get(n); if (e !== undefined) return e;
@@ -192,7 +193,7 @@ function engeHaut(n: Netz, bis: number): THREE.BufferAttribute {
   for (let v = 0; v < po.count; v++) {
     let s = 0, g = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > g) { g = w; s = seite[si.getComponent(v, k)]; } }
     p.fromBufferAttribute(po, v).applyMatrix4(inv[s]);
-    const u = Math.max(0, Math.min(1, (bis - 0.002 - (s ? -p.x : p.x)) / 0.014)), f = 1 - 0.26 * u * u * (3 - 2 * u);
+    const u = Math.max(0, Math.min(1, (bis + 0.003 - (s ? -p.x : p.x)) / 0.009)), f = 1 - 0.3 * u * u * (3 - 2 * u);
     p.y *= f; p.z *= f; p.applyMatrix4(zur[s]).toArray(arr, v * 3);
   }
   a = new THREE.BufferAttribute(arr, 3); je.set(key, a); return a;
@@ -343,7 +344,7 @@ export class Figur {
   private make(file: string, wk: string, n: Netz, weg: string[] | null, puppe = false, gesicht = false, ton?: [number, number, number], haut?: [number, number, number]): Inst | null {
     if (puppe && n.name === 'haare') return null;
     let geo = n.geo, base: Inst['base'] = null;
-    if (n.koerper || n.name === 'haare') {
+    if (n.koerper || n.name === 'haare' || file === IM_AERMEL) {
       // eigene Flächenliste über denselben Eckpunkten: so lassen sich Flächen je Figur ausblenden
       base = n.geo.index!.array as Uint32Array;
       geo = new THREE.BufferGeometry();
@@ -420,7 +421,7 @@ export class Figur {
       if ((i.file === KOPF_DATEI && i.netz.name !== 'kopf') || i.file.startsWith('lazy/Gesicht_haar') || /^(bart|augenbrauen)/.test(i.netz.name)) i.mesh.visible = !zu;
       if (i.file.startsWith('lazy/Gesicht_haar_frisur') || i.file === 'lazy/Gesicht_haar_haare') { i.mesh.visible = !an.has('helm'); continue; }
       if (i.netz.name === 'haende' && an.has('handschuh')) { i.mesh.visible = false; continue; }      // der Handschuh reicht selbst bis in den Ärmel
-      if (i.netz.name === 'haende') i.mesh.geometry.setAttribute('position', bis > 0.04 ? engeHaut(i.netz, bis) : i.netz.geo.attributes.position);
+      if (i.netz.name === 'haende' || i.file === IM_AERMEL) i.mesh.geometry.setAttribute('position', bis > 0.04 ? engeHaut(i.netz, bis) : i.netz.geo.attributes.position);
       if (i.netz.name.startsWith('buendchen')) { i.mesh.visible = !an.has('overall'); continue; }      // Overalls bringen ihren eigenen Ärmel mit
       if (!i.base) continue;
       if (i.netz.name === 'haare') { i.mesh.visible = !an.has('helm'); continue; }

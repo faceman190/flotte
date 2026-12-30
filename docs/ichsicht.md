@@ -50,7 +50,7 @@ ohne Eintrag läuft über den alten Weg.
 
 - **Waffe im Raum der Kamera:** `ort`, `dreh`, `weite` (eigener Blickwinkel des Körperbilds), `lauf` (Sprint). Dazu Federn für Rückstoß
   (`rueck`, mit langsamer Schulterfeder, die sich im Dauerfeuer aufbaut), Umsehen, Schritte und Landung (`gewicht`).
-- **Arme:** Rechts greift die Hand in den gerechneten Griff (`data/griffe.ts`), links in die `lagen`. Eine Lage nennt den Punkt der
+- **Arme:** Beide Hände greifen in die `lagen` (rechts `griff`; fehlt sie, gilt der Griff aus `data/griffe.ts`). Eine Lage nennt den Punkt der
   Handfläche, die Richtung der Finger und wohin die Fläche zeigt, bezogen auf Waffe, Magazin, Hebel oder Kamera. Reicht der Arm nicht,
   rückt die Schulter außerhalb des Bildes nach (`ichZurueck` stellt sie vor der nächsten Bewegung wieder her).
 - **Nachladen** (`laden`) und **Ansehen** (`ansehen`, Taste F): Schritte für Waffe, linke Hand, Magazin und Hebel in einer Zeit.
@@ -70,10 +70,22 @@ ohne Eintrag läuft über den alten Weg.
 
 ### Griffe rechnen
 
-Die Finger der linken Hand schließt `scripts/ichgriffe.js` (im Spiel ausführen, baut auf `scripts/grifftest.js` auf): Die Lage aus
+Die Finger beider Hände schließt `scripts/ichgriffe.js` (im Spiel ausführen, baut auf `scripts/grifftest.js` auf): Die Lage aus
 `ichwaffen.ts` rückt wenige mm an die Waffe, dann beugt sich jeder Finger, bis die Haut anliegt, einmal für die bloße Hand, einmal für
 den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ichgriffe-schreiben.mjs` macht daraus
 `src/data/ichgriffe.ts`. Vordere Griffe der Werkbank (Senkrechtgriff und andere) nehmen die Hand aus `data/griffe.ts`.
+
+- **Daumen:** Er hat einen eigenen Winkel für die Drehung um seine Längsachse (letzter Wert eines Griffs). Ohne sie klappt er nur zur
+  Handkante und liegt nie um den Griff. In `ichwaffen.ts` nennt `daumen` das Ziel der Kuppe und ihre Richtung.
+- **Suche:** Handfläche, Finger und Daumen werden gemeinsam gesucht (`I.wie`), nicht nacheinander. Sonst bleibt Luft in der Daumenbeuge.
+- **Handgelenk prüfen:** Winkel zwischen Unterarm und Mittelhand unter etwa 60° halten. Der Griff steht nur 15° zum Lauf gedreht, die
+  rechte Schulter der Ich-Sicht liegt hinter der Kamera (`SCHULTER` in `ichsicht.ts`).
+
+### Ärmel
+
+`scripts/aermel.mjs` schneidet die Ärmel gerade ab und setzt ein rundes, umgeschlagenes Bündchen an. Lose Kleinteile am Saum fallen weg,
+alle Punkte des Bündchens hängen gleich am Skelett, das Muster kommt aus dem Stoff daneben. Benutzt von `build-ausruestung.mjs` (Maße je
+Datei in `AERMEL`) und `build-aermel.mjs` (ältere Anzüge `Teil_overall_*`). Der Einsatzhandschuh wird im Ärmel schmaler wie die Haut.
 
 ### Neues Modell
 

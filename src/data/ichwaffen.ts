@@ -6,7 +6,7 @@
 //            roll (Oberkante nach links +).
 // =====================================================================================
 /** Lage der linken Hand: Ort der Handmitte an der Waffe, Richtung der Finger, Blick der Handfläche; Winkel der Finger stehen in GRIFF_L */
-export interface HandLage { bei: [number, number, number]; finger: [number, number, number]; flaeche: [number, number, number] }
+export interface HandLage { bei: [number, number, number]; finger: [number, number, number]; flaeche: [number, number, number]; rechts?: true; zeige?: { ziel: [number, number, number]; richt: [number, number, number] }; daumen?: { ziel: [number, number, number]; richt: [number, number, number]; eng?: number[]; zug?: number; glatt?: number[] } }      // daumen: Ort seiner Kuppe und Richtung des Endglieds; zeige: Zeigefinger neben dem Abzug
 /** Bezug einer Handlage: an der Waffe, am Magazin, am Spannhebel oder frei vor der Kamera */
 export type Bezug = 'waffe' | 'magazin' | 'hebel' | 'kamera';
 /** Zeit (Anteil 0..1), Lage, danach Bogen der Hand auf dem Weg dorthin (Kameraraum) */
@@ -48,7 +48,8 @@ const KA68: IchWaffe = {
   rueck: { zurueck: 1.0, hoch: 96, seite: 28, roll: 64, heben: 0.13 },
   hebel: { ort: [0.135, 0.030, 0.1152], weg: 0.068 },
   lagen: {
-    vorn: { an: 'waffe', bei: [0.292, 0.014, 0.058], finger: [0.58, -0.70, 0], flaeche: [0, -0.5, 0.86] },
+    griff: { an: 'waffe', rechts: true, bei: [-0.036, -0.027, 0.018], finger: [0.9655, -0.258, -0.022], flaeche: [0.25, 0.951, -0.18], daumen: { ziel: [0.016, 0.012, 0.012], richt: [0.75, -0.45, -0.45], eng: [0.5, 0.8, 2.5], zug: 0.3 }, zeige: { ziel: [0.074, -0.021, 0.052], richt: [1, 0.08, 0] } },
+    vorn: { an: 'waffe', bei: [0.282, 0.005, 0.064], finger: [0.687, -0.726, -0.029], flaeche: [-0.188, -0.216, 0.958], daumen: { ziel: [0.322, 0.031, 0.100], richt: [0.88, -0.04, 0.40], eng: [2.5, 2.5, 1.2], zug: 0.12, glatt: [0.20, 0.39, 0.088, 0.112, 0.029] } },
     mag: { an: 'magazin', bei: [0.128, 0.022, -0.055], finger: [0.90, -0.10, 0.42], flaeche: [0.0, -1, -0.05] },
     mag_kurz: { an: 'magazin', bei: [0.128, 0.022, -0.030], finger: [0.90, -0.10, 0.42], flaeche: [0.0, -1, -0.05] },
     mag_trommel: { an: 'magazin', bei: [0.130, 0.030, -0.100], finger: [0.55, -0.80, 0.10], flaeche: [0, -0.30, 0.95] },

@@ -6,12 +6,14 @@
 //   node scripts/build-ausruestung.mjs                                             nur aus asset-src/glb/lazy neu packen
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { dedup, prune, weld, simplify, mergeDocuments, unpartition } from '@gltf-transform/functions'; import { MeshoptSimplifier } from 'meshoptimizer';
-import { packLazy, lazyOpts } from './lazy-pack.mjs';
+import { packLazy, lazyOpts } from './lazy-pack.mjs'; import { saeumen } from './aermel.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), LAZY = path.join(ROOT, 'asset-src/glb/lazy'), OUT = path.join(ROOT, 'public/assets'), MAN = path.join(OUT, 'manifest.json');
 const hash = b => crypto.createHash('sha1').update(b).digest('hex').slice(0, 10), [SRC, ...nur] = process.argv.slice(2);
 // id: [Platz, [Datei, Zahl der Dreiecke, Kantenlänge der Farbe] …]
 const satz = (k, ord, w) => Object.fromEntries(['helm', 'weste', 'anzug', 'handschuh', 'stiefel', 'rucksack'].map((t, i) => [k.toLowerCase() + '_' + t, [t === 'anzug' ? 'overall' : t, [`${ord}glb/${k}_${t}.glb`, w[i], t === 'anzug' || t === 'weste' ? 2048 : 1024]]]));
 const TH = 'ausruestung/tornhagen/glb/TH_', HV = 'ausruestung/halvorsund/glb/HV_', og = (o, t, n, k = 1024, farbe) => [`kleidung/ostrieg/${o}/glb/OG_${t}.glb`, n, k, farbe];
+// Ärmelenden (scripts/aermel.mjs), je Datei; in og_a und og_b steckt das Hemd ganz im Ärmel
+const AERMEL = (id, f) => /OG_jacke\.glb/.test(f) ? { bei: .062, lose: 200, eng: .9, zug: .04 } : /OG_jacke2/.test(f) ? { bei: .062, lose: 200, eng: .9, zug: .04 } : /OG_mantel/.test(f) ? { bei: .046, band: .026, lose: 460, eng: .92, zug: .04 } : /OG_shirt/.test(f) ? (/^og_[ab]/.test(id) ? { bei: 0, ohne: true } : { bei: .074, band: .03, dick: .0012 }) : /(PA12|PA30|LR7)_anzug/.test(f) ? { bei: .062, band: .016, dick: .0008, haupt: true } : null;
 export const TEILE = {
   ...satz('PA12', '', [9000, 13000, 24000, 9000, 9000, 7000]), ...satz('PA30', 'pa30/', [10000, 15000, 28000, 10000, 10000, 6000]), ...satz('LR7', 'lr7/', [9000, 13000, 25000, 10000, 10000, 6000]),
   rs15: ['rucksack', [TH + 'rs15.glb', 11000, 2048]], rs40: ['rucksack', [TH + 'rs40.glb', 15000, 2048]], rs90: ['rucksack', [TH + 'rs90.glb', 20000, 2048]], lg120: ['rucksack', [TH + 'lg120.glb', 13000, 2048]], tr20: ['rucksack', [HV + 'tr20.glb', 6000, 1024]], tr55: ['rucksack', [HV + 'tr55.glb', 13000, 2048]],
@@ -32,6 +34,7 @@ async function bauen(id, [, ...L]) {
   for (const [f, n, k, farbe] of L) {
     const doc = await io.read(path.join(SRC, f)); vor += zahl(doc); await doc.transform(weld());
     for (const r of [n / zahl(doc)]) if (r < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: r, error: .0025 }));
+    const am = AERMEL(id, f); if (am) console.log('  Ärmel', path.basename(f), (await saeumen(doc, am)).join(' | '));
     await bilder(doc, k); if (farbe) for (const m of doc.getRoot().listMaterials()) m.setBaseColorFactor([...farbe, 1]);      // gleiches Stück, dunkler gefärbt
     nach += zahl(doc); if (!ziel) { ziel = doc; continue; }
     // weiteres Kleidungsstück auf das Skelett des ersten legen: gleiche Knochen in gleicher Reihenfolge sind Bedingung

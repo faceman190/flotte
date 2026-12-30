@@ -153,13 +153,13 @@ export class Griff {
   /** Grundhaltung: q(Knochen) → Drehung oder null (Ruhehaltung) */
   haltung(q) { const f = (b, r) => (q && q(b)) || r; return { still: this.still.map((x) => f(x.b, x.q)), finger: this.finger.map((F) => F.b.map((b, i) => f(b, F.ruhe[i]))) }; }
   set(d, basis = null, basis2 = null) { this.d = this.ok && d ? d : null; if (!this.d) return; this.pos.fromArray(d, 0); this.rot.fromArray(d, 3).normalize(); this.basis = basis || this.haltung(null); this.basis2 = basis2 || this.basis; }
-  /** Drehung des Gelenks j am Finger i für die Winkel a ab Stelle o */
-  gelenk(i, j, basis, a, o, out) { const F = this.finger[i]; out.copy(basis.finger[i][j]); if (!j) out.multiply(_q.setFromAxisAngle(F.ax2, a[o])); return out.multiply(_q.setFromAxisAngle(F.ax[j], a[o + 1 + j])); }
+  /** Drehung des Gelenks j am Finger i für die Winkel a ab Stelle o. dreh: Drehung des Daumens um seine Längsachse; damit stellt er sich den Fingern gegenüber */
+  gelenk(i, j, basis, a, o, out, dreh = 0) { const F = this.finger[i]; out.copy(basis.finger[i][j]); if (!j) { out.multiply(_q.setFromAxisAngle(F.ax2, a[o])); if (dreh) out.multiply(_q.setFromAxisAngle(X, dreh)); } return out.multiply(_q.setFromAxisAngle(F.ax[j], a[o + 1 + j])); }
   /** Finger setzen: w Anteil, ab 0..1 Zeigefinger am Abzug (sonst gestreckt daneben) */
   finger_(w, ab = 1) {
     const d = this.d; if (!d || w < 0.001) return;
     this.still.forEach((S, i) => S.b.quaternion.slerp(this.basis.still[i], w));
-    this.finger.forEach((F, i) => { for (let j = 0; j < 3; j++) { this.gelenk(i, j, this.basis, d, 7 + i * 4, _q2); if (i === 1 && ab < 0.999 && d.length > 30) _q2.slerp(this.gelenk(1, j, this.basis2, d, 27, _q3), 1 - ab); F.b[j].quaternion.slerp(_q2, w); } });
+    this.finger.forEach((F, i) => { for (let j = 0; j < 3; j++) { this.gelenk(i, j, this.basis, d, 7 + i * 4, _q2, i ? 0 : d[31] || 0); if (i === 1 && ab < 0.999 && d.length > 30) _q2.slerp(this.gelenk(1, j, this.basis2, d, 27, _q3), 1 - ab); F.b[j].quaternion.slerp(_q2, w); } });
     this.hand.updateMatrixWorld(true);
   }
 }

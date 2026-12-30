@@ -84,18 +84,18 @@ const drehung = (nick: number, gier: number, roll: number, out: THREE.Quaternion
 /** Handlage → Ort und Drehung des Handgelenks im Bezugsraum. Finger entlang +x der linken Hand, Handfläche +y; bei = Mitte der Handfläche */
 const HANDFLAECHE = new THREE.Vector3(0.072, 0.020, 0);
 export function handMatrix(L: HandLage, out: THREE.Matrix4): THREE.Matrix4 {
-  const x = _v.fromArray(L.finger).normalize(), y = _w.fromArray(L.flaeche); y.addScaledVector(x, -y.dot(x)).normalize(); const z = _p.crossVectors(x, y);
-  out.makeBasis(x, y, z); const o = _p.copy(HANDFLAECHE).applyMatrix4(out); return out.setPosition(L.bei[0] - o.x, L.bei[1] - o.y, L.bei[2] - o.z);
+  const x = _v.fromArray(L.finger).normalize(), y = _w.fromArray(L.flaeche); y.addScaledVector(x, -y.dot(x)).normalize(); const z = _p.crossVectors(x, y), s = L.rechts ? -1 : 1;      // rechte Hand: Finger entlang −x, Handfläche −y
+  out.makeBasis(x.multiplyScalar(s), y.multiplyScalar(s), z); const o = _p.set(HANDFLAECHE.x * s, HANDFLAECHE.y * s, 0).applyMatrix4(out); return out.setPosition(L.bei[0] - o.x, L.bei[1] - o.y, L.bei[2] - o.z);
 }
-interface Griffe { [lage: string]: { m: THREE.Matrix4; a: number[] } }
+interface Griffe { [lage: string]: { m: THREE.Matrix4; a: number[]; d?: number[] } }
 let griffe: Griffe = {}, griffKey = '';
-const OFFEN = [0.1, -0.1, 0.1, 0.1, 0, 0.35, 0.45, 0.25, 0, 0.42, 0.5, 0.3, 0, 0.48, 0.55, 0.3, 0, 0.5, 0.6, 0.3];      // lockere Hand auf dem Weg
+const OFFEN = [0.1, -0.1, 0.1, 0.1, 0, 0.35, 0.45, 0.25, 0, 0.42, 0.5, 0.3, 0, 0.48, 0.55, 0.3, 0, 0.5, 0.6, 0.3, 0];      // lockere Hand auf dem Weg
 /** Griffe der linken Hand für diese Waffe und Haut (0 bloß, 1 Handschuh) */
 function griffeFuer(id: string, w: IchWaffe, haut: number) {
   const key = id + haut; if (key === griffKey) return griffe; griffKey = key; griffe = {};
   const G = ICH_GRIFFE[HW[id].modell] || {}, eigen = HW[id].griffe ?? id, m = magArt(id);
   // Vordergriff, Werfer oder Zweibein unter dem Lauf: dafür gibt es schon gerechnete Griffe (data/griffe.ts). Trommel und Kurzmagazin: eigene Lage, wenn es sie gibt.
-  for (const n in w.lagen) { const d = n === 'vorn' && eigen !== w.grund ? GRIFFE[eigen]?.[haut]?.[0] : ((n === 'mag' && G['mag_' + m]) || G[n])?.[haut]; griffe[n] = d ? { m: new THREE.Matrix4().compose(_p.fromArray(d, 0), _q.fromArray(d, 3).normalize(), EINS), a: d.slice(7, 27) } : { m: handMatrix((n === 'mag' && w.lagen['mag_' + m]) || w.lagen[n], new THREE.Matrix4()), a: OFFEN }; }
+  for (const n in w.lagen) { const d = n === 'vorn' && eigen !== w.grund ? GRIFFE[eigen]?.[haut]?.[0] : ((n === 'mag' && G['mag_' + m]) || G[n])?.[haut]; griffe[n] = d ? { m: new THREE.Matrix4().compose(_p.fromArray(d, 0), _q.fromArray(d, 3).normalize(), EINS), a: [...d.slice(7, 27), d.length === 28 ? d[27] : 0], d } : { m: handMatrix((n === 'mag' && w.lagen['mag_' + m]) || w.lagen[n], new THREE.Matrix4()), a: OFFEN }; }
   return griffe;
 }
 /** Art des Magazins an dieser Ausführung: '' normal, sonst kurz, lang oder trommel */
@@ -123,7 +123,8 @@ const alt: { b: THREE.Object3D; p: THREE.Vector3 }[] = [];
 /** vor der nächsten Haltung: Schultern zurück an ihren Platz */
 export function ichZurueck() { for (const a of alt) a.b.position.copy(a.p); alt.length = 0; if (!ICH.aktiv) NAHBILD.k = 1; }
 
-const SCHULTER = { r: new THREE.Vector3(0.185, -0.205, 0.03), l: new THREE.Vector3(-0.185, -0.215, 0.0) }, ELLBOGEN = { r: new THREE.Vector3(0.30, -0.46, 0.02), l: new THREE.Vector3(-0.25, -0.50, -0.16) };
+// rechte Schulter weiter hinten als am Körper: Sie ist nie im Bild, und nur so kommt der Unterarm gerade von hinten an den Griff (sonst knickt das Handgelenk über 90°)
+const SCHULTER = { r: new THREE.Vector3(0.20, -0.10, 0.30), l: new THREE.Vector3(-0.185, -0.215, 0.0) }, ELLBOGEN = { r: new THREE.Vector3(0.24, -0.60, 0.10), l: new THREE.Vector3(-0.25, -0.50, -0.16) };
 const _s = new THREE.Vector3(), _z = new THREE.Vector3(), _pol = new THREE.Vector3();
 /** Arm im Kameraraum: Hand nach h (Matrix im Kameraraum), Schulter und Ellbogen auf ihrer Seite */
 function arm(seite: 'l' | 'r', ik: any, h: THREE.Matrix4, cam: THREE.Camera) {
@@ -134,16 +135,17 @@ function arm(seite: 'l' | 'r', ik: any, h: THREE.Matrix4, cam: THREE.Camera) {
   alt.push({ b: ua, p: ua.position.clone() }); ua.parent!.updateWorldMatrix(true, false); ua.position.copy(ua.parent!.worldToLocal(S.applyMatrix4(cam.matrixWorld))); ua.updateMatrixWorld(true);
   const rot = cam.getWorldQuaternion(_r).multiply(_q).clone(); solveArm(ua, la, hd, _z.applyMatrix4(cam.matrixWorld).clone(), rot, _pol.clone());
 }
-const linksA = new Array(20).fill(0), hA = new THREE.Matrix4(), hB = new THREE.Matrix4(), hE = new THREE.Matrix4(), pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
+const linksA = new Array(21).fill(0);      // je Finger vier Winkel, zuletzt die Drehung des Daumens
+const hA = new THREE.Matrix4(), hB = new THREE.Matrix4(), hE = new THREE.Matrix4(), pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
 /** linke Hand zur Zeit t: Matrix im Kameraraum, Winkel der Finger in linksA */
 function handZeit(w: IchWaffe, G: Griffe, B: Bewegung | null, t: number, ruhe: string) {
   const in_ = (n: string, out: THREE.Matrix4) => { const L = w.lagen[n], g = G[n]; if (L.an === 'kamera') return out.copy(g.m); out.copy(wCam); if (L.an === 'magazin') out.multiply(mMag); else if (L.an === 'hebel') out.multiply(mHeb); return out.multiply(g.m); };
-  if (!B) { for (let i = 0; i < 20; i++) linksA[i] = G[ruhe].a[i]; return in_(ruhe, hE); }
+  if (!B) { for (let i = 0; i < 21; i++) linksA[i] = G[ruhe].a[i]; return in_(ruhe, hE); }
   const k = B.hand, name = (n: string) => (n === 'vorn' ? ruhe : n); let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++; const a = k[i], b = k[i + 1], na = name(a[1]), nb = name(b[1]), roh = clamp((t - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1), u = weich(roh);
-  in_(na, hA); if (na === nb) { for (let j = 0; j < 20; j++) linksA[j] = G[na].a[j]; return hE.copy(hA); }
+  in_(na, hA); if (na === nb) { for (let j = 0; j < 21; j++) linksA[j] = G[na].a[j]; return hE.copy(hA); }
   in_(nb, hB); hA.decompose(pA, qA, _v); hB.decompose(pB, qB, _v); pA.lerp(pB, u); if (b[2]) pA.addScaledVector(_v.fromArray(b[2]), Math.sin(Math.PI * u)); qA.slerp(qB, weich(roh * 1.12));
   // Finger: zuerst öffnen, unterwegs locker, kurz vor dem Ziel schließen
-  const los = weich(roh / 0.28), zu = weich((roh - 0.66) / 0.34); for (let j = 0; j < 20; j++) { const x = G[na].a[j] + (OFFEN[j] - G[na].a[j]) * los; linksA[j] = x + (G[nb].a[j] - x) * zu; }
+  const los = weich(roh / 0.28), zu = weich((roh - 0.66) / 0.34); for (let j = 0; j < 21; j++) { const x = G[na].a[j] + (OFFEN[j] - G[na].a[j]) * los; linksA[j] = x + (G[nb].a[j] - x) * zu; }
   return hE.compose(pA, qA, EINS);
 }
 const _wurf = new THREE.Matrix4();
@@ -213,10 +215,13 @@ export function ichSetzen(cam: THREE.PerspectiveCamera, WL: any, g: THREE.Object
   if (B?.hebel) { for (const h of P.heb) setze(h, _n.makeTranslation(-zug, 0, 0)); P.warm = true; }
   if (!B && P.warm) { P.warm = false; if (P.mag) { setze(P.mag, null); P.mag.o.visible = true; } for (const h of P.heb) setze(h, null); }
   // ---- rechter Arm: Hand in ihren Griff, die Waffe hängt an ihr
-  const GR = WL.griffR; _n.compose(_p.copy(GR.pos), _q.copy(GR.rot), EINS); arm('r', WL.ikR, hE.multiplyMatrices(wCam, _n), cam);
+  const G = griffeFuer(id, w, WL.haut), GR = WL.griffR, eigen = G.griff?.d, war = [GR.pos, GR.rot, GR.d, GR.basis, GR.basis2];
+  if (eigen) { const b = GR.ichBasis || (GR.ichBasis = GR.haltung(null)); GR.pos = RP.fromArray(eigen, 0); GR.rot = RQ.fromArray(eigen, 3).normalize(); GR.d = eigen; GR.basis = GR.basis2 = b; }
+  _n.compose(_p.copy(GR.pos), _q.copy(GR.rot), EINS); arm('r', WL.ikR, hE.multiplyMatrices(wCam, _n), cam);
   const wr = WL.wr as THREE.Object3D; _n.invert().decompose(wr.position, wr.quaternion, _v); wr.updateMatrixWorld(true); GR.finger_(1, sch >= 0 || laedt || la > 0.3 ? 0 : WL.abzug);
+  if (eigen) [GR.pos, GR.rot, GR.d, GR.basis, GR.basis2] = war;      // die Figur von außen behält ihren Griff
   // ---- linker Arm
-  const G = griffeFuer(id, w, WL.haut), h = handZeit(w, G, B, t, 'vorn'), GL = WL.griffL;
+  const h = handZeit(w, G, B, t, 'vorn'), GL = WL.griffL;
   if (wurf > 0.001) { const hd = WL.ikL.foot as THREE.Object3D; _wurf.copy(cam.matrixWorld).invert().multiply(hd.matrixWorld); h.decompose(pA, qA, _v); _wurf.decompose(pB, qB, _v); h.compose(pA.lerp(pB, wurf), qA.slerp(qB, wurf), EINS); }
   arm('l', WL.ikL, h, cam); fingerL(GL, 1 - wurf);
   for (const a of WL.arms) a.apply(1);
@@ -226,6 +231,7 @@ export function ichSetzen(cam: THREE.PerspectiveCamera, WL: any, g: THREE.Object
   NAHBILD.k = ichWeite(cam); NAHBILD.auswurf = auswurf;
   return true;
 }
+const RP = new THREE.Vector3(), RQ = new THREE.Quaternion();
 const AUS = { t: 1, v: [0, 0, 0, 0, 0, 0] }, KOPF = { x: 0, z: 0 };
 const DREHPUNKT = new THREE.Vector3(0.06, 0.03, 0);      // um diesen Punkt der Waffe dreht sie sich (Kameraraum: hinter dem Griff, Höhe des Schafts)
 function lageMatrix(x: number, y: number, z: number, nick: number, gier: number, roll: number, out: THREE.Matrix4) {
@@ -239,7 +245,7 @@ const _fq = new THREE.Quaternion();
 function fingerL(G: any, w: number) {
   if (w < 0.001) return; const b = G.ichBasis || (G.ichBasis = G.haltung(null));
   G.still.forEach((S: any, i: number) => S.b.quaternion.slerp(b.still[i], w));
-  G.finger.forEach((f: any, i: number) => { for (let j = 0; j < 3; j++) f.b[j].quaternion.slerp(G.gelenk(i, j, b, linksA, i * 4, _fq), w); });
+  G.finger.forEach((f: any, i: number) => { for (let j = 0; j < 3; j++) f.b[j].quaternion.slerp(G.gelenk(i, j, b, linksA, i * 4, _fq, i ? 0 : linksA[20]), w); });
   G.hand.updateMatrixWorld(true);
 }
 /** nach dem Setzen der Kameradrehung: Kopf geht bei Schuss, Nachladen und Ansehen leicht mit (nicht bei der Bildmitte während des Zielens) */
