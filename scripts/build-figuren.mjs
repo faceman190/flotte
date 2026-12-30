@@ -79,7 +79,8 @@ if (fs.existsSync(path.join(SRC, 'spiel.json'))) {
   for (const k of KOERPER) if (da(k.file)) await write(k.name, await zerlegen(k.file, k.netze, k.farbe));
   // Köpfe (Platz kopf) braucht das Spiel nicht mehr: Gesichter kommen aus dem Gesichts-Editor (docs/gesicht-editor.md)
   spiel.ausruestung = spiel.ausruestung.filter(a => a.slot !== 'kopf');
-  for (const a of spiel.ausruestung) await write('Teil_' + a.id, await zerlegen(a.file, null, FARBE[a.slot] || 1024));
+  for (const a of spiel.ausruestung) if (a.id !== 'handschuh_01') await write('Teil_' + a.id, await zerlegen(a.file, null, FARBE[a.slot] || 1024));
+  // handschuh_01 kommt seit 2026-12-29 aus scripts/build-haende.mjs
   // Liste der Teile fürs Spiel (Platz je Teil, verdeckte Körperbereiche): src/data/figurTeile.ts
   fs.writeFileSync(path.join(ROOT, 'src', 'data', 'figurTeile.ts'), '// Erzeugt von scripts/build-figuren.mjs aus spiel.json des Pakets „Spielcharakter“ – nicht von Hand ändern.\n'
     + '// teile: Platz je Ausrüstungsteil · verdeckt: je Platz die Knochen (Ausdruck), deren Körperflächen unter dem Teil ausgeblendet werden\n'
@@ -96,7 +97,7 @@ function put(key, ext, buf, pack, orig) {
   fs.writeFileSync(path.join(OUT, rel), buf);
   m.files[key] = { url: 'assets/' + rel, size: buf.length, pack, orig };
 }
-for (const n of fs.readdirSync(LAZY).filter(x => /^(Skelett|Koerper\d|Teil_.*)\.glb$/.test(x))) {
+for (const n of fs.readdirSync(LAZY).filter(x => /^(Skelett|Haende|Koerper\d|Teil_.*)\.glb$/.test(x))) {
   const name = n.slice(0, -4), src = fs.readFileSync(path.join(LAZY, n)), buf = await packLazy(src, lazyOpts(name));
   put('lazy/' + name, 'glb', buf, 'lazy', src.length);
   console.log(`lazy/${name}: ${(src.length / 1048576).toFixed(2)} → ${(buf.length / 1048576).toFixed(2)} MB`);

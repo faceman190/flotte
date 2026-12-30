@@ -1,4 +1,4 @@
-import { HW } from '../data/handwaffen';
+import { HW, HW_NEU } from '../data/handwaffen';
 import { schritt } from './schritte';
 import { updateLehnen, lehnKopf, lehnPunkt, lehnKamera, lehnFigur } from './lehnen';
 import * as THREE from 'three';
@@ -24,7 +24,7 @@ import { kitMaterials } from '../models/kit';
 import { onCoop, coopSend, coopNow, pack, CoopGroup, coopNet } from './coop';
 import { bauKoerper, koerperWeg } from './koerper';
 import { zielMaus } from './zielblick';
-import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView } from './footgun';
+import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView, reloadBild, gunWert } from './footgun';
 import { drawFootRing, drawPrompt, drawFootCross } from '../ui/footHud';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
@@ -745,8 +745,11 @@ const WEAP: Record<string, { iv: number; n: number; spread: number; auto: boolea
   waffe_tf8: { iv: 0.5, n: 9, spread: 0.052, auto: false, col: '#ffc080', snd: 0.8, kind: 'shotgun' },
   waffe_gw40: { iv: 0.8, n: 1, spread: 0.006, auto: false, col: '#ffc080', snd: 0.7, gw: true },      // ShooterGame: Feuerpause 0,8 s
 };
-for (const [k, w] of Object.entries(HW)) WEAP['waffe_' + k] = w.schuss;      // Kolbrück, Voltmark (data/handwaffen.ts)
+for (const k in HW) WEAP['waffe_' + k] = HW[k].schuss;      // Kolbrück, Voltmark (data/handwaffen.ts)
+HW_NEU.push((k, w) => { WEAP['waffe_' + k] = w.schuss; });      // an der Werkbank umgebaute Waffen
+const WERFER = { iv: 0.5, n: 1, spread: 0.008, auto: false, col: '#ffc080', snd: 0.7, gw: true, dmg: 70, name: 'Granatwerfer', sfx: undefined as string | undefined, kind: undefined as GunKind | undefined };      // unter dem Lauf (Taste N, footgun.ts gunWerfer)
 export const weapon = () => {
+  if (GUN.werfer) return WERFER;
   const id = P.gear?.waffe || '', d = gearDef(id), w = WEAP[id];
   return w && d ? { ...w, dmg: (d.st?.schaden || 6) / (w.n > 1 ? w.n * 0.45 : 1), name: d.n } : { iv: 0.42, n: 1, spread: 0.012, auto: false, col: '#ffb060', snd: 2.6, dmg: 5, name: 'Schneidbrenner', sfx: undefined as string | undefined, kind: undefined as GunKind | undefined, gw: undefined as boolean | undefined };
 };
@@ -754,7 +757,8 @@ export const weapon = () => {
 export function shotSound(w: { snd: number; sfx?: string; kind?: GunKind; gw?: boolean }) {
   if (w.gw) { launcherShot(); return; }
   const laser = () => sfx('gun', 0.32, w.snd, () => snd(900, 0.06, 'square', 0.04, -500));
-  if (w.kind) gunShot(w.kind, 0.55, 0.97 + Math.random() * 0.06, laser);      // bis die Aufnahmen geladen sind: der alte Ton
+  if (w.kind && gunWert()?.leise) gunShot(w.kind, 0.2, 1.22 + Math.random() * 0.06, laser);      // Schalldämpfer
+  else if (w.kind) gunShot(w.kind, 0.55, 0.97 + Math.random() * 0.06, laser);      // bis die Aufnahmen geladen sind: der alte Ton
   else if (w.sfx) shotSfx(w.sfx, 0.5, 0.96 + Math.random() * 0.08, () => sfx('gun', 0.32, w.snd));   // SMG: eigene Aufnahme, Schnellfeuer
   else laser();
 }
@@ -1103,7 +1107,8 @@ export function enterDungeon(e: Entrance) {
   if (fog) { saved.fogC = fog.color.getHex(); saved.fogD = fog.density; fog.color.set(TH.fog); fog.density = 0.048; }
   pool = [];
   for (let k = 0; k < 5; k++) { const l = new THREE.PointLight(TH.lamp, 0, 13, 1.6); group.add(l); pool.push(l); }
-  head = new THREE.SpotLight(0xe6eeff, 18, 38, 0.6, 0.55, 1.0); scene.add(head); scene.add(head.target);
+  const hell = gunWert()?.licht ?? 1;      // Waffenlicht (Werkbank)
+  head = new THREE.SpotLight(0xe6eeff, 18 * hell, 38 * Math.sqrt(hell), 0.6, 0.55, 1.0); scene.add(head); scene.add(head.target);
   mflash = new THREE.PointLight(0xffb060, 0, 9, 1.6); scene.add(mflash);
   // Ich-Sicht mit ganzem Körper: Lampe und Mündungsblitz sitzen an der Kamera, also mitten in Hand und Waffe – aus der Nähe beleuchten sie
   // beides ungleichmäßig, und jede kleine Bewegung lässt es flackern. Der Körper bekommt stattdessen zwei eigene Lichter.
@@ -1478,7 +1483,7 @@ export function updateDungeon(dt: number) {
     const body = VIEW.tp || bodyView();      // Figur zeigen: Außensicht, oder Ich-Sicht mit ganzem Körper
     let gelehnt = false;      // die neue Figur lehnt schon vor dem Ausrichten des Laufs (vorFit), der Soldat danach
     me.s.g.visible = body && (VIEW.tp || DUN.dead <= 0);
-    if (body) driveAvatar(me, dt, { fp: !VIEW.tp, x: DUN.x, y: 0, z: DUN.z, yaw: DUN.yaw, pitch: DUN.pitch, vx: DUN.vx, vz: DUN.vz, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, hit: ACT.hit, fire: DUN.flash > 0, combat: DUN.foes.some(f => f.alert && Math.hypot(f.x - DUN.x, f.z - DUN.z) < 14), reload: GUN.reload > 0 ? 1 - GUN.reload / GUN.reloadT : -1, armed: true, ads: AIM.on, aimAt: ZIEL.ok ? ZIEL.at : null, vorFit: () => { lehnFigur(me!.s.g, DUN.yaw); gelehnt = true; } });
+    if (body) driveAvatar(me, dt, { fp: !VIEW.tp, x: DUN.x, y: 0, z: DUN.z, yaw: DUN.yaw, pitch: DUN.pitch, vx: DUN.vx, vz: DUN.vz, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, hit: ACT.hit, fire: DUN.flash > 0, combat: DUN.foes.some(f => f.alert && Math.hypot(f.x - DUN.x, f.z - DUN.z) < 14), reload: reloadBild(), armed: true, ads: AIM.on, aimAt: ZIEL.ok ? ZIEL.at : null, vorFit: () => { lehnFigur(me!.s.g, DUN.yaw); gelehnt = true; } });
     if (body && !gelehnt) lehnFigur(me.s.g, DUN.yaw);
   }
   for (const m of DUN.msg) m.life -= dt;
@@ -1514,7 +1519,7 @@ export function dungeonCamera() {
     const dyaw = DUN.yaw - sway.yaw, dp = DUN.pitch - sway.pitch; sway.yaw = DUN.yaw; sway.pitch = DUN.pitch;
     sway.x = clamp(sway.x * 0.86 + dyaw * 0.35, -0.03, 0.03); sway.y = clamp(sway.y * 0.86 - dp * 0.35, -0.03, 0.03);
     const run = Math.hypot(DUN.vx, DUN.vz) > 5 ? 1 : 0, b = DUN.bob;
-    poseViewModel(vm, { walked: DUN.walked, bob: b, kick: DUN.kick, sx: sway.x, sy: sway.y, run, reload: GUN.reload > 0 ? 1 - GUN.reload / GUN.reloadT : -1, ads: aimK(), shots: shotsN });   // mineArt.ts
+    poseViewModel(vm, { walked: DUN.walked, bob: b, kick: DUN.kick, sx: sway.x, sy: sway.y, run, reload: reloadBild(), ads: aimK(), shots: shotsN });   // mineArt.ts
     if (vm.glow) { const k = 0.82 + 0.18 * Math.sin(performance.now() * 0.004); vm.glow.color.setHex(vm.id === 'ef2' ? 0x6fc2ff : 0x8fd0ff).multiplyScalar(k); }
     vm.gun.visible = DUN.dead <= 0 && !GUN.weg;
     const sup = vm.id === 'smg', f = DUN.flash > 0 && (!sup || shotsN % 3 === 0); vm.flash.visible = f; vm.flashLight.intensity = f ? (sup ? 0.12 : 2.6) : 0;   // SMG mit Schalldämpfer: kleines Mündungsfeuer

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MANIFEST } from '../core/assets';
-import { HW } from '../data/handwaffen';
+import { HW, HW_NEU, type HwWaffe } from '../data/handwaffen';
 import { hwVorlage, hwSchuss, hwLauf } from './handwaffen';
 
 // =====================================================================================
@@ -27,18 +27,20 @@ export const LYRA_VM: Record<LyraKind, string> = { rifle: 'lyg', pistol: 'lyp', 
 export const LYRA_OF_VM: Record<string, LyraKind> = { lyg: 'rifle', lyp: 'pistol', lyf: 'shotgun', gw40: 'launcher' };
 // muzzle: Mündung im Rahmen der Waffe (lyra.json, sockets.Muzzle) · view: Lage vor der Kamera in der Ich-Sicht (rechts, unten, vorn) ·
 // ads: Lage beim Zielen – Visier in der Bildmitte, so weit vorn, dass der Schaft nicht ins Bild ragt
-export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number, number]; view: [number, number, number]; ads: [number, number, number]; griff?: [number, number, number] | null }> = {
-  rifle: { file: 'lazy/LyraGewehr', muzzle: [0.6981, 0, 0.0893], view: [0.13, -0.22, -0.42], ads: [0, -0.1545, -0.5] },
+export const LYRA_SPEC: Record<LyraKind, { file: string; muzzle: [number, number, number]; view: [number, number, number]; ads: [number, number, number]; griff?: number[] | null }> = {
+  rifle: { file: 'lazy/LyraGewehr', muzzle: [0.6981, 0, 0.0893], view: [0.13, -0.22, -0.42], ads: [0, -0.1545, -0.5], griff: [0.29, 0.029, 0.026] },
   pistol: { file: 'lazy/LyraPistole', muzzle: [0.1913, 0, 0.0837], view: [0.105, -0.165, -0.4], ads: [0, -0.121, -0.42] },
-  shotgun: { file: 'lazy/LyraFlinte', muzzle: [0.4374, 0, 0.0995], view: [0.135, -0.235, -0.44], ads: [0, -0.145, -0.52] },
+  shotgun: { file: 'lazy/LyraFlinte', muzzle: [0.4374, 0, 0.0995], view: [0.135, -0.235, -0.44], ads: [0, -0.145, -0.52], griff: [0.285, 0.015, 0.037] },
   // ShooterGame MuzzleFlashSocket (0 / −15,06 / 72,92 cm am Knochen LauncherRoot), umgerechnet in diesen Rahmen; Visier oben auf dem Rohr
-  launcher: { file: 'lazy/Granatwerfer', muzzle: [0.729, 0, 0.151], view: [0.14, -0.27, -0.5], ads: [0, -0.215, -0.62] },
+  launcher: { file: 'lazy/Granatwerfer', muzzle: [0.729, 0, 0.151], view: [0.14, -0.27, -0.5], ads: [0, -0.215, -0.62], griff: [0.3, 0.057, 0.04] },
 };
 
-for (const [k, w] of Object.entries(HW)) {
+const eintragen = (k: string, w: HwWaffe) => {
   LYRA_HALT[k] = w.halt; LYRA_ITEM['waffe_' + k] = k; LYRA_VM[k] = k; LYRA_OF_VM[k] = k;
-  LYRA_SPEC[k] = { file: '', muzzle: w.muendung as [number, number, number], view: w.halt === 'pistol' ? [0.105, -0.165, -0.4] : [0.135, -0.235, -0.44], ads: [0, -w.visier, -w.ads], griff: w.griff as [number, number, number] | null };
-}
+  LYRA_SPEC[k] = { file: '', muzzle: w.muendung as [number, number, number], view: w.halt === 'pistol' ? [0.105, -0.165, -0.4] : [0.135, -0.235, -0.44], ads: [0, -w.visier, -w.ads], griff: w.griff };
+};
+for (const k in HW) eintragen(k, HW[k]);
+HW_NEU.push(eintragen);      // an der Werkbank umgebaute Waffen
 
 export interface LyraGun { g: THREE.Object3D; mixer: THREE.AnimationMixer; fire: THREE.AnimationAction | null; reload: THREE.AnimationAction | null; shots: number; reloading: boolean; ab?: number; tempo?: number; lauf?: (schuss: boolean, dt: number) => void }
 const tpl: Partial<Record<LyraKind, { scene: THREE.Object3D; clips: THREE.AnimationClip[] } | 'lädt' | 'fehlt'>> = {};

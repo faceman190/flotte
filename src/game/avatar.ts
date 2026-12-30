@@ -4,6 +4,7 @@ import { buildSoldier, soldierWeapon, soldierMeta, soldierGearKey, viewModelId, 
 import { driveManny, releaseManny, mannyPace, mannyBrake, mannyAccel, mannyTurn, mannyMuzzle, mannyReady, mannyFirstPerson, mannyHooks } from './mannyAvatar';
 import { TEIL_PLATZ, normFigur, type Tracht } from './figur';
 import { gearDef, WEAR_SLOTS } from '../data/gear';
+import { wbKennt } from '../data/werkbank';
 // Ich-Sicht mit ganzem Körper (mannyAvatar.ts): bodyView() = die Figur ist dafür bereit; fpBody(Kamera, Zielen 0..1) nach dem Setzen der Kamera
 export const bodyView = mannyReady, fpBody = mannyFirstPerson;
 // Richtungswechsel im Lauf: Zeit seit dem letzten Wechsel der gewünschten Laufrichtung um mehr als 50° (setIntent zählt mit).
@@ -357,10 +358,12 @@ export const newRemoteFig = (): RemoteFig => ({ av: null, x: 0, y: 0, z: 0, tx: 
 // Netzfeld g: [Helm, Anzug, Rucksack, Waffe, Haltung/Ereignisse, Aussehen „Kopf,Farbe“, Figur, Weste, Handschuhe, Stiefel]
 // (Aussehen seit 2026-11-20, Figur und die drei Teile seit 2026-11-24; fehlen sie – älteres Spiel –, gilt Figur 1 mit Helm und Anzug)
 export const lookToNet = () => { const l = normLook(P.look); return l.kopf + ',' + l.farbe; };
+/** Waffe eines Mitspielers: eine umgebaute (mit ~) erst eintragen; ist ihr Code hier unbekannt, zeigt er die Grundwaffe */
+const netWaffe = (w?: string) => (!w || !w.includes('~') || wbKennt(w) ? w : w.split('~')[0]);
 export function gearFromNet(g: string[] | null | undefined) {
   const lk = String(g?.[5] || '').split(','), look = normLook({ kopf: +lk[0], farbe: +lk[1] });
   const tracht = trachtOf(g?.[6] ? +g[6] : 1, { helm: g?.[0], anzug: g?.[1], rucksack: g?.[2], weste: g?.[7], handschuh: g?.[8], stiefel: g?.[9] }, g?.[10]);
-  return { gear: { helm: g?.[0] || undefined, anzug: g?.[1] || undefined, rucksack: g?.[2] || undefined, look } as FigGear, wid: g?.[3] || viewModelId(), tracht };
+  return { gear: { helm: g?.[0] || undefined, anzug: g?.[1] || undefined, rucksack: g?.[2] || undefined, look } as FigGear, wid: netWaffe(g?.[3]) || viewModelId(), tracht };
 }
 export function driveRemote(holder: THREE.Object3D, f: RemoteFig, dt: number) {
   f.av = syncAvatar(holder, f.av, f.gear, false);

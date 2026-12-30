@@ -3,7 +3,7 @@ import { ux, view } from '../core/engine';
 import { clamp } from '../core/util';
 import { settings, G } from '../game/state';
 import { weapon } from '../game/dungeon';
-import { GUN, gunSync, gunMode, aimK, gunSpread, KILL } from '../game/footgun';
+import { GUN, gunWert, gunSync, gunMode, aimK, gunSpread, KILL } from '../game/footgun';
 import { ZB } from '../game/zielblick';
 import { LYRA_ITEM, LYRA_HALT } from '../game/lyraGuns';
 import { P } from '../game/state';
@@ -142,7 +142,7 @@ export function drawFootRing(hp: number, max: number, hurt = 0) {
   } else { ux.font = FONT(600, 17); ux.fillStyle = TXT; ux.fillText('Energie', x, -9); }
   // Granaten: Symbol und Zahl links unter der Waffe
   { const n = grenadeCount(); if (n > 0) { drawIcon('hud_ly_grenade', x - 122, 12, 22, 0.8); ux.textAlign = 'left'; ux.font = FONT(600, 15); ux.fillStyle = TXT; ux.fillText('× ' + n, x - 118, 30); ux.textAlign = 'right'; } }
-  ux.font = FONT(500, 12); ux.fillStyle = DIM; ux.fillText('Modus', x, 16);
+  ux.font = FONT(500, 12); ux.fillStyle = DIM; ux.fillText(gunWert()?.werfer ? '[N] ' + (GUN.werfer ? 'Gewehr' : 'Granatwerfer') : 'Modus', x, 16);
   ux.font = FONT(600, 15); ux.fillStyle = TXT; ux.fillText(gunMode(w), x, 32);
   ux.restore();
 }

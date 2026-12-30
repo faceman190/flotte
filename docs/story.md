@@ -258,6 +258,9 @@ Vertonung: 41 Zeilen (docs/voice/kapitel3.md), alle eingebaut.
 Regeln, die beim Prüfen entstanden sind (Alpha 0.99d):
 - Figuren in Stationen erst aufstellen, wenn der Landeablauf vorbei ist (`settled()`); Gespräche beginnen erst beim Ansprechen (siehe Regel für alle Kapitel bei Kapitel 1).
 - Schritte, die mit einem Gespräch enden, warten auf dessen Ende (`dialogBusy()` aus story.ts). Ein neuer Schritt verwirft offene Zeilen.
+- **Kapitelkarte und Funk eines Schritts kommen nur einmal** (seit 2026-12-29). `P.story.gehoert` merkt sich, bis zu welchem Schritt der Auftakt ganz gelaufen ist.
+  Beim Laden wird ein bekannter Schritt still betreten: `enter()` läuft, aber `talk`, `playScene` und das Banner bleiben aus, und die gewählte Route bleibt stehen.
+  Ein abgebrochener Auftakt kommt noch einmal. Was ein Schritt zum Weiterspielen braucht, gehört deshalb in `lines()`, nicht nur in den Funk.
 - Ansprechpunkte der Geschichte in Städten gehören in `footTargets` (haben Vorrang vor den Zielen der Stadt).
 - Nach dem Verlassen des Wracks führt die Bresche erst wieder hinein, wenn man 260 m weg war.
 

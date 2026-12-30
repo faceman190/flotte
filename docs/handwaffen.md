@@ -61,7 +61,23 @@ Rechte Maustaste in der Ich-Sicht: Das Auge rückt an das Visier, die Waffe steh
 - **Maus und Streuung**: Durch eine Optik dreht die Maus langsamer (`zielMaus`), und die Schüsse streuen weniger (`zielRuhe`). Sonst lägen sie sichtbar neben dem Strichbild.
 - Das Strichbild steht fest in der Bildmitte, dorthin geht der Schuss. Die Entfernungsmarken sind Zierde: Geschosse fallen im Spiel nicht. `waerme` und `spektral` färben das Bild nur um, sie zeigen keine echte Wärme.
 
+## Linke Hand
+**Seit 2026-12-29 haben beide Hände berechnete Griffe aus `src/data/griffe.ts` (docs/haende.md, „Finger an der Waffe“). Nach einer neuen oder
+geänderten Waffe neu rechnen.** Das Folgende gilt als Ausgangslage dafür und für Waffen ohne Eintrag.
+
+Die Bewegungen stammen aus Lyra und sind für dessen Gewehr gemacht. Die linke Hand bekommt deshalb je Waffe einen eigenen Platz, eine
+eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `WeaponLayer.finalize`).
+- `griff: [x, z, b]` in `src/data/handwaffen.ts`: Mitte der Handfläche längs des Laufs, Unterkante des Vorderschafts, halbe Breite (Meter,
+  Nullpunkt am Pistolengriff). Mit `1` als viertem Wert greift eine Faust um einen senkrechten Vordergriff: x seine Achse, z Mitte der Faust, b Radius.
+- Ältere Waffen: `HOLD` in `mannyAvatar.ts` und `LYRA_SPEC` in `lyraGuns.ts`, gleiche Werte. Pistolen haben keinen Griffpunkt.
+- Finger schließen sich von selbst, bis sie die Waffe berühren. Handhaltung, Daumen und Ellbogen für alle Waffen: `GRIP` in `ForeGrip.js`.
+- `Forearm` verteilt die Drehung der Hand auf den Unterarm, an beiden Armen. Ohne das verdreht sich die Haut nur am Handgelenk.
+
 ## Gut zu wissen
 
 - Licht, Laser und die Werfer unter dem Lauf sind Zierde: Sie leuchten und schießen nicht.
 - Energiewaffen haben kein `kind` und klingen deshalb wie das Impulsgewehr.
+
+## Werkbank
+
+Die KA-68 lässt sich im Spiel aus Einzelteilen umbauen und lackieren, siehe `docs/werkbank.md`. Dafür kamen dazu: `Kolbrueck_KA68S.glb` (Rahmenschaft KS-L, Präzisionsschaft KS-P) und die Farbmasken `*_maske.webp`. Vorderschaft, langes Magazin, Trommel und Zielfernrohr wurden dabei vereinfacht, damit die vollste Kombination unter 100.000 Dreiecken bleibt (97.656).

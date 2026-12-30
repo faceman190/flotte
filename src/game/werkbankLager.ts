@@ -1,0 +1,68 @@
+import { P, G } from './state';
+import { gearLock, serviceFactor } from './reputation';
+import { invHooks } from './inventory';
+import { gearDef } from '../data/gear';
+import { WB_NAME, WB_PLAETZE, teilVon, vmVon, wbKennt, wbPasst, wbStandItem, type WbPlatzId, type WbStand } from '../data/werkbank';
+
+// =====================================================================================
+// Teilelager der Waffenwerkbank (docs/werkbank.md): P.wteile zählt die losen Teile, P.wnamen kennt die eigenen Namen.
+// Ein Umbau nimmt die neuen Teile aus dem Lager und legt die alten hinein. Er kostet nichts, nur fehlende Teile werden gekauft.
+// =====================================================================================
+export const teilZahl = (id: string) => P.wteile?.[id] || 0;
+export function teilDazu(id: string, n = 1) { const t = (P.wteile ||= {}); t[id] = Math.min(99, (t[id] || 0) + n); if (t[id] <= 0) delete t[id]; }
+export const teilPreis = (id: string) => Math.round((gearDef(id)?.val || 0) * serviceFactor());
+export const teilErloes = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);
+/** Rang, der hier zum Kauf fehlt (null: frei). Wie bei fertigen Waffen: seltene Teile ab „Bekannt“, Spitzenteile ab „Vertraut“. Eigene und gefundene Teile brauchen keinen Rang. */
+export const teilSperre = (id: string) => gearLock(gearDef(id), G.dockedAt?.id || '', P.sector);
+WB_NAME.von = vm => P.wnamen?.[vm] || '';
+
+/** Waffe im Besitz, die an die Werkbank passt: ort −1 = in der Hand, sonst Platz im Rucksack */
+export interface WbWahl { ort: number; id: string }
+export function wbWaffen(): WbWahl[] {
+  const l: WbWahl[] = []; if (wbStandItem(P.gear?.waffe)) l.push({ ort: -1, id: P.gear.waffe! });
+  P.inv.forEach((it, i) => { if (wbStandItem(it.id)) l.push({ ort: i, id: it.id }); });
+  return l;
+}
+/** was ein Umbau von alt nach neu braucht (positiv) und zurückgibt (negativ): Kennung → Zahl */
+export function wbBedarf(alt: WbStand, neu: WbStand): Record<string, number> {
+  const b: Record<string, number> = {};
+  for (const { id: p } of WB_PLAETZE) {
+    if (alt.teile[p] === neu.teile[p]) continue;
+    const a = teilVon(alt.waffe, p, alt.teile[p]), n = teilVon(neu.waffe, p, neu.teile[p]);
+    if (n) b['wt_' + n.id] = (b['wt_' + n.id] || 0) + 1; if (a) b['wt_' + a.id] = (b['wt_' + a.id] || 0) - 1;
+  }
+  return b;
+}
+/** fehlende Teile und ihr Preis */
+export function wbFehlt(alt: WbStand, neu: WbStand) {
+  const l: { id: string; n: number; cr: number }[] = []; let cr = 0;
+  for (const [id, n] of Object.entries(wbBedarf(alt, neu))) { const f = n - teilZahl(id); if (f > 0) { const p = f * teilPreis(id); l.push({ id, n: f, cr: p }); cr += p; } }
+  return { l, cr };
+}
+/** Umbau ausführen; kaufen: fehlende Teile dabei bezahlen. Rückgabe: Fehlermeldung oder '' */
+export function wbUmbauen(w: WbWahl, neu: WbStand, name: string, kaufen: boolean): string {
+  const id = w.ort < 0 ? P.gear.waffe : P.inv[w.ort]?.id, alt = wbStandItem(id);
+  if (!alt || id !== w.id || alt.waffe !== neu.waffe) return 'Die Waffe liegt nicht mehr auf der Werkbank.';
+  for (const p of ['lauf', 'unten'] as WbPlatzId[]) { const g = wbPasst(neu, p, neu.teile[p]); if (g) return g; }
+  const f = wbFehlt(alt, neu);
+  if (f.l.length) {
+    if (!kaufen) return 'Es fehlen Teile.';
+    if (f.l.some(t => teilSperre(t.id))) return 'Dafür reicht dein Ruf hier noch nicht.';
+    if (P.credits < f.cr) return 'Zu wenig Credits.';
+    P.credits -= f.cr; for (const t of f.l) teilDazu(t.id, t.n);
+  }
+  const vm = vmVon(neu); if (!wbKennt(vm)) return 'Diese Zusammenstellung geht nicht.';
+  for (const [t, n] of Object.entries(wbBedarf(alt, neu))) teilDazu(t, -n);
+  const N = (P.wnamen ||= {}), alteVm = id!.slice(6), nm = name.replace(/[<>&"]/g, '').trim().slice(0, 24);
+  const neuId = 'waffe_' + vm;
+  if (w.ort < 0) P.gear.waffe = neuId; else P.inv[w.ort] = { id: neuId, n: 1 };
+  if (nm && vm.includes('~')) N[vm] = nm; else delete N[vm];
+  if (alteVm !== vm && !besitzt('waffe_' + alteVm)) delete N[alteVm];
+  invHooks.changed();
+  return '';
+}
+const besitzt = (id: string) => P.gear?.waffe === id || P.inv.some(i => i.id === id) || P.locker.some(i => i.id === id);
+export function teilVerkaufen(id: string): number {
+  if (teilZahl(id) < 1) return 0;
+  const cr = teilErloes(id); teilDazu(id, -1); P.credits += cr; P.earned += cr; invHooks.changed(); return cr;
+}

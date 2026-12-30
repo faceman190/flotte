@@ -51,7 +51,9 @@ const APPS: { id: App; n: string; sub: string; ico: string }[] = [
 ];
 let app: App = 'start', prevMode: Mode = 'play', fleetSel = 0, hudWasOn = false, dockWasOn = false;
 export const bandHooks = { closed: (_m: Mode) => {}, openTab: (_t: string) => {} };
-export const bandOpen = () => G.mode === 'map';
+/** Vollbildansicht im selben Modus wie das Band (Waffenwerkbank): Solange zu gesetzt ist, ruht das Band, Esc schließt die Ansicht */
+export const bandGast: { zu: null | (() => void) } = { zu: null };
+export const bandOpen = () => G.mode === 'map' && !bandGast.zu;
 export const bandApp = () => app;
 
 // App-Leiste einmal aufbauen
@@ -69,6 +71,7 @@ $('bandX').onclick = () => closeBand();
 /** Modulplatz im Technikraum (interior.ts): Ausrüstung öffnen, Schiffsseite, nur passende Module */
 export function openModulPlatz(slot: ShipSlot) { invPlatz(slot); if (G.mode === 'map') setApp('inventar'); else openBand('inventar'); }
 export function openBand(a?: App) {
+  if (bandGast.zu) return;
   if (G.mode === 'map') { if (a && a !== app) setApp(a); return; }
   prevMode = G.mode;
   G.mode = 'map';
@@ -84,6 +87,7 @@ export function openBand(a?: App) {
   setApp(a || app);
 }
 export function closeBand() {
+  if (bandGast.zu) { bandGast.zu(); return; }
   if (G.mode !== 'map') return;
   invPlatz(null);      // Auswahl am Modulplatz endet mit dem Band
   if (TRADE.open) cancelTrade();   // das Handelsfenster gehört zum Band: zu = Handel abgebrochen
@@ -113,7 +117,7 @@ export function setApp(a: App) {
 }
 // pro Bild (nur Karte und Fuhrpark zeichnen laufend)
 export function drawBand() {
-  if (app === 'karte') drawMap();
+  if (app === 'karte' && !bandGast.zu) drawMap();
 }
 
 // ---------- Hilfen ----------

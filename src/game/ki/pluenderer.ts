@@ -321,7 +321,7 @@ function toeten(p: Pl, von: number) {
   P.credits += cr; P.earned += cr; P.kills = (P.kills || 0) + 1;
   feldSay(`Plünderer ausgeschaltet · +${cr} Credits`, '#ffb347');
   if (Math.random() < 0.2) {
-    const pool = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && /^waffe_|^helm_|^weste_/.test(id); });
+    const pool = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && /^waffe_|^helm_|^weste_|^wt_/.test(id); });
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (id && canAdd(id) && addItem(id, 1)) { feldSay(`Beim Plünderer gefunden: ${gearDef(id)!.n}`, '#5fd0ff'); sfxAny('aufheben_munition', 1, 0.45); }
   }

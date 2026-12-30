@@ -5,7 +5,7 @@ import { clamp } from '../core/util';
 import { warmFlips } from './footfx';
 import { LYRA_ITEM, lyraGunReady } from './lyraGuns';
 import { P } from './state';
-import { HW } from '../data/handwaffen';
+import { HW, HW_NEU, type HwWaffe } from '../data/handwaffen';
 import { zielRuhe } from './zielblick';
 
 // Magazin der Handwaffe zu Fuß (seit Alpha 1.54, mit der neuen Ringanzeige): Planeten und Minen teilen sich denselben Stand.
@@ -28,7 +28,11 @@ const HEAT: Record<string, HeatDef> = {
   waffe_sp12: { curve: [[0, 2.5], [8, 12]], per: [[0, 12]], cool: 10, delay: 0.2, first: true, mult: [0.65, 0.9, 0.65, 1.25], fall: [[0, 1], [20, 1], [20.01, 0.5]] },
   waffe_tf8: { curve: [[0, 6], [6, 9.5], [18, 20]], per: [[1, 6]], cool: 6, delay: 0.5, first: false, mult: [0.8, 0.9, 0.8, 1.75], fall: [[0, 1], [6, 1], [6.4, 0.7], [20, 0.7], [20.01, 0.5]] },
 };
-for (const [k, w] of Object.entries(HW)) { const id = 'waffe_' + k; MAG[id] = w.mag; RELOAD[id] = w.laden; if (w.schuss.kind) KIND[id] = w.schuss.kind; }      // Kolbrück, Voltmark
+const eintragen = (k: string, w: HwWaffe) => { const id = 'waffe_' + k; MAG[id] = w.mag; RELOAD[id] = w.laden; if (w.schuss.kind) KIND[id] = w.schuss.kind; };      // Kolbrück, Voltmark
+for (const k in HW) eintragen(k, HW[k]);
+HW_NEU.push(eintragen);
+/** Werte der Waffe in der Hand, die ihre Teile bestimmen (data/werkbank.ts); undefined: Waffe ohne Werkbank */
+export const gunWert = () => HW[(P.gear?.waffe || '').slice(6)]?.wert;
 const HS = { h: 0, since: 9 };
 const BODY = { still: true, crouch: false, air: false };
 const curve = (c: [number, number][], x: number) => {
@@ -39,7 +43,7 @@ const curve = (c: [number, number][], x: number) => {
 /** Streuung des nächsten Schusses (Abweichung nach jeder Seite, rad); base: der feste Wert der Waffe, für alle ohne Hitze-Modell */
 export function gunSpread(base: number): number {
   const H = HEAT[GUN.id], k = aimK();
-  if (!H) return base * (1 - 0.35 * k) * (k > 0 ? zielRuhe() : 1);
+  if (!H) return base * (1 + (0.65 * (GUN.werfer ? 1 : gunWert()?.ziel ?? 1) - 1) * k) * (k > 0 ? zielRuhe() : 1);
   let m = 1 + (H.mult[0] - 1) * k;
   if (BODY.air) m *= H.mult[3]; else { if (BODY.still) m *= H.mult[1]; if (BODY.crouch) m *= H.mult[2]; }
   if (H.first && HS.h <= 0 && BODY.still && !BODY.air) m *= 0.15;
@@ -64,7 +68,21 @@ const PARTS: ['out' | 'in' | 'end', number][] = [['out', 0.12], ['in', 0.55], ['
 export const gunHooks = { sync: () => {} };      // Waffe gewechselt oder zum ersten Mal zu Fuß: weitere Modelle vorab laden (granate.ts)
 // weg: die Waffe steckt in ihrer Halterung am Körper (Taste H; Rücken oder Oberschenkel, manny/WeaponLayer.js HOLSTER) · zieh: so lange
 // dauert das Ziehen noch (s) – erst danach fällt der Schuss
-export const GUN = { id: '?', mag: 0, max: 0, reload: 0, reloadT: 1.5, kind: undefined as GunKind | undefined, part: 0, weg: false, zieh: 0 };
+// werfer: Granatwerfer unter dem Lauf gewählt (Taste N); mag, max und reload gelten dann für ihn, rest merkt sich das andere Magazin
+export const GUN = { id: '?', mag: 0, max: 0, reload: 0, reloadT: 1.5, kind: undefined as GunKind | undefined, part: 0, weg: false, zieh: 0, werfer: false, rest: 0 };
+const WERFER_LADEN = 2.6;
+/** zwischen Lauf und Granatwerfer umschalten; false: diese Waffe hat keinen */
+export function gunWerfer(): boolean {
+  gunSync();
+  if (!gunWert()?.werfer || GUN.weg) return false;
+  const w = !GUN.werfer, m = GUN.mag;
+  GUN.werfer = w; GUN.mag = GUN.rest; GUN.rest = m; GUN.reload = 0; GUN.part = 0; GUN.zieh = 0.25;
+  GUN.max = w ? 1 : MAG[GUN.id] ?? 0; GUN.reloadT = w ? WERFER_LADEN : RELOAD[GUN.id] ?? 1.5;
+  sfxAny('w_x_swap', 3, 0.4);
+  return true;
+}
+/** Nachladen für die Figur (0..1, −1 = lädt nicht): Der Werfer lässt das Magazin in Ruhe */
+export const reloadBild = () => (GUN.reload > 0 && !GUN.werfer ? 1 - GUN.reload / GUN.reloadT : -1);
 const ZIEH = 0.6;      // Griff zur Halterung 0,24 s + Schwung in den Anschlag 0,36 s (WeaponLayer TUNE.reachT, swingT): erst dann zeigt der Lauf aufs Ziel
 /**
  * Waffe wegstecken oder ziehen (Taste H; ohne Wert: umschalten). Schießen und Zielen ziehen sie von selbst. Ohne Waffe (Schneidbrenner)
@@ -82,7 +100,7 @@ export function gunHolster(weg = !GUN.weg) {
 export function gunSync() {
   const id = P.gear?.waffe || '';
   if (id === GUN.id) return;
-  GUN.id = id; GUN.max = MAG[id] ?? 0; GUN.mag = GUN.max; GUN.reload = 0; GUN.reloadT = RELOAD[id] ?? 1.5;
+  GUN.id = id; GUN.max = MAG[id] ?? 0; GUN.mag = GUN.max; GUN.reload = 0; GUN.reloadT = RELOAD[id] ?? 1.5; GUN.werfer = false; GUN.rest = 1;
   if (GUN.id !== '?' && GUN.kind !== KIND[id]) sfxAny('w_x_swap', 3, 0.4);      // andere Waffe in der Hand
   GUN.kind = KIND[id]; gunSounds(GUN.kind); warmFlips(); HS.h = 0;
   if (LYRA_ITEM[id]) lyraGunReady(LYRA_ITEM[id]);      // Modell schon laden
@@ -103,7 +121,8 @@ export function gunReload() {
   gunSync();
   if (!GUN.max || GUN.weg || GUN.reload > 0 || GUN.mag >= GUN.max) return;
   GUN.reload = GUN.reloadT; GUN.part = 0;
-  if (LADE[GUN.id]) sfx(LADE[GUN.id][0], 0.5, 1, () => sfx('gear', 0.25, 1.6));
+  if (GUN.werfer) sfx('gw_lade_a0', 0.4, 1.25, () => sfx('gear', 0.25, 1.6));
+  else if (LADE[GUN.id]) sfx(LADE[GUN.id][0], 0.5, 1, () => sfx('gear', 0.25, 1.6));
   else if (!GUN.kind) sfx('gear', 0.25, 1.6, () => snd(260, 0.08, 'triangle', 0.03, -60));
 }
 export function gunUpdate(dt: number) {
@@ -113,7 +132,8 @@ export function gunUpdate(dt: number) {
   { const H = HEAT[GUN.id]; HS.since += dt; if (!H) HS.h = 0; else if (HS.since > H.delay) HS.h = Math.max(0, HS.h - H.cool * dt); }
   if (GUN.reload <= 0) return;
   GUN.reload -= dt;
-  if (GUN.kind) { const p = 1 - GUN.reload / GUN.reloadT; while (GUN.part < PARTS.length && p >= PARTS[GUN.part][1]) gunPart(GUN.kind, PARTS[GUN.part++][0]); }
+  if (GUN.werfer) { if (GUN.reload <= 0.62 && GUN.part === 0) { GUN.part = 1; sfx('gw_lade_b0', 0.45, 1.1); } }
+  else if (GUN.kind) { const p = 1 - GUN.reload / GUN.reloadT; while (GUN.part < PARTS.length && p >= PARTS[GUN.part][1]) gunPart(GUN.kind, PARTS[GUN.part++][0]); }
   if (LADE[GUN.id] && GUN.reload <= 0.62 && GUN.part === 0) { GUN.part = 1; sfx(LADE[GUN.id][1], 0.5); }      // Klappe zu, kurz bevor es weitergeht
   if (GUN.reload <= 0) { GUN.reload = 0; GUN.mag = GUN.max; if (!GUN.kind && !LADE[GUN.id]) snd(520, 0.05, 'triangle', 0.025, 80); }
 }
@@ -162,7 +182,7 @@ export function zielWeite(t: number, dt: number, now = false) {
   ZIEL.at.copy(ZIEL.o).addScaledVector(ZIEL.d, ZIEL.dist); ZIEL.ok = true;
 }
 /** Rückstoß der Kamera (rad) zum Wert kick (1 beim Schuss, fällt mit 7 je Sekunde): setzt erst nach dem Bild des Schusses ein, damit Einschlag und Fadenkreuz dort übereinander liegen */
-export const kickView = (k: number) => 0.012 * (k > 0.86 ? (1 - k) / 0.14 : k / 0.86);
+export const kickView = (k: number) => 0.012 * (GUN.werfer ? 1.8 : gunWert()?.rueck ?? 1) * (k > 0.86 ? (1 - k) / 0.14 : k / 0.86);
 const ZOOM = Math.tan(35 * Math.PI / 180) / Math.tan(40 * Math.PI / 180);
 /** je Bild, solange zu Fuß gekämpft werden kann; can: nicht gefallen */
 export function aimUpdate(dt: number, can: boolean, body?: { still: boolean; crouch: boolean; air: boolean }) {
@@ -170,7 +190,7 @@ export function aimUpdate(dt: number, can: boolean, body?: { still: boolean; cro
   if (can && mouse.right && GUN.weg) gunHolster(false);      // Zielen zieht die Waffe
   const on = can && mouse.right && GUN.reload <= 0 && !GUN.weg;
   if (on !== AIM.on) { AIM.on = on; sfxAny(on ? 'w_x_zin' : 'w_x_zout', 3, 0.3); }
-  AIM.k = clamp(AIM.k + (on ? 1 : -1) * dt / 0.22, 0, 1);
+  AIM.k = clamp(AIM.k + (on ? 1 : -1) * dt / (gunWert()?.zeit ?? 0.22), 0, 1);
   AIM.shake = Math.max(0, AIM.shake - dt * 3.2);
   AIM.at = performance.now();
 }

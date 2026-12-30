@@ -4,7 +4,7 @@
 # Aufruf über scripts/build-itembilder.mjs:  blender -b -P bilder.py -- jobs.json
 # jobs.json: [{ "name": "aus_helm_01", "file": "…glb", "out": "…png", "art": "teil" | "lyra" | "granate" | "waffe",
 #               bei "waffe": "tex": "…/asset-src/tex/waffe_ar39" (ohne _col@2048.png) oder "plain": [r, g, b], "glas": [Knotennamen], "licht": […], "weg": […] }]
-import bpy, sys, json, math
+import bpy, bmesh, sys, json, math
 import numpy as np
 from mathutils import Vector, Matrix
 
@@ -148,6 +148,15 @@ for j in jobs:
     if art == 'granate': dreh = Matrix.Rotation(math.radians(-24), 4, 'Y') @ dreh
     for o in meshes: o.matrix_world = dreh @ o.matrix_world
     bpy.context.view_layer.update()
+
+    # beide Handschuhe in einem Netz (scripts/build-haende.mjs): in links und rechts trennen
+    if len(meshes) == 1 and meshes[0].name.lower().startswith('handschuh'):
+        o = meshes[0]; p = o.copy(); p.data = o.data.copy(); sc.collection.objects.link(p)
+        for q, seite, name in ((o, 1, 'handschuh_l'), (p, -1, 'handschuh_r')):
+            bm = bmesh.new(); bm.from_mesh(q.data); mw = q.matrix_world
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (mw @ v.co).x * seite < 0], context='VERTS')
+            bm.to_mesh(q.data); bm.free(); q.name = name
+        meshes = [o, p]; bpy.context.view_layer.update()
 
     # Paare, deren Seiten weit auseinander stehen (Handschuhe in der A-Haltung): nebeneinander aufstellen
     links = [o for o in meshes if o.name.lower().endswith('_l')]
