@@ -14,6 +14,7 @@ import { addItem, canAdd, canStore, inSpind } from './inventory';
 import { gearDef } from '../data/gear';
 import { kasino } from '../../server/kasino.mjs';
 import { PREIS, MARKE_CR } from '../../server/kasinoRegeln.mjs';
+import { kasinoKlang } from '../core/kasinoTon';
 
 export interface KStand { m: number; cr: number; uebung: boolean; st: string[]; z: { n: number; e: number; g: number } }
 export interface KPlatz { n: string; u: boolean; ich: boolean; e: number; h: string[]; w: number; weich: boolean; st: string; art: string; zahl: number; weg: boolean }
@@ -83,6 +84,7 @@ export function empfang(m: any) {
   if (m.a === 'stand') {
     KA.stand = { m: +m.m || 0, cr: +m.cr || 0, uebung: !!m.uebung, st: Array.isArray(m.st) ? m.st : [], z: m.z || { n: 0, e: 0, g: 0 } };
     if (!KA.stand.uebung) abgleich(KA.stand);
+    if (m.gekauft || m.zurueck) kasinoKlang('kasse');
     if (m.gekauft) kasinoHooks.gekauft(+m.gekauft);
     if (m.gekauft) kasinoHooks.text(`${m.gekauft} Marken für ${(m.gekauft * MARKE_CR).toLocaleString('de-DE')} Credits.`, true);
     if (m.zurueck) { kasinoHooks.zurueck(+m.zurueck); kasinoHooks.text(`${(+m.zurueck).toLocaleString('de-DE')} Marken zurückgegeben: +${(m.zurueck * MARKE_CR).toLocaleString('de-DE')} Credits.`, true); }

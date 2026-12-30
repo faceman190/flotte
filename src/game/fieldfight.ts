@@ -10,6 +10,7 @@ import { world } from './world';
 import { terrainAt, liquidAt } from './surface';
 import { buildDrone, buildViewModel, viewModelId, poseViewModel, type DroneVis, type ViewModel } from './mineArt';
 import { weapon, shotSound } from './dungeon';
+import { hwFremd, hwSchussName } from './hwTon';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
 import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, reloadBild, gunWert } from './footgun';
@@ -145,7 +146,8 @@ onCoop('fs', (m: any) => {
   }
   if (laut > 0.03) {
     const laser = () => sfx('gun', 0.32 * laut, +m.n || 1, () => snd(900, 0.06, 'square', 0.04 * laut, -500));
-    if (m.wk === 'rifle' || m.wk === 'pistol' || m.wk === 'shotgun') gunShot(m.wk, 0.55 * laut, rate, laser);
+    if (hwFremd(m.h, laut)) { /* neue Waffen: eigener Schuss */ }
+    else if (m.wk === 'rifle' || m.wk === 'pistol' || m.wk === 'shotgun') gunShot(m.wk, 0.55 * laut, rate, laser);
     else if (typeof m.x === 'string' && /^[a-z0-9_]{1,24}$/.test(m.x)) shotSfx(m.x, 0.5 * laut, rate, laser, 'fremd_' + m.x);
     else laser();
   }
@@ -270,7 +272,7 @@ function shoot() {
     SHOT.end.copy(end); SHOT.n++;
     netz.push(...pack(end.x, end.y, end.z), h.ex ? 3 : best ? 1 : h.wall ? 2 : 0);
   }
-  coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd });      // kein Feld k oder t: Die tragen die Art der Meldung
+  coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd, h: hwSchussName(P.gear?.waffe || '') });      // kein Feld k oder t: Die tragen die Art der Meldung
   FELD_EXTRA.laerm(E.x, E.y, E.z, 70 * (gunWert()?.laerm ?? 1));
 }
 /** nur für Prüfskripte: Endpunkt der letzten Kugel und Mündung, von der ihre Leuchtspur ausging */

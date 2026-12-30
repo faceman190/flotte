@@ -4,6 +4,7 @@
 // =====================================================================================
 import { esc, fmtN } from '../core/util';
 import { snd } from '../core/audio';
+import { kasinoKlang } from '../core/kasinoTon';
 import { KA, kasinoHooks, wunsch, type KRoul, type K3 } from '../game/kasino';
 import { PLATZFARBE, FORMAT, feldOrt } from '../game/kasinoTische';
 import { lebenRoulette, lebenA3 } from '../game/kasinoLeben';
@@ -77,20 +78,20 @@ export function vBlatt(): View {
 let festR = -1, festA = -1;
 kasinoHooks.roul = vor => {
   const T = KA.ro!; lebenRoulette(vor);
-  if (T.phase === 'ende' && festR !== T.runde) { festR = T.runde; const me = T.plaetze.find(p => p.ich); if (me?.e && R?.offen() === 'ka_roul') { if (me.zahl > me.e) { neonFest(me.zahl >= me.e * 9 ? 1 : 0.5); snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); } else if (!me.zahl) snd(220, 0.25, 'sine', 0.04, -60); } }
+  if (T.phase === 'ende' && festR !== T.runde) { festR = T.runde; const me = T.plaetze.find(p => p.ich); if (me?.e && R?.offen() === 'ka_roul') { if (me.zahl > me.e) { neonFest(me.zahl >= me.e * 9 ? 1 : 0.5); kasinoKlang('gewinn', 1, 1, () => { snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); }); } else if (!me.zahl) kasinoKlang('verloren', 1, 1, () => snd(220, 0.25, 'sine', 0.04, -60)); } }
   if (R?.offen() === 'ka_roul') R.neu();
 };
 kasinoHooks.a3 = (vor: K3 | null) => {
   const T = KA.a3!; lebenA3(vor);
-  if (T.phase === 'zeigt' && festA !== T.runde) { festA = T.runde; const me = T.plaetze.find(p => p.ich); if (T.plaetze.some(p => p.art === 'voll')) { neonFest(1); for (let i = 0; i < 10; i++) setTimeout(() => snd(523 * 2 ** (i / 6), 0.35, 'sine', 0.045, 4), i * 95); } else if (me && R?.offen() === 'ka_blatt') { if (me.art === 'treffer') { const n = me.stufe; snd(494 * 2 ** (n / 8), 0.3, 'sine', 0.05, 4); setTimeout(() => snd(740 * 2 ** (n / 8), 0.45, 'sine', 0.045, 4), 110); if (n >= 5) neonFest(0.3 + n * 0.05); } else if (me.art === 'weg') snd(196, 0.35, 'sine', 0.05, -70); } }
+  if (T.phase === 'zeigt' && festA !== T.runde) { festA = T.runde; const me = T.plaetze.find(p => p.ich); if (T.plaetze.some(p => p.art === 'voll')) { neonFest(1); kasinoKlang('jubel'); for (let i = 0; i < 10; i++) setTimeout(() => snd(523 * 2 ** (i / 6), 0.35, 'sine', 0.045, 4), i * 95); } else if (me && R?.offen() === 'ka_blatt') { if (me.art === 'treffer') { const n = me.stufe; snd(494 * 2 ** (n / 8), 0.3, 'sine', 0.05, 4); setTimeout(() => snd(740 * 2 ** (n / 8), 0.45, 'sine', 0.045, 4), 110); if (n >= 5) neonFest(0.3 + n * 0.05); } else if (me.art === 'weg') snd(196, 0.35, 'sine', 0.05, -70); } }
   if (R?.offen() === 'ka_blatt') R.neu();
 };
 export function grossKlick(a: string, k: string, n: number) {
-  if (a === 'romarke') { marke = n; snd(700, 0.04, 'sine', 0.025, 200); }
-  if (a === 'rosetz') { if ((KA.stand?.m ?? 0) >= marke) snd(560, 0.05, 'triangle', 0.05, 160); wunsch({ a: 'rsetz', f: k, n: marke }); }
+  if (a === 'romarke') { marke = n; kasinoKlang('taste', 1, 1, () => snd(700, 0.04, 'sine', 0.025, 200)); }
+  if (a === 'rosetz') { if ((KA.stand?.m ?? 0) >= marke) kasinoKlang('marke', 1, 1, () => snd(560, 0.05, 'triangle', 0.05, 160)); wunsch({ a: 'rsetz', f: k, n: marke }); }
   if (a === 'rozurueck') wunsch({ a: 'rzurueck' }); if (a === 'roweg') wunsch({ a: 'rweg' }); if (a === 'ronoch') wunsch({ a: 'rnoch' }); if (a === 'rofertig') wunsch({ a: 'rfertig' });
-  if (a === 'a3eins') { einsatz = n; snd(700, 0.04, 'sine', 0.025, 200); }
-  if (a === 'a3setz') { snd(520, 0.06, 'triangle', 0.05, 160); wunsch({ a: 'a3setz', e: einsatz }); }
+  if (a === 'a3eins') { einsatz = n; kasinoKlang('taste', 1, 1, () => snd(700, 0.04, 'sine', 0.025, 200)); }
+  if (a === 'a3setz') { kasinoKlang('marke', 1, 1, () => snd(520, 0.06, 'triangle', 0.05, 160)); wunsch({ a: 'a3setz', e: einsatz }); }
   if (a === 'a3wahl') { snd(k === 'A' ? 640 : 760, 0.06, 'sine', 0.04, 120); wunsch({ a: 'a3wahl', s: k }); } if (a === 'a3raus') wunsch({ a: 'a3raus' });
 }
 /** Uhr im Fenster, viermal je Sekunde */

@@ -66,7 +66,7 @@ let fahrten: Fahrt[] = [], stand: WbStand | null = null, wunsch: { s: WbStand; c
 export const BILD = { laedt: false, code: '' };
 /** Waffe zeigen; fest: gewählt (Teil rastet hörbar ein), sonst nur Vorschau beim Darüberfahren */
 export function bildZeigen(s: WbStand, fest = false) { const code = s.waffe + codeVon(s); if (wunsch?.code === code && !fest) return; if (da === code && !wunsch) { if (fest) einrasten(); return; } wunsch = { s: kopie(s), code, fest }; }
-const einrasten = () => { if (!gunPart('rifle', 'in', 0.5, () => snd(320, 0.05, 'square', 0.04, -120))) return; };
+const einrasten = () => { sfx('hw_mag_rein', 0.8, 0.95 + Math.random() * 0.1, () => gunPart('rifle', 'in', 0.5, () => snd(320, 0.05, 'square', 0.04, -120))); };
 function tauschen() {
   if (!wunsch) return;
   const v = hwBauen(wbBau(wunsch.s)); BILD.laedt = !v; if (!v) return;

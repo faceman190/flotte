@@ -4,7 +4,7 @@ import { G } from './state';
 import { mouse, look } from '../core/input';
 import { view, ux, BODY_LAYER } from '../core/engine';
 import { snd } from '../core/audio';
-import { kasinoTon } from '../core/kasinoTon';
+import { kasinoTon, kasinoKlang } from '../core/kasinoTon';
 import { glasFlaeche, tastenkappe, randK, F_MARKE, F_TEXT, HELL, MATT } from '../ui/footHud';
 import { DRINKS, type Trank } from './kasinoModelle';
 import { ichHaltung } from './ichSitz';
@@ -48,7 +48,7 @@ export function trinkTick(dt: number, nahBar: boolean) {
   }
   if (fort >= 0 && (fort += dt) > 0.55) { kasinoTon('glas', 0.6); trinkWeg(); }
 }
-function gluck() { for (const [t, f] of [[0, 300], [190, 260], [400, 235]]) setTimeout(() => snd(f + Math.random() * 25, 0.09, 'sine', 0.035, 130), t); }
+function gluck() { kasinoKlang('schluck', 1, 1, () => { for (const [t, f] of [[0, 300], [190, 260], [400, 235]]) setTimeout(() => snd(f + Math.random() * 25, 0.09, 'sine', 0.035, 130), t); }); }
 const waehle = (i: number) => { BAR.karte = false; BAR.bestelle(i); };
 /** true: Taste verbraucht */
 export function trinkTaste(code: string): boolean {

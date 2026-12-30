@@ -7,6 +7,7 @@ import { scene, camera, ambient, rim, sun, view, ux, gl, overlay, BODY_LAYER, bo
 import { keys, mouse, releaseAll } from '../core/input';
 import { clamp, rng, hashStr } from '../core/util';
 import { snd, sfx, shotSfx, gunShot, loopVol, type GunKind } from '../core/audio';
+import { hwSchussTon } from './hwTon';
 import { ngMuzzle, ngVmFlash } from './ngfx';
 import { shotTrail, shotPending, shotFlush, impact, vmShell, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, SHELL_PORT } from './footfx';
 import { texMat, std } from '../core/textures';
@@ -756,6 +757,7 @@ export const weapon = () => {
 /** Schussgeräusch der Handwaffe (Mine und Planet) */
 export function shotSound(w: { snd: number; sfx?: string; kind?: GunKind; gw?: boolean }) {
   if (w.gw) { launcherShot(); return; }
+  if (hwSchussTon(P.gear?.waffe || '')) return;      // Kolbrück, Voltmark, Holtbrand: eigener Schuss je Modell (hwTon.ts)
   const laser = () => sfx('gun', 0.32, w.snd, () => snd(900, 0.06, 'square', 0.04, -500));
   if (w.kind && gunWert()?.leise) gunShot(w.kind, 0.2, 1.22 + Math.random() * 0.06, laser);      // Schalldämpfer
   else if (w.kind) gunShot(w.kind, 0.55, 0.97 + Math.random() * 0.06, laser);      // bis die Aufnahmen geladen sind: der alte Ton

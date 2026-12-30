@@ -12,7 +12,7 @@ import { updateAmbience, drawFlare, resetAmbienceCamera } from './core/ambience'
 import { ux } from './core/engine';
 import { perfFrameStart, perfFrameEnd, perfHooks } from './core/perf';
 import { onKey, centerMouse, releaseAll, keys, look, steer } from './core/input';
-import { ambience, preloadSfx, outside, snd, laserSound, boosterSound, duckMusic, audioDebug, setMusicMode, sfx, sfxHeld, loopVol, powerUp } from './core/audio';
+import { ambience, imKasino, preloadSfx, outside, snd, laserSound, boosterSound, duckMusic, audioDebug, setMusicMode, sfx, sfxHeld, loopVol, powerUp } from './core/audio';
 import { rand, clamp, $ } from './core/util';
 import { P, G, settings, loadSettings, saveSettings, newPlayer, setPlayer, loadGame, saveGame, saveHooks, stats, retireNote, type Player, type PlayerAt, type Tool } from './game/state';
 import { world, buildSector, stationById, gateTo, updateAsteroids } from './game/world';
@@ -1095,7 +1095,7 @@ function loop(now: number, manual = false) {
     const kind = ground ? JSON.stringify([(world.surface as any)?.kind, (world.surface as any)?.type, (world.surface as any)?.ground, (world.def as any)?.id]).toLowerCase() : '';
     const wind = /eis|ice|frost/.test(kind) ? 'amb_planet_ice' : /vulkan|lava|asche/.test(kind) ? 'amb_planet_lava' : 'amb_planet_wind';
     // Mine (seit 2026-11-26): leiser Luftzug statt des Hangar-Brummens (Nutzer: „durchgehend nerviges Geräusch“ in den Minen)
-    ambience(DUN.active ? 'amb_planet_wind' : onFoot ? (IN.ship ? 'amb_ship' : IN.area === 'Hangardeck' || G.mode === 'launch' ? 'amb_hangar' : 'amb_station') : ground ? wind : null, DUN.active ? 0.09 : onFoot ? (IN.ship ? 0.2 : 0.22) : 0.3);
+    ambience(DUN.active ? 'amb_planet_wind' : onFoot ? (IN.ship ? 'amb_ship' : IN.area === 'Hangardeck' || G.mode === 'launch' ? 'amb_hangar' : imKasino() ? 'amb_kasino' : 'amb_station') : ground ? wind : null, DUN.active ? 0.09 : onFoot ? (IN.ship ? 0.2 : imKasino() ? 0.12 : 0.22) : 0.3);
     // weitere Schleifen: Rover, Bohrer, Drohnen, Mutterschiff in der Nähe, anfliegender Torpedo
     const rv = ROVER.active && G.mode === 'rover' && !FOOT.active;
     // Rovermotor (seit 2026-11-25): Tonhöhe folgt der Drehzahl, Lautstärke Drehzahl und Gas (vorher nur Lautstärke nach Tempo, im Stand stumm)

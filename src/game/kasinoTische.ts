@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KA, kasinoDeckPflege } from './kasino';
-import { snd } from '../core/audio';
+import { snd, loopVol, klangDa } from '../core/audio';
+import { kasinoKlang } from '../core/kasinoTon';
 import { modelleDa, Markenhaufen, inMarken, MARKE_H, type MarkeLage } from './kasinoModelle';
 import { lage } from './kasinoStapel';
 import { RO_KESSEL, RO_ROT, RO_FELDER, roFarbe, A3_STUFEN } from '../../server/kasinoRegeln.mjs';
@@ -195,18 +196,20 @@ export function kasinoTischeUpdate(x: number, z: number, offen: string) {
     const zahl = !R ? 0 : t >= 0 ? R.zahl : R.verlauf[0] ?? 0, i = RO_KESSEL.indexOf(zahl), [v, r, y] = kugel(t < 0 ? 99 : t);
     const a = dr + PI / 2 - i * FACH - v;      // 0 steht im Bild oben (Nord), Fächer im Uhrzeigersinn; die Kugel läuft gegen die Drehrichtung
     S.ball.position.set(KX + Math.cos(a) * r, H + y, -Math.sin(a) * r);
-    if (t >= 0 && t < LAND && l1 > 0) { const takt = t < 5.4 ? 0.16 : t < 7 ? 0.10 : 0.09 + (t - 7) * 0.09; if (tonT < 0 || t - tonT > takt || t < tonT) { tonT = t; if (t < 5.4) snd(420 - t * 24, 0.06, 'triangle', 0.010 * l1, 20); else snd(1500 + Math.random() * 900, 0.03, 'triangle', 0.040 * l1, -600); } } else if (t >= LAND && t < 11 && gefallen !== R!.runde) { gefallen = R!.runde; if (l1 > 0) snd(1900, 0.05, 'triangle', 0.05 * l1, -900); }
+    if (t >= 0 && t < LAND && l1 > 0) { const takt = t < 5.4 ? 0.16 : t < 7 ? 0.10 : 0.09 + (t - 7) * 0.09; if (tonT < 0 || t - tonT > takt || t < tonT) { tonT = t; if (t < 5.4) { if (!klangDa('ka_kugel_lauf')) snd(420 - t * 24, 0.06, 'triangle', 0.010 * l1, 20); } else if (t > 6) kasinoKlang('kugel_klack', l1, 1, () => snd(1500 + Math.random() * 900, 0.03, 'triangle', 0.040 * l1, -600)); } } else if (t >= LAND && t < 11 && gefallen !== R!.runde) { gefallen = R!.runde; if (l1 > 0) kasinoKlang('kugel_fach', l1, 1, () => snd(1900, 0.05, 'triangle', 0.05 * l1, -900)); }
+    loopVol('ka_kugel_lauf', t >= 0 && t < 7 ? 0.5 * l1 * l1 * Math.min(1, (7 - t) / 1.6) : 0, 1.15 - Math.max(0, Math.min(7, t)) * 0.05);      // die Kugel wird langsamer und tiefer
     if (t < 0) tonT = -1;
     const spaet = !!R && R.phase === 'ende' && jetzt - R.t > 2200, mk = R ? R.plaetze.map(p => p.i + JSON.stringify(p.f)).join() + (spaet ? 'e' : '') + EIGEN.r1 + modelleDa() : ''; if (mk !== letzteMarken) { letzteMarken = mk; markenLegen(spaet ? R!.zahl : -1); }
     S.dolly.visible = !!R && R.phase === 'ende'; if (S.dolly.visible) { const [u, w] = feldOrt('n' + R!.zahl); S.dolly.position.set(RX + u * RB + 0.03, H + 0.002, -(RY - w * RH) - 0.035); }
     const ak = R ? `${R.runde}${R.phase}${R.phase === 'setzen' ? Math.ceil((R.rest - (jetzt - R.t)) / 1000) : ''}` : '-'; if (ak !== letzteAnzeige && abstand.r1 < 16) { letzteAnzeige = ak; anzeige(S.schirm); }
   }
+  else loopVol('ka_kugel_lauf', 0);
   if (nah3) {
     const A = KA.a3, bk = (A?.plaetze.map(p => p.i + ':' + p.e + ':' + p.stufe).join() || '') + EIGEN.a3 + modelleDa(); if (bk !== letzteBM) { letzteBM = bk; blattMarken(); }
     if (A !== letztesBlatt) { const k = (a: typeof A) => (a ? a.plaetze.map(p => [p.i, p.e > 0, p.stufe]).join() + JSON.stringify(a.blatt) : ''); if (letztesBlatt === 0 || k(A) !== k(letztesBlatt as typeof A)) blatt(S.blatt); letztesBlatt = A; }
-    const s = A?.seite || 'A', fl = A && A.phase === 'wurf' ? 3.4 - (A.rest - (jetzt - A.t)) / 1000 : 99; if (A && A.phase === 'wurf' && runde3 !== A.runde) { runde3 = A.runde; if (l3 > 0) { snd(1700, 0.5, 'sine', 0.05 * l3, 500); snd(2550, 0.4, 'sine', 0.02 * l3, 300); } } else if (A?.phase !== 'wurf' && A) seiteVor = A.seite;
+    const s = A?.seite || 'A', fl = A && A.phase === 'wurf' ? 3.4 - (A.rest - (jetzt - A.t)) / 1000 : 99; if (A && A.phase === 'wurf' && runde3 !== A.runde) { runde3 = A.runde; if (l3 > 0) kasinoKlang('muenze_wurf', l3, 1, () => { snd(1700, 0.5, 'sine', 0.05 * l3, 500); snd(2550, 0.4, 'sine', 0.02 * l3, 300); }); } else if (A?.phase !== 'wurf' && A) seiteVor = A.seite;
     const F = 2.3, um = 14 + (s === seiteVor ? 0 : 1), y0 = H + 0.0135; let y = y0, w = s === 'A' ? 0 : PI;
-    if (fl >= 0 && fl < F) { const k = fl / F; y = y0 + 0.78 * 4 * k * (1 - k); w = (seiteVor === 'A' ? 0 : PI) + um * PI * k; if (tonT3 !== A!.runde && k > 0.97) { tonT3 = A!.runde; if (l3 > 0) for (let i = 0; i < 6; i++) setTimeout(() => snd(1350 + i * 60, 0.10, 'sine', (0.06 - i * 0.008) * l3, -40), i * (110 - i * 9)); } }
+    if (fl >= 0 && fl < F) { const k = fl / F; y = y0 + 0.78 * 4 * k * (1 - k); w = (seiteVor === 'A' ? 0 : PI) + um * PI * k; if (tonT3 !== A!.runde && k > 0.97) { tonT3 = A!.runde; if (l3 > 0) kasinoKlang('muenze_fall', l3, 1, () => { for (let i = 0; i < 6; i++) setTimeout(() => snd(1350 + i * 60, 0.10, 'sine', (0.06 - i * 0.008) * l3, -40), i * (110 - i * 9)); }); } }
     else if (fl >= F && fl < 3.2) { const k = (fl - F) / 0.9, q = (1 - k) * 0.16; S.muenze.position.set(0, y0 + q * 0.12, -0.02); S.muenze.rotation.set(w + Math.sin(fl * 34) * q, 0, Math.cos(fl * 34) * q); return; }
     S.muenze.position.set(0, y, -0.02); S.muenze.rotation.set(w, 0, 0);
   }

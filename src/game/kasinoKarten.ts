@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { KA, wunsch, type KTisch } from './kasino';
 import { crewDa, crewDinge, crewHalter } from './kasinoCrew';
 import { lebenIch } from './kasinoLeben';
-import { kasinoTon } from '../core/kasinoTon';
+import { kasinoTon, kasinoKlang } from '../core/kasinoTon';
 import { snd } from '../core/audio';
 import { neonFest } from './neon';
 import { spiele, melde, ichOrt, abstandSaeule, type Spiel, type Strahl, type Schild } from './kasinoSitz';
@@ -51,7 +51,7 @@ function kartentisch(id: string): Spiel | null {
     const u = klemm(b.t / b.d), k = 1 - (1 - u) * (1 - u), f = b.f0 + (b.f1 - b.f0) * weich(u * 1.25 - 0.1); b.o.position.lerpVectors(b.von, b.nach, k); b.o.position.y += Math.sin(u * Math.PI) * b.hoch + Math.abs(Math.sin(f)) * 0.0318 * KG + (Math.cos(f) < 0 ? 0.0003 : 0);
     b.o.rotation.set(0, b.r0 + (b.r1 - b.r0) * k, 0); b.m.rotation.z = f; b.s.position.set(b.o.position.x, F - 0.0002, b.o.position.z); b.s.rotation.y = b.o.rotation.y; const h = b.o.position.y - F; b.s.scale.set(0.078 * KG + h * 0.5, 1, 0.104 * KG + h * 0.5); b.s.visible = h < 0.07 && !b.weg;
   }
-  function aufdecken(c: string) { const b = blaetter.find(x => x.platz < 0 && x.c === '?' && !x.weg); if (!b) return; b.c = c; b.m.geometry = kartenGeo(c); Object.assign(b, { von: b.o.position.clone().setY(b.nach.y), r0: b.o.rotation.y, f0: Math.PI, f1: 0, t: 0, d: 0.42, hoch: 0.012 }); kasinoTon('karte', 0.8); }
+  function aufdecken(c: string) { const b = blaetter.find(x => x.platz < 0 && x.c === '?' && !x.weg); if (!b) return; b.c = c; b.m.geometry = kartenGeo(c); Object.assign(b, { von: b.o.position.clone().setY(b.nach.y), r0: b.o.rotation.y, f0: Math.PI, f1: 0, t: 0, d: 0.42, hoch: 0.012 }); kasinoTon('aufdecken', 0.8); }
   function wisch() { let i = 0; for (const b of blaetter) if (!b.weg) { Object.assign(b, { weg: true, von: b.o.position.clone(), nach: ABLAGE.clone().add(V(0, i++ * 0.0006, 0)), r0: b.o.rotation.y, r1: 0.1, f0: b.f1, f1: b.f1 > 1 ? Math.PI : Math.PI, t: -i * 0.02, d: 0.5, hoch: 0.02 }); } wischt = false; ergebnis = ''; }
 
   // ---------- Marken ----------
@@ -92,14 +92,14 @@ function kartentisch(id: string): Spiel | null {
   }
   function ergebnisZeigen() {
     const me = T!.plaetze[ich]; ergebnisT = jetzt(); auszahlT = 0; if (!me?.e) { gezeigt = true; return; } const a = ART[me.art] || ['', undefined], d = me.zahl - me.e; ergebnis = d > 0 ? `${a[0]} +${d}` : a[0]; ergebnisArt = a[1];
-    if (d > 0) { neonFest(0.5); snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); } else if (!me.zahl) snd(220, 0.25, 'sine', 0.04, -60);
+    if (d > 0) { neonFest(0.5); kasinoKlang('gewinn', 1, 1, () => { snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); }); } else if (!me.zahl) kasinoKlang('verloren', 1, 1, () => snd(220, 0.25, 'sine', 0.04, -60));
   }
   let ergebnisArt: 'gut' | 'schlecht' | undefined;
   function abrechnen(welt: THREE.Vector3 | null) {      // Gewinn vom Geber, dann alles zu mir; verloren: Marken zur Bank
     if (gezeigt || !T) return; gezeigt = true; auszahlT = jetzt(); const me = T.plaetze[ich]; if (!me) return; const c = kreis(ich), e = einsatz.slice(), g = me.zahl - summe(e); einsatz = []; einsaetzeMalen(); kasinoTon('marke', 0.8);
     const heim = ort(ich, 0.2, -0.02), nimm = (x: number) => { haelt = Math.max(0, haelt - x); nachK++; vorratMalen(); kasinoTon('marke', 0.9); };
     if (me.zahl <= 0) { schiebe(e, c, BANK, 0.6, 0.02); haelt = 0; return; }
-    if (g > 0) { const l = inMarken(g, 100), zw = ort(ich, -0.075, 0.03), von = welt ? feld.worldToLocal(welt.clone()).setY(F) : BANK.clone(); schiebe(l, von, zw, 0.55, 0.01, () => { kasinoTon('marke', 0.8); const w = schiebe(l, zw, zw, 0.75, 0, () => schiebe(l, zw, heim, 0.42, 0.035, () => nimm(g))); void w; }); }
+    if (g > 0) { const l = inMarken(g, 100), zw = ort(ich, -0.075, 0.03), von = welt ? feld.worldToLocal(welt.clone()).setY(F) : BANK.clone(); schiebe(l, von, zw, 0.55, 0.01, () => { kasinoTon('marken', 0.8); const w = schiebe(l, zw, zw, 0.75, 0, () => schiebe(l, zw, heim, 0.42, 0.035, () => nimm(g))); void w; }); }
     schiebe(e, c, c, g > 0 ? 1.45 : 0.5, 0, () => schiebe(e, c, heim, 0.42, 0.035, () => nimm(summe(e))));
   }
   dinge.tisch = (was, a, welt) => {

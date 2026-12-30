@@ -292,6 +292,13 @@ leeren das Glas; X oder E stellt es ab. Kostet nichts.
 - Ab Pegel 3,6 schenkt Bosse statt starker Drinks nur noch Wasser aus.
 - Die Namen sind erfunden. Alkohol im Spiel gehört mit zur Altersfreigabe, siehe unten.
 
+## Klang (seit 30.12.2026)
+
+Aufnahmen `ka_*` für Karten (geben, aufdecken, mischen, fächern), Marken (eine, Stapel, Kasse), Roulettekugel (Lauf als Schleife, Klacken, Fach), Münze an Tisch A3, Automat (Hebel, Walzen
+als Schleife, Halt, Hauptgewinn), Gewinn und Verlust, Jubel, Gong der Durchsage, Tasten und Bar (Glas, Einschenken, Schütteln, Schluck). Dazu das Gemurmel `amb_kasino` als Grundgeräusch.
+Geladen werden sie beim Betreten des Spieldecks (`kasinoMusik` in `audio.ts`). `src/core/kasinoTon.ts` führt die Liste mit den Lautstärken; fehlt eine Aufnahme, springt der alte gerechnete Ton ein.
+Herkunft und Prompts: `docs/sound/erzeugt.md`.
+
 ## Wo was liegt
 
 | Datei | Inhalt |
@@ -335,7 +342,7 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 ## Reihenfolge
 
 1. **Gebaut:** Schiff, Deck, Automat, Siebzehn und Vier, Kasse, Preisschalter, Roulette, Tisch A3.
-2. **Gebaut:** Karten und Marken in der 3D-Welt, Platz am Tisch, Bar mit Drinks. Offen: Walzen in der Welt, Figuren der Crew als Mitspieler, eigene Geräusche.
+2. **Gebaut:** Karten und Marken in der 3D-Welt, Platz am Tisch, Bar mit Drinks. Offen: Walzen in der Welt, Figuren der Crew als Mitspieler.
 3. Mehr Schaustücke, auch je Jahreszeit; Lack für die Krake.
 4. Bühne mit eigener Musik (nur eigene oder frei lizenzierte Stücke).
 5. Pokertisch mit Tischpunkten.
@@ -344,7 +351,6 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 - Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Mitspieler sieht man stehen, nicht sitzen.
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
-- Die Geräusche sind einfache Töne.
 - **Musik:** „Lobby Time“ und „Airport Lounge“ von Kevin MacLeod (CC BY 4.0, Nennung unter „Über das Spiel“ ist Pflicht), siehe `docs/sound/kasino-musik.md`.
 - **Lautstärke der Stimmen:** Die Aufnahmen aus ElevenLabs liegen bis zu 20 dB auseinander (Marek im Mittel −28, Bosse −18 LUFS). `src/core/lautheit.ts` misst jede `ka_`-Aufnahme beim Laden und bringt sie
   auf etwa −20 LUFS, wie die übrigen Stimmen im Spiel; 15 % des Unterschieds bleiben, damit Gemurmel leiser klingt als Jubel. Spitzen enden bei −1 dB. Die Dateien selbst bleiben unverändert.

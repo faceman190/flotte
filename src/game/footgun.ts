@@ -7,6 +7,7 @@ import { LYRA_ITEM, lyraGunReady } from './lyraGuns';
 import { P } from './state';
 import { HW, HW_NEU, type HwWaffe } from '../data/handwaffen';
 import { zielRuhe } from './zielblick';
+import { hwLaden, hwStill, hwLadeSchritte, hwSchrittTon, type Schritt } from './hwTon';
 
 // Magazin der Handwaffe zu Fuß (seit Alpha 1.54, mit der neuen Ringanzeige): Planeten und Minen teilen sich denselben Stand.
 // Der Vorrat ist unbegrenzt, nur das Magazin zählt. Leer lädt die Waffe von selbst nach, R lädt früher nach. Der Schneidbrenner (ohne Waffe)
@@ -71,6 +72,7 @@ export const gunHooks = { sync: () => {} };      // Waffe gewechselt oder zum er
 // werfer: Granatwerfer unter dem Lauf gewählt (Taste N); mag, max und reload gelten dann für ihn, rest merkt sich das andere Magazin
 export const GUN = { id: '?', mag: 0, max: 0, reload: 0, reloadT: 1.5, kind: undefined as GunKind | undefined, part: 0, weg: false, zieh: 0, werfer: false, rest: 0 };
 const WERFER_LADEN = 2.6;
+let schritte: Schritt[] | null = null;      // eigene Nachladeklänge der Waffe (hwTon.ts), solange sie lädt
 /** zwischen Lauf und Granatwerfer umschalten; false: diese Waffe hat keinen */
 export function gunWerfer(): boolean {
   gunSync();
@@ -93,7 +95,7 @@ export function gunHolster(weg = !GUN.weg) {
   if (!P.gear?.waffe) { GUN.weg = false; return; }
   if (GUN.weg === weg) return;
   GUN.weg = weg; GUN.zieh = weg ? 0 : ZIEH;
-  if (weg) GUN.reload = 0;
+  if (weg) { GUN.reload = 0; hwStill(); }
   sfxAny('w_x_swap', 3, 0.4);
 }
 
@@ -102,7 +104,7 @@ export function gunSync() {
   if (id === GUN.id) return;
   GUN.id = id; GUN.max = MAG[id] ?? 0; GUN.mag = GUN.max; GUN.reload = 0; GUN.reloadT = RELOAD[id] ?? 1.5; GUN.werfer = false; GUN.rest = 1;
   if (GUN.id !== '?' && GUN.kind !== KIND[id]) sfxAny('w_x_swap', 3, 0.4);      // andere Waffe in der Hand
-  GUN.kind = KIND[id]; gunSounds(GUN.kind); warmFlips(); HS.h = 0;
+  GUN.kind = KIND[id]; gunSounds(GUN.kind); hwLaden(id); warmFlips(); HS.h = 0;
   if (LYRA_ITEM[id]) lyraGunReady(LYRA_ITEM[id]);      // Modell schon laden
   gunHooks.sync();
 }
@@ -120,10 +122,10 @@ export function gunFired() {
 export function gunReload() {
   gunSync();
   if (!GUN.max || GUN.weg || GUN.reload > 0 || GUN.mag >= GUN.max) return;
-  GUN.reload = GUN.reloadT; GUN.part = 0;
+  GUN.reload = GUN.reloadT; GUN.part = 0; hwStill(); schritte = GUN.werfer ? null : hwLadeSchritte(GUN.id);
   if (GUN.werfer) sfx('gw_lade_a0', 0.4, 1.25, () => sfx('gear', 0.25, 1.6));
   else if (LADE[GUN.id]) sfx(LADE[GUN.id][0], 0.5, 1, () => sfx('gear', 0.25, 1.6));
-  else if (!GUN.kind) sfx('gear', 0.25, 1.6, () => snd(260, 0.08, 'triangle', 0.03, -60));
+  else if (!GUN.kind && !schritte) sfx('gear', 0.25, 1.6, () => snd(260, 0.08, 'triangle', 0.03, -60));
 }
 export function gunUpdate(dt: number) {
   gunSync();      // läuft zu Fuß in jedem Bild: Die Aufnahmen der Waffe sind so vor dem ersten Schuss geladen
@@ -133,9 +135,10 @@ export function gunUpdate(dt: number) {
   if (GUN.reload <= 0) return;
   GUN.reload -= dt;
   if (GUN.werfer) { if (GUN.reload <= 0.62 && GUN.part === 0) { GUN.part = 1; sfx('gw_lade_b0', 0.45, 1.1); } }
+  else if (schritte) { const p = 1 - GUN.reload / GUN.reloadT; while (GUN.part < schritte.length && p >= schritte[GUN.part][1]) hwSchrittTon(schritte[GUN.part++]); }
   else if (GUN.kind) { const p = 1 - GUN.reload / GUN.reloadT; while (GUN.part < PARTS.length && p >= PARTS[GUN.part][1]) gunPart(GUN.kind, PARTS[GUN.part++][0]); }
   if (LADE[GUN.id] && GUN.reload <= 0.62 && GUN.part === 0) { GUN.part = 1; sfx(LADE[GUN.id][1], 0.5); }      // Klappe zu, kurz bevor es weitergeht
-  if (GUN.reload <= 0) { GUN.reload = 0; GUN.mag = GUN.max; if (!GUN.kind && !LADE[GUN.id]) snd(520, 0.05, 'triangle', 0.025, 80); }
+  if (GUN.reload <= 0) { GUN.reload = 0; GUN.mag = GUN.max; if (!GUN.kind && !LADE[GUN.id] && !schritte) snd(520, 0.05, 'triangle', 0.025, 80); }
 }
 export const gunMode = (w: { n: number; auto: boolean; gw?: boolean }) => (w.gw ? 'Granaten' : w.n > 1 ? 'Schrot' : w.auto ? 'Dauerfeuer' : 'Einzelfeuer');
 

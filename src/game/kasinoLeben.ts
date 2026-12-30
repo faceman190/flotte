@@ -9,6 +9,7 @@ import { RAUSCH, RAUSCH_GENUG } from './rausch';
 import { DRINKS } from './kasinoModelle';
 import { crewHooks, angriffKuerzlich } from './crewStimmen';
 import { bark, stopBark, hasVoice, rufDauer, rufLaeuft, snd, kasinoMusik } from '../core/audio';
+import { kasinoKlang } from '../core/kasinoTon';
 
 // =====================================================================================
 // Leben auf dem Spieldeck der „Feierabend“ (docs/kasino.md): Wer sagt wann was, und wer bewegt sich dazu.
@@ -111,7 +112,7 @@ function gastSagt(anlass: string, prio = 1) {
   if (!frei(prio)) return false; let s: Spruch | null = null; const d = lebenHooks.gast(fem => (s = ziehe(fem ? 'gast_w' : 'gast_m', anlass))?.text || '', geschaetzt); if (d < 0 || !s) return false;
   const x = s as Spruch; rede = { tab: 'gast', prio, bis: jetzt() + geschaetzt(x.text), nr: rede.nr + 1 }; if (hasVoice(x.id)) void bark(x.id, '', Math.min(1, 1.2 - d / 9)); return true;
 }
-function ansage(s: Spruch, prio = 1) { if (!frei(prio)) return; const nr = rede.nr + 1, d = geschaetzt(s.text) + 1; rede = { tab: 'durchsage', prio, bis: jetzt() + d, nr }; snd(784, 0.5, 'sine', 0.03, -4); setTimeout(() => snd(1046, 0.7, 'sine', 0.026, -5), 210); spaeter(0.75, () => { if (rede.nr !== nr) return; lebenHooks.durchsage(s.text, d); if (hasVoice(s.id)) void bark(s.id, 'funk', 0.7); }); }
+function ansage(s: Spruch, prio = 1) { if (!frei(prio)) return; const nr = rede.nr + 1, d = geschaetzt(s.text) + 1; rede = { tab: 'durchsage', prio, bis: jetzt() + d, nr }; kasinoKlang('gong', 1, 1, () => { snd(784, 0.5, 'sine', 0.03, -4); setTimeout(() => snd(1046, 0.7, 'sine', 0.026, -5), 210); }); spaeter(0.75, () => { if (rede.nr !== nr) return; lebenHooks.durchsage(s.text, d); if (hasVoice(s.id)) void bark(s.id, 'funk', 0.7); }); }
 
 // ---------- Terminals: Kasse, Preise ----------
 let offenTab = '';

@@ -80,6 +80,19 @@ Rechte Maustaste in der Ich-Sicht: Das Auge rückt an das Visier, die Waffe steh
 - **Maus und Streuung**: Durch eine Optik dreht die Maus langsamer (`zielMaus`), und die Schüsse streuen weniger (`zielRuhe`). Sonst lägen sie sichtbar neben dem Strichbild.
 - Das Strichbild steht fest in der Bildmitte, dorthin geht der Schuss. Die Entfernungsmarken sind Zierde: Geschosse fallen im Spiel nicht. `waerme` und `spektral` färben das Bild nur um, sie zeigen keine echte Wärme.
 
+## Klang
+
+`src/game/hwTon.ts` (seit 30.12.2026). Jedes der 20 Modelle hat einen eigenen Schuss in zwei bis drei Fassungen, Legenden klingen etwas tiefer. Waffen mit Schalldämpfer oder
+Dämpfer (auch von der Werkbank) nehmen den gedämpften Schuss ihres Kalibers: Pistole, Gewehr, schwer, Energie. Die Lautstärke folgt dem Wert `laerm` der Werkbank.
+
+- **Nach dem Schuss** (`nach`, Sekunden): Repetieren (KS-86, VS-300), Pumpen (KF-12, VF-90), Unterhebel (HU-38), Aufladen (KE-40, VB-80).
+- **Nachladen** (`laden`, Anteil der Nachladezeit): Schritte zu den Bewegungen der Clips, etwa beim KG-86 Deckel, Kasten, Gurt, Deckel, Durchladen. Trommeln und Langmagazine ab der
+  Grenze `gross` rasten schwerer ein.
+- Geladen wird, was die Waffe in der Hand braucht. Bis dahin und bei den älteren Waffen spielen die Lyra-Aufnahmen beziehungsweise der Laserton.
+- **Koop:** Die Schussmeldung trägt im Feld `h` den Namen des Schusses (`s_ka68`, `d_gewehr`); ältere Stände überlesen es und nehmen `wk`.
+
+Neue Waffe: Eintrag in `KLANG`, Aufnahmen `hw_s_<modell>_0…` nach `asset-src/sound-lazy`, dann `node scripts/build-klaenge.mjs hw_`. Herkunft: `docs/sound/erzeugt.md`.
+
 ## Linke Hand
 **Seit 2026-12-29 haben beide Hände berechnete Griffe aus `src/data/griffe.ts` (docs/haende.md, „Finger an der Waffe“). Nach einer neuen oder
 geänderten Waffe neu rechnen.** Das Folgende gilt als Ausgangslage dafür und für Waffen ohne Eintrag.

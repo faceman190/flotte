@@ -20,3 +20,7 @@ gw_flug<n> = Flug (sw_Proj_Flight_LP) · gw_expl<n> / gw_expl_fern<n> = Explosio
 (sw_Impt_Launcher_Close/Dist) · gw_lade_a0 / gw_lade_b0 = Nachladen (Reload_Launcher_Start/End) ·
 koerper_fall<n> = Körper fällt (sw_Foley_Bodyfall) · aufheben_munition0 / aufheben_heilung0 = Aufsammeln (sw_Pickup_Ammo/Health).
 Lizenz: Epic-Beispielinhalt; Nutzung außerhalb der Unreal Engine wie bei Lyra vom Projektinhaber zu prüfen.
+
+hw_*, ka_*, amb_kasino = mit ElevenLabs erzeugt (eleven_text_to_sound_v3, eigener Zugang des Projektinhabers) am 30.12.2026. Prompts, Kennungen und Schnitt: docs/sound/erzeugt.md.
+hw_s_<modell>_<n> = Schuss · hw_d_<kaliber>_<n> = gedämpfter Schuss · hw_<teil> = Mechanik und Nachladen (src/game/hwTon.ts) · ka_* = Kasino (src/core/kasinoTon.ts) ·
+amb_kasino = Grundgeräusch des Spieldecks. Einzeln in die Paketliste eintragen: node scripts/build-klaenge.mjs hw_ ka_ amb_kasino
