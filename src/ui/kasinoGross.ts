@@ -49,7 +49,7 @@ export function vRoul(): View {
     <div class="pn flush ktF roF"><div class="rt${frei ? '' : ' zu'}">${FELDER.map(knopf).join('')}${andere.map(chips).join('')}${chips(me)}</div>
     <div class="ktB roB">${RO_MARKEN.map((n: number) => `<button class="rm${n === marke ? ' on' : ''}" data-a="romarke" data-n="${n}" aria-label="Marke zu ${n}">${n}</button>`).join('')}<span class="lu"></span>
       <button data-a="rozurueck" ${frei && me.e ? '' : 'disabled'}>Zurück</button><button data-a="roweg" ${frei && me.e ? '' : 'disabled'}>Abräumen</button><button data-a="ronoch" ${frei && !me.e && me.alt ? '' : 'disabled'}>Wie zuletzt</button>
-      <button class="${me.fertig ? '' : 'pri'}" data-a="rofertig" ${frei && (me.e || me.fertig) ? '' : 'disabled'}>${me.fertig ? 'Doch noch setzen' : andere.length ? `Fertig ${fertig}/${T.plaetze.length}` : 'Kugel rollen'}</button></div></div></section>
+      <button class="${me.fertig ? '' : 'pri'}" data-a="rofertig" ${frei && (me.e || me.fertig) ? '' : 'disabled'}>${!frei ? 'Kugel rollen' : me.fertig ? 'Doch noch setzen' : andere.length ? `Fertig ${fertig}/${T.plaetze.length}` : 'Kugel rollen'}</button></div></div></section>
     <aside class="pn"><p class="lb">Letzte Zahlen</p><div class="rv">${verlauf || '<span class="dim">Noch keine</span>'}</div><p class="lb">Am Tisch</p><div>${leute}</div><div class="end">${R.uebung()}</div></aside>` };
 }
 

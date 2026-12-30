@@ -287,8 +287,8 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
 | `scripts/kasinotest.js`, `kasinoleben.js` | Prüfhelfer im Browser, der zweite für Personal und Sprüche |
 | `scripts/kasino-stimmen.mjs` | Sprecherliste und Zeichenzahl |
 
-Deck ändern: `fe_deck.py` anpassen, `bash ansicht.sh "A Promenade" "B Kasse"` für Vorschauen, `fe_lauf.py -- backen` für das Licht (rund 35 Minuten), dann
-`node scripts/pack-feierabend.mjs deck licht bilder daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
+Deck ändern: `fe_deck.py` anpassen, `bash ansicht.sh "A Promenade" "B Kasse"` für Vorschauen, `fe_lauf.py -- backen` für das Licht (35 bis 95 Minuten), dann
+`node asset-src/neu/feierabend/fe_nach.mjs` (nimmt die Wandleuchte vor der Tafel am Tisch A3 heraus) und `node scripts/pack-feierabend.mjs deck licht bilder daten`. Nach einem Zusammenführen mit Konflikt in `public/assets/manifest.json`:
 `node scripts/pack-feierabend.mjs liste` trägt die Dateien neu ein. Gepackt wiegt das Deck 35,3 MB, dazu Licht und Bilder rund 8 MB; das Schiff von außen 3,7 MB.
 
 **Spiegelungen:** Jeder Raum wird einmal rundum aufgenommen und als Kasten auf Metall und glatten Stein gerechnet (`kastenSpiegel` in `neon.ts`). In
@@ -317,7 +317,11 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 ## Was geprüft ist
 
-@@NEU@@
+**Roulette, Tisch A3, größeres Deck (30.12.2026):** im Entwicklungsfenster mit `KT.probe()` gespielt: Roulette mit sieben Einsätzen (Kugel lag im Fach der
+gezogenen Zahl, Abrechnung stimmte), 1024 mit Treffern, Verlust und Mitnehmen, 17+4 mit 1.000 Marken, Automat mit 100, Kasse. `KT.lauftest()` mit 63 und 105
+Läufen: im Spieldeck kein Hängenbleiben, in der Bar zweimal in der Lücke zwischen Tisch und Sitzbank. `kasino-pruefung.mjs` mit 55 Prüfungen in Ordnung,
+`kasino-quoten.mjs` ebenso. Noch nicht geprüft: mit mehreren Menschen am Roulettetisch, auf schwächeren Rechnern.
+
 
 **Stimmen (29.12.2026):** alle 392 Dateien im Browser dekodiert, keine leer oder doppelt, Länge passt zum Text. Im Entwicklungsfenster liefen Begrüßung, Kasse,
 eine Runde an Tisch 1, Tisch 3, Bar, Gast, ein Gespräch und eine Durchsage; jedes Mal lud das Spiel die Aufnahme zum gezeigten Satz, ohne Fehler. Nicht geprüft:

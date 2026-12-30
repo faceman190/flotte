@@ -51,8 +51,8 @@ function kessel() {
   const scheibe = dreh([[0.19, 0.004], [0.254, 0.004], [0.256, 0.016], [RR, 0.028]], 74), p = scheibe.attributes.position, u = scheibe.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, 0.5 + p.getX(i) / (2 * RR), 0.5 - p.getZ(i) / (2 * RR));
   g.add(netz(scheibe, M({ map: b.t, roughness: 0.3, side: THREE.DoubleSide })));
   const steg = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0022, 0.016, 0.064).translate(0, 0.010, -0.223), gold, 37), q = new THREE.Matrix4(); for (let i = 0; i < 37; i++) steg.setMatrixAt(i, q.makeRotationY(-(i + 0.5) * FACH)); g.add(steg);
-  g.add(netz(dreh([[0.19, 0.004], [0.186, 0.022], [0.12, 0.040], [0.05, 0.052], [0, 0.053]].reverse() as [number, number][], 60), holz));
-  g.add(netz(dreh([[0.052, 0.050], [0.050, 0.060], [0.026, 0.068], [0.018, 0.082], [0.024, 0.098], [0.017, 0.112], [0.010, 0.120], [0.0155, 0.134], [0.010, 0.146], [0, 0.149]].reverse() as [number, number][], 32), gold));
+  g.add(netz(dreh([[0.19, 0.004], [0.186, 0.022], [0.12, 0.040], [0.05, 0.052], [0, 0.053]], 60), holz));
+  g.add(netz(dreh([[0.052, 0.050], [0.050, 0.060], [0.026, 0.068], [0.018, 0.082], [0.024, 0.098], [0.017, 0.112], [0.010, 0.120], [0.0155, 0.134], [0.010, 0.146], [0, 0.149]], 32), gold));
   for (let i = 0; i < 4; i++) { const a = i * PI / 2, s = netz(new THREE.CylinderGeometry(0.0045, 0.0055, 0.085, 10).rotateZ(PI / 2).translate(0.058, 0.098, 0), gold), k = netz(new THREE.SphereGeometry(0.011, 16, 10).translate(0.104, 0.098, 0), gold); s.rotation.y = k.rotation.y = a; g.add(s, k); }
   for (const [r, z] of [[0.189, 0.022], [0.255, 0.017]]) g.add(netz(new THREE.TorusGeometry(r, 0.0022, 6, 74).rotateX(PI / 2).translate(0, z, 0), gold));
   return { g, b };
@@ -130,7 +130,7 @@ export function kasinoTische(stellen: { art: string; x: number; y: number }[], T
   const mb = bild(256, 64); mb.g.fillStyle = '#ffffff'; mb.g.fillRect(0, 0, 256, 64); mb.g.fillStyle = '#4a4a4a'; for (let i = 0; i < 6; i++) mb.g.fillRect(i * 256 / 6, 0, 24, 64); mb.t.needsUpdate = true;
   const db = bild(128, 128); db.g.fillStyle = '#ffffff'; db.g.fillRect(0, 0, 128, 128); db.g.translate(64, 64); db.g.fillStyle = '#5a5a5a'; for (let i = 0; i < 6; i++) { db.g.rotate(PI / 3); db.g.fillRect(-9, -64, 18, 20); } db.g.lineWidth = 4; db.g.strokeStyle = '#6a6a6a'; db.g.beginPath(); db.g.arc(0, 0, 34, 0, 2 * PI); db.g.stroke(); db.t.needsUpdate = true;
   const rand = M({ map: mb.t, roughness: 0.4 }), deckel = M({ map: db.t, roughness: 0.4 }), marken = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.0046, 26), [rand, deckel, deckel], MAX); marken.count = 0; marken.frustumCulled = false; marken.setColorAt(0, new THREE.Color()); roul.add(marken);
-  const dolly = netz(dreh([[0, 0], [0.024, 0], [0.024, 0.006], [0.009, 0.012], [0.007, 0.040], [0.013, 0.050], [0.009, 0.062], [0, 0.065]].reverse() as [number, number][], 28), M({ color: '#e3b257', metalness: 1, roughness: 0.15 })); dolly.visible = false; roul.add(dolly);
+  const dolly = netz(dreh([[0, 0], [0.024, 0], [0.024, 0.006], [0.009, 0.012], [0.007, 0.040], [0.013, 0.050], [0.009, 0.062], [0, 0.065]], 28), M({ color: '#e3b257', metalness: 1, roughness: 0.15 })); dolly.visible = false; roul.add(dolly);
   const schirm = bild(512, 848), sm = netz(new THREE.PlaneGeometry(0.40, 0.66), new THREE.MeshBasicMaterial({ map: schirm.t, color: 0xd8d8d8 })); sm.position.set(-1.34, 1.72, -0.66 + 0.0275); roul.add(sm);
   const bl = bild(BW, BH), bm = netz(new THREE.PlaneGeometry(2.10, 1.485).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: bl.t, color: 0xb4b4b4 })); bm.position.y = H + 0.004; a3.add(bm);
   const va = muenzBild('A'), v3 = muenzBild('3'), gold = M({ color: '#d9a24a', metalness: 1, roughness: 0.22 }), fl = (b: Bild) => M({ map: b.t, metalness: 0.45, roughness: 0.32, emissive: '#ffffff', emissiveMap: b.t, emissiveIntensity: 0.22 });
@@ -190,7 +190,7 @@ const Z: Ziel = { mitte: new THREE.Vector3(), richtung: new THREE.Vector3(), hoc
 export function tischZiel(tab: string, dt: number): Ziel | null {
   if (!S || (tab !== 'ka_r1' && tab !== 'ka_a3')) return null; S.wurzel.updateWorldMatrix(true, false);
   if (tab === 'ka_r1') { const rollt = KA.ro && (KA.ro.phase === 'rollt' || KA.ro.phase === 'ende'); zoom += ((rollt ? 1 : 0) - zoom) * Math.min(1, dt * 2.2); Z.mitte.set(S.roul.position.x - 0.18 - 0.86 * zoom, 0.96, S.roul.position.z + 0.10 * (1 - zoom)); Z.richtung.set(0, 0.60 + 0.22 * zoom, 0.80 - 0.23 * zoom); Object.assign(Z, { hoch: 1.32 - 0.34 * zoom, breit: 2.7 - 1.6 * zoom, nah: 1.15, fern: 2.7, fov: 42 }); }
-  else { Z.mitte.set(S.a3.position.x, 0.98, S.a3.position.z); Z.richtung.set(0, 0.86, 0.51); Object.assign(Z, { hoch: 1.62, breit: 2.42, nah: 1.5, fern: 3.4, fov: 40 }); }
+  else { Z.mitte.set(S.a3.position.x, 0.92, S.a3.position.z + 0.05); Z.richtung.set(0, 0.90, 0.43); Object.assign(Z, { hoch: 1.78, breit: 2.5, nah: 1.5, fern: 3.6, fov: 66 }); }
   Z.mitte.applyMatrix4(S.wurzel.matrixWorld); Z.richtung.normalize().transformDirection(S.wurzel.matrixWorld); return Z;
 }
 export const RO_ROTE = RO_ROT;

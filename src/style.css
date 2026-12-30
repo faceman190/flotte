@@ -886,6 +886,7 @@ body.cockpit #ctrlP{bottom:auto;top:64px;transform-origin:top left;opacity:.82}
 .tm.ka[data-t=ka_blatt]{--ka2:#a9c4d6;--ka3:#1d3f58}
 .tm.ka[data-t=ka_roul],.tm.ka[data-t=ka_blatt]{height:min(1000px,100%)}
 .rs{position:absolute;left:18px;bottom:18px;display:flex;align-items:baseline;gap:16px;padding:12px 20px;background:rgba(12,9,10,.86);color:#f3e8d6;font:600 22px var(--fh);letter-spacing:.03em}
+.tm.ka[data-t=ka_blatt] .rs{bottom:auto;top:18px}
 .rs b{font:700 30px/1 var(--fh);color:#fbecd0}.rs .mo{font:600 30px/1 var(--fm);color:#f0cf96;min-width:1.3em;text-align:right}.rs .dim{color:#b3a593}.rs .up{color:#f6d694}.rs .rz{padding:5px 14px 3px;background:#1d1a1f}.rs .rz.rot{background:#a81a28}.rs .rz.null{background:#107a40}
 .tm.ka .pn.ktF.roF{padding:22px 26px 18px;gap:14px}.rt{position:relative;width:100%;max-width:1180px;margin:0 auto;aspect-ratio:14/4.62;flex:none}
 .tm.ka .rt .rb{position:absolute;padding:0;min-height:0;min-width:0;clip-path:none;background:none;box-shadow:inset 0 0 0 1px rgba(244,229,198,.62);color:#fff6e2;font:700 26px/1 var(--fh);letter-spacing:.02em;text-transform:none;opacity:1;transition:filter .12s}

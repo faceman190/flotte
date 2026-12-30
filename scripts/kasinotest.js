@@ -71,7 +71,7 @@ KT.lauftest = async (n = 60, saat = 7) => {
   const I = DT.I, IN = I.IN, K = (await KT.modul('/src/core/input.ts')).keys, R = DT.E.renderer.render, hy = DT.DK.deckTune.hybrid, aus = {}; KT.lauf = 'läuft'; const rnd = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
   DT.E.renderer.render = function () {}; DT.DK.deckTune.hybrid = false;
   const geh = (tx, tz, max, dreh = 0) => { let still = 0, j = 0; K.KeyW = true; for (; j < max; j++) { const dx = tx - IN.x, dz = tz - IN.z; if (Math.hypot(dx, dz) < 0.5) break; IN.yaw = Math.atan2(-dx, -dz) + dreh; const x = IN.x, z = IN.z; lf.tick(1 / 30); still = Math.hypot(IN.x - x, IN.z - z) < 0.01 ? still + 1 : 0; if (still > 12) break; } K.KeyW = false; return j; };
-  for (const [name, a, b, c, d, m] of [['Spieldeck', 10.2, 43.8, -31.8, -16.2, 1], ['Bar', 52.2, 67.8, -31.8, -20.4, 0.5], ['Kasse', 4.2, 19.8, -7.8, -2.6, 0.25]]) {
+  for (const [name, a, b, c, d, m] of [['Spieldeck', -1.8, 43.8, -31.8, -16.2, 1], ['Bar', 52.2, 67.8, -31.8, -20.4, 0.5], ['Kasse', 4.2, 19.8, -7.8, -2.6, 0.25]]) {
     const frei = () => { for (;;) { const p = [-(c + rnd() * (d - c) + 12), -53 - a - rnd() * (b - a)]; if (I.walkFree(...p)) return p; } }, e = aus[name] = { laeufe: Math.round(n * m), da: 0, vorn: [], nische: [] };
     for (let i = 0; i < e.laeufe; i++) {
       const s = frei(), t = frei(); IN.x = s[0]; IN.z = s[1]; geh(...t, 700); if (Math.hypot(t[0] - IN.x, t[1] - IN.z) < 0.5) { e.da++; continue; }

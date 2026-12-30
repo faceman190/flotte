@@ -74,7 +74,11 @@ setInterval(() => {
 }, 250);
 // Mehrere Meldungen kurz hintereinander (Tisch und Stand) ergeben ein Bild
 let bald = 0;
-const neuZeichnen = (ms = 0) => { if (ms) { setTimeout(() => { if (offen) kaUi.malen(); }, ms); return; } if (!bald) bald = window.setTimeout(() => { bald = 0; if (offen) kaUi.malen(); }, 0); };
+const neuZeichnen = (ms = 0) => { if (ms) { setTimeout(() => { if (offen) kaUi.malen(); }, ms); return; } if (!bald) bald = window.setTimeout(() => { bald = 0; if (druck && performance.now() - druck < 1500) { nachher = true; return; } if (offen) kaUi.malen(); }, 0); };
+// Setzen am selben Tisch gerade andere, kommt mitten im Klick ein neues Bild: Der gedrückte Knopf wäre weg und der Klick verloren. Darum erst nach dem Loslassen malen.
+let druck = 0, nachher = false;
+const los = () => setTimeout(() => { druck = 0; if (nachher) { nachher = false; if (offen) kaUi.malen(); } }, 0);
+addEventListener('pointerdown', () => { if (offen) druck = performance.now(); }, true); addEventListener('pointerup', los, true); addEventListener('pointercancel', los, true);
 kasinoHooks.gekauft = lebenKauf; kasinoHooks.preis = lebenPreis; kasinoHooks.nein = lebenNein; kasinoHooks.tisch = lebenTisch;
 kasinoHooks.neu = () => { if (offen) { tischToene(); neuZeichnen(); } };
 
