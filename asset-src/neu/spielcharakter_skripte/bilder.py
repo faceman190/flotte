@@ -143,14 +143,21 @@ for j in jobs:
     elif art in ('lyra', 'granate'):
         dreh = Matrix.Rotation(math.radians(-90), 4, 'X')            # Rahmen des Waffenknochens (x = Lauf, z = oben) aufrichten
     else:
-        dreh = Matrix.Identity(4)
+        dreh = Matrix.Rotation(math.radians(180), 4, 'Z') if j.get('hinten') else Matrix.Identity(4)      # Rucksäcke von hinten zeigen (die Außenseite)
     if art in ('waffe', 'lyra'): dreh = Matrix.Rotation(math.radians(-22), 4, 'Y') @ dreh     # schräg ins Bild, Mündung oben (füllt das Quadrat besser)
     if art == 'granate': dreh = Matrix.Rotation(math.radians(-24), 4, 'Y') @ dreh
     for o in meshes: o.matrix_world = dreh @ o.matrix_world
     bpy.context.view_layer.update()
 
+    # Paare der eigenen Hersteller (scripts/build-ausruestung.mjs): alle Stücke verbinden, unten in links und rechts trennen
+    if j.get('paar'):
+        for q in sc.objects: q.select_set(False)
+        for q in meshes: q.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        if len(meshes) > 1: bpy.ops.object.join()
+        meshes = [bpy.context.view_layer.objects.active]; bpy.context.view_layer.update()
     # beide Handschuhe in einem Netz (scripts/build-haende.mjs): in links und rechts trennen
-    if len(meshes) == 1 and meshes[0].name.lower().startswith('handschuh'):
+    if len(meshes) == 1 and (j.get('paar') or meshes[0].name.lower().startswith('handschuh')):
         o = meshes[0]; p = o.copy(); p.data = o.data.copy(); sc.collection.objects.link(p)
         for q, seite, name in ((o, 1, 'handschuh_l'), (p, -1, 'handschuh_r')):
             bm = bmesh.new(); bm.from_mesh(q.data); mw = q.matrix_world

@@ -39,6 +39,7 @@ import { crewBesuch, crewSpruch, crewFetzen, crewDurchsage, crewEile, crewHooks 
 import { loadDeck, buildDeck, hasDeck, loadHangar, buildHangar, EBENE, type Ebene, type Deck, type HangarBuild, type DeckQuartier } from './deck';
 import { QS, eigeneDeko, nrText, FUND_FARBE, ortKennung, type QDeko } from './quartier';
 import { puppenAufbau, puppenUpdate, puppenAbbau } from './schaupuppe';
+import { schauwandAufbau, schauwandUpdate, schauwandAbbau } from './schauwand';
 import { REP } from './reputation';
 import { stellLokal, fzImRaum, flaeche as laderaumFlaeche, bloecke as laderaumBloecke, rampenLokal, klappBoden, hatKlappBoden } from './laderaum';
 import { FZ } from '../models/rover';
@@ -693,6 +694,7 @@ function build(st: Station) {
       // Bucht; die Auswahlseite (Einladungen, Mitfliegen) erscheint nur, wenn es etwas zu wählen gibt (neuling-lauf.md Nr. 7)
       act: () => { if (dk.ebenen && EBENE.e === 'h') ebeneFahrt('d'); else if (!buchtEinladungen().length && !buchtHooks.piloten().length) buchtHooks.fahren('', 0); else { QS.mode = 'bucht'; interiorHooks.openTab('quartier', ''); } } });
     puppenAufbau(dk.puppen, g);      // Schaupuppen des Ausrüsters (schaupuppe.ts)
+    if (dk.puppen?.length) schauwandAufbau(g);      // Waffenwand hinter dem Tresen, gibt es nur in diesem Laden (schauwand.ts)
   }
 
   boxUV(S, 1 / 6);
@@ -1063,7 +1065,7 @@ export function leaveInterior() {
   if (document.pointerLockElement === gl && !keepLockForFlight()) document.exitPointerLock();
   disposeParked();
   clearOthers();
-  puppenAbbau();
+  puppenAbbau(); schauwandAbbau();
   stationGroup = null;
   if (group) {
     scene.remove(group);
@@ -1839,7 +1841,7 @@ export function updateWalk(dt: number) {
     if (hangarBody) hangarBody.visible = hs;
     for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
-    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (lebenLaeuft()) kasinoTischeUpdate(IN.x, IN.z, ''); if (settledT + 3 < G.time) lebenTick(false);
+    puppenUpdate(IN.x, IN.z, on, deck.seen); schauwandUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (lebenLaeuft()) kasinoTischeUpdate(IN.x, IN.z, ''); if (settledT + 3 < G.time) lebenTick(false);
   }
   // eigene Figur: Außensicht, oder Ich-Sicht mit ganzem Körper (avatar.ts bodyView, seit 2026-11-24)
   const tpOn = SEQ.t < 0 && (VIEW.tp || bodyView());

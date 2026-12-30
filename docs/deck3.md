@@ -69,6 +69,13 @@ Ablauf: `blender -b --python d4_backen.py` → `node d4_plan.mjs` → `node scri
 - Gerader Lauf vom Hangar in die Vorhalle und von der Ankunft bis in die Kantine ohne Hängenbleiben.
 - Das alte Deck (Modell 43,8 MB, 17 Lichtkarten) ist aus dem Spiel entfernt.
 
+## Waffenwand beim Ausrüster (29.12.2026)
+
+- Hinter der Ausgabe hängen die 14 Grundwaffen von Kolbrück (links) und Voltmark (rechts) auf einer beleuchteten Lamellenwand mit Namensschildern.
+- Eigene Datei `lazy/Schauwand` (4,7 MB, 154.043 Dreiecke): wird erst ab 46 m Abstand geladen und bis 62 m gezeichnet (`src/game/schauwand.ts`). Licht und Schatten der Wand sind eingebacken.
+- `scripts/deck4-waffenwand.mjs` nimmt die alten Schauwaffen, Schienen, Haken und Preisschilder aus `base/Deck4` heraus (85.318 Dreiecke). Nach jedem neuen Lauf von `pack-deck4.mjs glb` muss es wieder laufen. Mit `pruefen` zeigt es nur an, was es entfernen würde.
+- `scripts/build-schauwand.mjs <wand_roh.glb>` packt die Ausgabe aus Blender; ohne Angabe packt es die vorhandene Quelle neu.
+
 ## Offen
 
 - Mit zwei Spielern gleichzeitig nicht geprüft (Aufzug, Sichtbarkeit je Ebene).
@@ -80,3 +87,9 @@ Ablauf: `blender -b --python d4_backen.py` → `node d4_plan.mjs` → `node scri
 ![Vorhalle](bilder/deck4-vorhalle.jpg)
 ![Werft](bilder/deck4-werft.jpg)
 ![Kantine](bilder/deck4-kantine.jpg)
+
+## Ausrüster, neue Einrichtung (2026-12-30)
+Bühnen, Regale, Waren, Schilder und Bodenaufdrucke des alten Ladens sind aus `base/Deck4` heraus (`scripts/deck4-ausruester.mjs`, nach `deck4-waffenwand.mjs`; nach jedem neuen `pack-deck4.mjs glb` beide wieder laufen lassen). Wände, Decke, Tresen und die Waffenwand bleiben.
+Die neue Einrichtung ist eine eigene Datei, `lazy/Ausruester` (`scripts/build-ausruester.mjs`, geladen von `src/game/schauwand.ts`): links die Bühne OSTRIEG mit fünf Puppen, rechts TORNHAGEN und HALVORSUND mit vier, hinten die Regale mit den Aufsätzen von Kolbrück und Voltmark, an den Seiten Helme und Rucksäcke, zwei Vitrinentische mit Munition und Energiezellen, eigene Helme in den Schaufenstern, neuer Boden.
+Möbel und Boden tragen gebackenes Licht (`wand_fertig`, `boden_fertig`), Leuchtstreifen und Schrift heißen `w_*`, Glas `w_glas`; alles andere ist Ware mit dem Ladenlicht der Puppen.
+Puppen, Hindernisse und die Wege der Kundschaft stehen in `asset-src/data/deck_bastion4.json` (`puppen`, `blocks`, `punkte.ausr`).

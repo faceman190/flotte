@@ -81,3 +81,9 @@ eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `W
 ## Werkbank
 
 Die KA-68 lässt sich im Spiel aus Einzelteilen umbauen und lackieren, siehe `docs/werkbank.md`. Dafür kamen dazu: `Kolbrueck_KA68S.glb` (Rahmenschaft KS-L, Präzisionsschaft KS-P) und die Farbmasken `*_maske.webp`. Vorderschaft, langes Magazin, Trommel und Zielfernrohr wurden dabei vereinfacht, damit die vollste Kombination unter 100.000 Dreiecken bleibt (97.656).
+
+## Laden und Ausstellung
+
+- Der Ausrüster der Bastion führt immer alle 14 Grundmodelle (`SCHAUWAND_BASTION` in `src/game/inventory.ts`). Für die starken Modelle gilt weiterhin der Rang. Die anderen Stationen verkaufen wie bisher ihre eigene Auswahl.
+- Die Waffen an der Wand sind leichte Fassungen aus denselben Modellen. Ändert sich ein Modell oder die Grundfarbe, muss die Wand neu gebaut werden (`docs/deck3.md`, Abschnitt „Waffenwand“).
+- Die alten Waffen (AR-39, KG-30, SP-12, TF-8, GW-40, P-7, SM-4 und andere) sind noch im Spiel und im Laden.

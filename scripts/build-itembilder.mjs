@@ -35,7 +35,7 @@ const WAFFEN = [
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const jobs = [];
-for (const n of fs.readdirSync(LAZY).filter(x => /^Teil_.*\.glb$/.test(x))) jobs.push({ name: 'aus_' + n.slice(5, -4), file: path.join(LAZY, n), art: 'teil' });
+for (const n of fs.readdirSync(LAZY).filter(x => /^Teil_.*\.glb$/.test(x))) jobs.push({ name: 'aus_' + n.slice(5, -4), file: path.join(LAZY, n), art: 'teil', paar: /^Teil_(pa|lr|og)\w+_(handschuh|stiefel)\./.test(n), hinten: /^Teil_(rs|lg|tr)\d|^Teil_(pa|lr)\w+_rucksack/.test(n) });
 for (const [name, file, art] of [['aus_kg30', 'LyraGewehr', 'lyra'], ['aus_sp12', 'LyraPistole', 'lyra'], ['aus_tf8', 'LyraFlinte', 'lyra'], ['aus_granate', 'LyraGranate', 'granate']]) jobs.push({ name, file: path.join(LAZY, file + '.glb'), art });
 for (const w of WAFFEN) {
   const f = m.files['station/Mine_W_' + w.id]; if (!f) { console.warn('Modell fehlt: Mine_W_' + w.id); continue; }

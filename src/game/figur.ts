@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { MANIFEST } from '../core/assets';
 import { renderer, teilVorwaermen } from '../core/engine';
 import { FIGUR_TEILE } from '../data/figurTeile';
+import { AR_TEILE, AR_ZU, AR_HALTER } from '../data/ausruestung';
 import { gesichtAus, neuesGesicht, haarDatei, hautFaktor, HAAR_PLAETZE, HAARFARBEN, KOPF_DATEI, FORM_KEYS, type Gesicht } from '../data/gesicht';
 
 // =====================================================================================
@@ -25,11 +26,11 @@ export const PLAETZE: Platz[] = ['helm', 'weste', 'overall', 'handschuh', 'stief
 export interface Tracht { figur: number; teile: Partial<Record<Platz, string>>; ton?: Partial<Record<Platz, [number, number, number]>>; puppe?: boolean; gesicht?: string | null; haarfarbe?: string }      // ton: eingefärbtes Teil (gear.ts ton)   // puppe: Schaupuppe im Laden (Körper in Puppengrau, ohne Haare; schaupuppe.ts)
 let PUPPE_MAT: THREE.MeshStandardMaterial | null = null;
 const puppeMat = () => (PUPPE_MAT ||= Object.assign(new THREE.MeshStandardMaterial({ color: 0x777a7c, roughness: 0.52, metalness: 0 }), { name: 'Schaupuppe', envMapIntensity: 0.3 }));
-export const TEIL_PLATZ = FIGUR_TEILE.teile as Record<string, Platz>;
+export const TEIL_PLATZ: Record<string, Platz> = { ...(FIGUR_TEILE.teile as Record<string, Platz>), ...AR_TEILE };
 // Waffe in der Halterung am Körper (manny/WeaponLayer.js HOLSTER): um so viel steht sie weiter vom Körper ab, je nachdem, was getragen
 // wird – [am Rücken, am Oberschenkel] in Metern, es gilt das dickste Teil. Am Bild abgeglichen (27.11.2026): Der Plattenträger hat eine
 // Rückenplatte über die ganze Breite, die Rüstung einen Rückenschild.
-const HALTER_TIEFE: Record<string, [number, number]> = { weste_01: [0.1, 0], overall_02: [0.06, 0.04], overall_01: [0.015, 0.01] };
+const HALTER_TIEFE: Record<string, [number, number]> = { weste_01: [0.1, 0], overall_02: [0.06, 0.04], overall_01: [0.015, 0.01], ...AR_HALTER };
 const _ht: [number, number] = [0, 0];
 /** trägt die Figur einen Rucksack? Dann hängen Langwaffen seitlich daran (WeaponLayer.js, Halterung pack) */
 export const traegtRucksack = (t?: Tracht | null) => !!t?.teile?.rucksack;
@@ -298,7 +299,7 @@ export class Figur {
       for (const i of neu) { if (have.has(i.file)) { this.drop(i); continue; } this.root.add(i.mesh); this.inst.push(i); }
       for (const f of this.files) lassen(f);
       this.files = want.map(w => w.f);
-      this.maskieren(new Set(teile.map(x => x[0])));
+      this.maskieren(new Set(teile.map(x => x[0])), teile.map(x => x[1]));
       if (g) this.gesichtAnwenden();
       this.bereit = def.teile.every(k => this.inst.some(i => i.file === k.f));
       this.fertig = true;
@@ -376,15 +377,18 @@ export class Figur {
     }
   }
   // Körperflächen unter getragenen Teilen ausblenden; Haare verschwinden unter einem Helm
-  private maskieren(an: Set<Platz>) {
+  private maskieren(an: Set<Platz>, ids: string[]) {
+    const zu = ids.some(id => AR_ZU.has(id));      // geschlossener Helm (data/ausruestung.ts)
     const zonen = PLAETZE.filter(p => an.has(p) && VERDECKT[p]).map(p => VERDECKT[p]!);
     for (const i of this.inst) {
+      // unter einem geschlossenen Helm fehlen Kopf, Augen, Bart und Brauen
+      if ((i.file === KOPF_DATEI && i.netz.name !== 'kopf') || i.file.startsWith('lazy/Gesicht_haar') || /^(bart|augenbrauen)/.test(i.netz.name)) i.mesh.visible = !zu;
       if (i.file.startsWith('lazy/Gesicht_haar_frisur') || i.file === 'lazy/Gesicht_haar_haare') { i.mesh.visible = !an.has('helm'); continue; }
       if (i.netz.name === 'haende' && an.has('handschuh')) { i.mesh.visible = false; continue; }      // der Handschuh reicht selbst bis in den Ärmel
       if (i.netz.name.startsWith('buendchen')) { i.mesh.visible = !an.has('overall'); continue; }      // Overalls bringen ihren eigenen Ärmel mit
       if (!i.base) continue;
       if (i.netz.name === 'haare') { i.mesh.visible = !an.has('helm'); continue; }
-      const ms = [...(i.netz.name === 'koerper' ? zonen : []), ...(i.weg || [])].map(z => maske(i.netz, z));
+      const ms = [...(i.netz.name === 'koerper' ? zonen : []), ...(zu && (i.netz.name === 'koerper' || i.netz.name === 'kopf') ? ['^head$'] : []), ...(i.weg || [])].map(z => maske(i.netz, z));
       const idx = i.mesh.geometry.index!, out = idx.array as Uint32Array, src = i.base;
       let o = 0;
       for (let t = 0, n = src.length / 3; t < n; t++) {

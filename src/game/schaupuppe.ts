@@ -27,14 +27,19 @@ interface Puppe { d: DeckPuppe; holder: THREE.Group; fig: Figur | null; steht: b
 let puppen: Puppe[] = [], parent: THREE.Object3D | null = null, laedt = false, gen = 0;
 const mats = new Map<THREE.Material, THREE.Material>();
 
-function ladenlicht(src: any): THREE.Material {
+// Grundlicht von oben und ein Strahler schräg von vorn oben (vom Betrachter aus, damit Leder und Metall aus jeder Richtung Glanz zeigen)
+const STRAHLER = `irradiance += puppeLicht * (0.55 + 0.75 * max(0.0, inverseTransformDirection(normal, viewMatrix).y * 0.5 + 0.5));
+  { IncidentLight strahler; vec3 oben = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; strahler.visible = true; strahler.color = puppeLicht * vec3(6.6, 6.1, 5.5);
+    strahler.direction = normalize(geometryViewDir * 0.75 + oben * 0.85 + vec3(0.45, 0.0, 0.0));
+    RE_Direct(strahler, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`;
+export function ladenlicht(src: any): THREE.Material {
   let m = mats.get(src);
   if (m) return m;
   const mm = src.clone() as any, prev = src.onBeforeCompile, pk = src.customProgramCacheKey;
   mm.onBeforeCompile = (s: any, r: any) => {
     prev.call(mm, s, r); s.uniforms.puppeLicht = LICHT;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 puppeLicht;')
-      .replace('#include <lights_fragment_maps>', 'irradiance += puppeLicht * (0.42 + 0.58 * max(0.0, inverseTransformDirection(normal, viewMatrix).y * 0.5 + 0.5));\n#include <lights_fragment_maps>');
+      .replace('#include <lights_fragment_maps>', STRAHLER + '\n#include <lights_fragment_maps>');
   };
   mm.customProgramCacheKey = () => pk.call(src) + '|puppe';
   mm.userData.puppe = true; mm.envMapIntensity = 0.45;
@@ -80,7 +85,8 @@ async function laden() {
     p.fig.setzen({ figur: 1, teile: p.d.teile as Partial<Record<Platz, string>>, puppe: true });
     // Die Stehhaltung wird mit dem Mixer gesetzt und sofort wieder gelöst: Dafür braucht das Skelett bewegliche Knochen, danach stehen sie fest
     const mx = () => stellen(p, root, i);
-    if (mannyAnim()?.clips) mx(); else setTimeout(() => { if (g === gen && !p.steht) mx(); }, 4000);
+    let n = 0; const warten = () => { if (g !== gen || p.steht) return; if (mannyAnim()?.clips || n++ > 40) mx(); else setTimeout(warten, 1000); };      // der Bewegungssatz kommt auf langsamen Rechnern erst nach den Puppen
+    warten();
   }
 }
 

@@ -5,6 +5,7 @@
 // =====================================================================================
 
 import { HW_GEAR } from './handwaffen';
+import { AR_GEAR } from './ausruestung';
 import { WT_GEAR, wbGear } from './werkbank';
 // Art des Gegenstands: alles bis 'modul' lässt sich anlegen, 'verbrauch' wird benutzt, 'fund' nur verkauft
 export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'waffenteil' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
@@ -69,6 +70,7 @@ export interface GearDef {
   img?: string;                                    // eigenes Bild statt des Bildbogens (Schlüssel in den Texturen: aus_…, gerendert aus dem echten Modell von scripts/build-itembilder.mjs)
   variante?: boolean;                              // Ausführung einer Handwaffe (Kolbrück, Voltmark): nicht in der Beute, im Laden je Station nur eine Handvoll
   ton?: [number, number, number];                  // Farbton des Teils an der Figur: Faktoren auf sein Bild (Kleidung der „Feierabend“)
+  linie?: string;                                  // Hersteller (tornhagen, halvorsund, ostrieg): der Ausrüster der Bastion führt alles davon (inventory.ts)
   kasino?: boolean;                                // nur am Preisschalter der „Feierabend“ (docs/kasino.md)
   teil?: string;                                   // Modell an der Spielerfigur: Ausrüstungsteil aus dem Paket „Spielcharakter“ (game/figur.ts, z. B. helm_01)
   vakuum?: boolean;                                // Helm oder Anzug ist druckdicht: nötig für den Außenbordeinsatz (game/eva.ts)
@@ -110,6 +112,8 @@ export const GEAR = {
   ruck_lasten: { n: 'Lastengestell', kind: 'rucksack', rar: 2, val: 1500, desc: 'Tragegestell der Bergleute. Fasst viel, drückt aufs Tempo.', st: { plaetze: 14, tempo: -4 }, shop: 1, teil: 'rucksack_02', img: 'aus_rucksack_02' },
   ruck_mmu: { n: 'Manövrierrucksack MR-1', kind: 'rucksack', rar: 1, val: 2800, desc: 'Tornister mit Kaltgasdüsen und zwei Drucktanks für Außenbordeinsätze: freies Fliegen ums Schiff. Ohne ihn halten dich nur die Leine und der Traktorstrahl deines Schiffs.', st: { plaetze: 4 }, shop: 0, immer: true, duesen: true },
   ruck_schwebe: { n: 'Schwebetornister', kind: 'rucksack', rar: 3, val: 6000, desc: 'Trägt sein Gewicht selbst.', st: { plaetze: 20 } },
+  // Rüstungen, Rucksäcke und Kleidung von Tornhagen, Halvorsund und Ostrieg (data/ausruestung.ts, docs/ausruestung.md)
+  ...AR_GEAR,
   // ----- Waffen -----
   waffe_pistole: { n: 'Dienstpistole P-7', kind: 'waffe', rar: 0, val: 200, desc: 'Zuverlässige Seitenwaffe der Flotte.', st: { schaden: 8 }, shop: 0, img: 'aus_p9' },
   waffe_karabiner: { n: 'Sturmgewehr AR-39', kind: 'waffe', rar: 1, val: 900, desc: 'Das Standardgewehr der Flotte. Kurz genug für enge Gänge.', st: { schaden: 16 }, shop: 1, img: 'aus_ar39' },

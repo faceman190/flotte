@@ -153,12 +153,15 @@ export function useItem(i: number): string {
 const VARIANTEN_FEST: Record<string, string[]> = {
   waffe_kp29_t: ['heimring', 'eisstation'], waffe_vl15_x: ['rotrelais', 'sonnenwacht'], waffe_va60_d: ['kupfermine', 'wachtposten'], waffe_ke40_w: ['splittermine', 'tess'],
 };
+// Der Ausrüster der Bastion führt alles, was an seiner Schauwand hängt: die 14 Grundmodelle von Kolbrück und Voltmark (game/schauwand.ts)
+const SCHAUWAND_BASTION = new Set(['kp29', 'km24', 'ka68', 'kf12', 'ks86', 'kg86', 'ke40', 'vl15', 'vm35', 'va60', 'vf90', 'vs300', 'vg120', 'vb80'].map(m => 'waffe_' + m));
 // Angebot einer Station: steht je Station fest. Größere Auswahl in gefährlichen Sektoren.
 export function gearStock(stationId: string, danger: number): string[] {
   return GEAR_IDS.filter(id => {
     const d = gearDef(id)!;
     if (d.shop === undefined) return false;
-    if (d.immer) return true;
+    if (d.immer || (stationId === 'bastion' && (SCHAUWAND_BASTION.has(id) || d.linie))) return true;
+    if (d.linie) return hashStr(stationId + ':' + id) % 100 < 28;      // andere Läden: eine Auswahl der Rüstungen und Kleider
     if (d.shop === 2 && danger < 3) return false;
     const h = hashStr(stationId + ':' + id) % 100;
     return h < (d.shop === 0 ? 85 : d.shop === 1 ? 55 : 60);
