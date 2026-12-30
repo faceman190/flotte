@@ -6,6 +6,7 @@ import { clamp, d3 } from '../core/util';
 import { snd, sfx, loopVol } from '../core/audio';
 import { P, G, stats, saveGame } from './state';
 import { SHIP } from './player';
+import { haltezoom, zoomFov } from './haltezoom';
 import { Figur, neuesSkelett } from './figur';
 import { figTracht } from './avatar';
 import { evaContainer } from './begegnungen';
@@ -255,11 +256,11 @@ export function updateEva(dt: number) {
     const vor = Math.ceil(EVA.pump); EVA.pump -= dt; EVA.prompt = `Laderaum wird leer gepumpt … ${Math.max(0, Math.ceil(EVA.pump))}`;
     if (Math.ceil(EVA.pump) !== vor) snd(EVA.pump > 0 ? 520 : 760, 0.25, 'square', 0.03);
     if (EVA.pump <= 0) radio('SYSTEM', 'Druck null. Rampe öffnet.', '#9fd8ff');
-    EVA.yaw -= steer.dx * 0.0024; EVA.pitch = clamp(EVA.pitch - steer.dy * 0.0022, -1.4, 1.4); steer.dx = steer.dy = 0;
+    EVA.yaw -= steer.dx * 0.0024 * haltezoom(); EVA.pitch = clamp(EVA.pitch - steer.dy * 0.0022 * haltezoom(), -1.4, 1.4); steer.dx = steer.dy = 0;
     return;
   }
   // Blick: Maus (eingefangen) oder freie Kamera
-  EVA.yaw -= steer.dx * 0.0024; EVA.pitch = clamp(EVA.pitch - steer.dy * 0.0022, -1.4, 1.4); steer.dx = steer.dy = 0;
+  EVA.yaw -= steer.dx * 0.0024 * haltezoom(); EVA.pitch = clamp(EVA.pitch - steer.dy * 0.0022 * haltezoom(), -1.4, 1.4); steer.dx = steer.dy = 0;
   if (look.dx || look.dy) { EVA.yaw -= look.dx * 0.003; EVA.pitch = clamp(EVA.pitch - look.dy * 0.003, -1.4, 1.4); look.dx = look.dy = 0; }
   _f.set(-Math.sin(EVA.yaw) * Math.cos(EVA.pitch), Math.sin(EVA.pitch), -Math.cos(EVA.yaw) * Math.cos(EVA.pitch));
   _r.set(Math.cos(EVA.yaw), 0, -Math.sin(EVA.yaw));
@@ -345,6 +346,7 @@ export function evaCamera() {
   _f.set(-Math.sin(EVA.yaw) * Math.cos(EVA.pitch), Math.sin(EVA.pitch), -Math.cos(EVA.yaw) * Math.cos(EVA.pitch));
   _c.set(EVA.x, EVA.y + 0.4, EVA.z).addScaledVector(_f, -3.6).addScaledVector(_u, 0.7);
   camera.position.copy(_c); _l.set(EVA.x, EVA.y + 0.3, EVA.z).addScaledVector(_f, 3); camera.lookAt(_l);
+  { const f = zoomFov(72); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
 }
 /** Taste E im Außenbordeinsatz */
 export function evaE() {

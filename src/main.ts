@@ -51,6 +51,7 @@ import { initTestlabor, updateTestlabor, testHooks } from './game/testlabor';
 import { mannyHooks } from './game/mannyAvatar';
 import { updateWetter } from './game/wetter';
 import { updateFahrlicht } from './game/fahrlicht';
+import { haltezoomTakt } from './game/haltezoom';
 import { EVA, startEva, updateEva, evaCamera, evaE, evaF, drawEva } from './game/eva';
 import { updateRecht, drawRecht, rechtDock, rechtZahlen } from './game/recht';
 import { stationFaction } from './game/reputation';
@@ -96,7 +97,7 @@ import { updateLeitbojen } from './game/leitbojen';
 import { updateGedenkboje } from './game/gedenkboje';
 import { updateSektor3 } from './game/sektor3';
 import { gunReload, gunHolster, gunWerfer } from './game/footgun';
-import { hideFieldViewModel } from './game/fieldfight';
+import { hideFieldViewModel, FIGHT } from './game/fieldfight';
 import { toggleSchnellflug, pickNav, bigSectorHint } from './game/schnellflug';
 import { loadStationModels } from './models/stationModels';
 import { loadCharModels } from './models/charModels';
@@ -927,6 +928,7 @@ function nahebene(n: number) {
 function updateCamera(dt: number) {
   if (NAH.an) { if (camera.near === NAH.wert) nahebene(0.5); else NAH.an = false; }      // zurück auf den Grundwert, außer jemand anderes hat sie inzwischen gesetzt
   freeCamera(dt);
+  haltezoomTakt(dt, !G.dead && (G.mode === 'walk' && !GUN.aktiv || G.mode === 'dungeon' && DUN.dead <= 0 || G.mode === 'eva' || G.mode === 'rover' && FOOT.active && FIGHT.down <= 0));
   if (G.mode === 'intro') { camera.position.copy(INTRO.pos); camera.lookAt(INTRO.look); setFov(50); return; }
   if (DUN.active) { dungeonCamera(); return; }
   if (G.mode === 'eva' || (G.mode === 'pause' && EVA.active)) { evaCamera(); return; }
