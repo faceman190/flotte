@@ -1,10 +1,9 @@
 // Prüfhelfer für das Spieldeck der „Feierabend“ (docs/kasino.md). Nur im eigenen Testfenster auf dem Entwicklungsserver verwenden:
 //   (0, eval)(await (await fetch('/scripts/kasinotest.js')).text()); await KT.start();
 //   KT.rein()          an der Feierabend andocken und aussteigen (Testpilot, wenn noch keiner da ist)
-//   KT.zu('ka_kasse')  an einen Schalter oder Tisch gehen und ihn mit E öffnen; KT.auto(n) dasselbe am n-ten Automaten
+//   KT.zu('ka_kasse')  an einen Schalter oder Tisch gehen und ihn mit E öffnen; KT.auto(n) dasselbe am n-ten Automaten, KT.tisch('a3') am Tisch A3 (r1: Roulette)
 //   KT.kl('kazug')     Knopf im Terminal drücken (data-a, dazu data-n oder data-k)
-//   await KT.probe()   ohne Spielserver: dieselbe Serverlogik (server/kasino.mjs) läuft im Fenster und hält ein echtes Markenkonto (KT.DB);
-//                      KT.tag(1) stellt ihre Uhr einen Tag vor. Ersetzt keinen Lauf mit dem Server.
+//   await KT.probe()   ohne Spielserver: dieselbe Serverlogik (server/kasino.mjs) läuft im Fenster und hält ein echtes Markenkonto (KT.DB); Ersetzt keinen Lauf mit dem Server.
 //   KT.bild(x, y, g)   Standbild an einem Ort des Bauplans (Meter, Blickrichtung in Grad: 0 Ost, 90 Nord)
 Storage.prototype.setItem = window.KT_SPEICHERN ? Storage.prototype.setItem : function () {};      // dieses Fenster schreibt keinen Spielstand
 window.KT = {
@@ -19,17 +18,18 @@ window.KT = {
     DT.E.renderer.render = R; DT.DK.deckTune.hybrid = hy; await DT.ready(); return lf.G.mode;
   },
   modul: n => new Function('u', 'return imp' + 'ort(u)')(performance.getEntriesByType('resource').map(r => r.name).find(u => u.includes(n))),
-  DB: {}, uhr: 0, tag(n) { KT.uhr += n * 864e5; },
+  DB: {},
   async probe() {
     const K = (KT.K = await KT.modul('/src/game/kasino.ts')), S = await KT.modul('/server/kasino.mjs'), ich = { id: 1 }, kopie = m => JSON.parse(JSON.stringify(m));
     const spiel = S.kasino({ zufall: n => crypto.getRandomValues(new Uint32Array(1))[0] % n, senden: (c, m) => setTimeout(() => K.empfang(kopie(m)), 40), konto: () => 'Testpilot', name: () => 'Testpilot', hier: () => true,
-      laden: async k => KT.DB[k], speichern: async (k, r) => { KT.DB[k] = r; }, jetzt: () => Date.now() + KT.uhr });
+      laden: async k => KT.DB[k], speichern: async (k, r) => { KT.DB[k] = r; }, jetzt: () => Date.now() });
     Object.assign(K.kasinoNet, { online: () => true, konto: () => 'Testpilot', send: m => spiel.nachricht(ich, kopie(m)) });
   },
   deck: () => DT.DK.deckData('feierabend'),
   geh(p, yaw) { if (lf.G.mode === 'dock') lf.closeMenu(); DT.hide(); DT.go(-(p.ty + 12), -53 - p.tx, yaw, 0, 0.3); lf.interact(); return lf.G.mode; },
   zu: tab => KT.geh(KT.deck().personal.find(s => s.tab === tab), Math.PI / 2),
-  auto: (n = 2) => KT.geh(KT.deck().stellen[n], -Math.PI / 2),
+  auto: (n = 2) => KT.geh(KT.deck().stellen.filter(s => s.art === 'auto')[n], -Math.PI / 2),
+  tisch: (art = 'a3', n = 0) => KT.geh(KT.deck().stellen.filter(s => s.art === art)[n], Math.PI / 2),
   bild: (x, y, g, p = 0) => DT.shot(-(y + 12), -53 - x, g * Math.PI / 180, p),
   kl(a, w) { const b = [...document.querySelectorAll(`#dockCard [data-a="${a}"]`)].find(e => w === undefined || e.dataset.n === String(w) || e.dataset.k === String(w)); if (!b) return a + ' fehlt'; if (b.disabled) return a + ' gesperrt'; b.click(); return 'ok'; },
   text: (n = 1200) => document.getElementById('dockCard').innerText.replace(/\n+/g, ' | ').slice(0, n),
@@ -54,7 +54,7 @@ KT.film = async (tab, akt, zeiten, o = {}) => {
   const R = E.renderer.render, schritt = dt => C.kasinoCrewUpdate(dt, l.x, l.z);
   for (let i = 0; i < 400 && !(c.fig.haltung && c.fig.model?.visible); i++) { schritt(0.016); await KT.warte(15); }
   const h = c.fig.haltung; if (!h) return 'nicht geladen'; for (let i = 0; i < 20; i++) schritt(0.03);
-  const a = akt(C.crewTest.K, C.crewTest.K.PLATZ[c.m.rolle === 'geber' ? 'tisch' : c.m.rolle]); h.spiele(a); if (o.sprich) h.sprich(o.sprich, 6);
+  const a = akt(C.crewTest.K, C.crewTest.K.PLATZ[/geber|kessel/.test(c.m.rolle) ? 'tisch' : c.m.rolle]); h.spiele(a); if (o.sprich) h.sprich(o.sprich, 6);
   const cam = E.camera.clone(), W = o.w || 480, H = o.h || 420, n = Math.min(zeiten.length, o.n || 4), cv = document.createElement('canvas'); cv.width = W * n; cv.height = H * Math.ceil(zeiten.length / n); const g = cv.getContext('2d');
   cam.fov = o.f || 34; cam.near = 0.05; const rs = E.renderer.domElement; cam.aspect = rs.width / rs.height; cam.updateProjectionMatrix(); let t = 0;
   for (const [i, z] of zeiten.entries()) {

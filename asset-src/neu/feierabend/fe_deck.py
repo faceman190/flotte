@@ -1,7 +1,7 @@
 # Deck der „Feierabend“ (dritte Fassung, 27.12.2026, docs/kasino.md). Läuft nach hk_kit.py, ew_kit.py, fe_mat.py, fe_spiel.py, fe_kit.py und fe_einrichtung.py (fe_lauf.py).
 # Vom Hangar in die Passage; links erst die Markenkasse, dann der Preisschalter, rechts das Spieldeck, am Ende die Bar.
 # Karte: G Passage · H Tor zum Hangar · . Schiffskörper · Großbuchstabe Raumzelle, Kleinbuchstabe mit Tür
-#   K Markenkasse (Auskunft, Bordservice) · V Preisschalter mit Vitrinen · S Spieldeck (36 × 18 m) · B Bar mit Panoramafenster
+#   K Markenkasse (Auskunft, Bordservice) · V Preisschalter mit Vitrinen · S Spieldeck (48 × 18 m; im Westen Roulette und Tisch A3) · B Bar mit Panoramafenster
 # Ausgabe: asset-src/data/deck_feierabend.json und lm2_feierabend.json (Teile für ../bastion/lm2_raum.py).
 import json
 NUR_HELFER = True
@@ -10,13 +10,13 @@ KARTE = [
     '.KKK.VVV....',
     '.KkK.VvV....',
     'HGGGGGGGG...',
-    '..SsSSsSGBBB',
-    '..SSSSSsGbBB',
-    '..SSSSSSGBBB',
+    'SSSsSSsSGBBB',
+    'SSSSSSSsGbBB',
+    'SSSSSSSSGBBB',
 ]
 NAMES = {'K': 'MARKENKASSE', 'V': 'PREISSCHALTER', 'S': 'SPIELDECK', 'B': 'BAR', 'H': 'HANGAR', '.': 'HANGAR'}
 ORT = {'K': 'Markenkasse', 'V': 'Preisschalter', 'S': 'Spieldeck', 'B': 'Bar', 'G': 'Passage', 'H': 'Passage'}
-TEIL = {'K': 'kasse', 'V': 'preise', 'S': 'spieldeck', 'B': 'bar'}
+TEIL = {'K': 'kasse', 'V': 'preise', 'S': 'spieldeck', 'B': 'bar'}      # die zwei westlichen Spalten des Spieldecks sind ein eigenes Teil (salon)
 OFFEN = 'H'
 def kat(r, c): return KARTE[r][c] if 0 <= r < len(KARTE) and 0 <= c < len(KARTE[0]) else '.'
 PLAN = [''.join('G' if ch == 'g' else ch.upper() for ch in row) for row in KARTE]; DOORS = set(); BULK = set(); ROOM = {}
@@ -51,8 +51,9 @@ def choose(ch, r, c, k):
     if ch == 'K': return {0: [pr('leer', 'onyx'), pr('leer', 'leer'), pr('onyx', 'leer')], 1: [pr('leer', 'kunst1'), pr('leer', 'leer')], 3: [[('tresor', 0.0)], pr('bank', 'leer')], 2: [pr('leer', 'bank'), pr('leer', 'leer'), pr('leer', 'leer')]}[k][i]
     if ch == 'V': return {0: [pr('leer', 'schaufenster'), pr('leer', 'leer'), pr('schaufenster', 'leer')], 1: [pr('leer', 'spiegel'), pr('garten', 'leer')], 3: [pr('spiegel', 'leer'), pr('leer', 'garten')], 2: [pr('bank', 'leer'), pr('leer', 'leer'), pr('leer', 'bank')]}[k][i]
     if ch == 'S':
-        if k == 0: return [pr('kunst2', 'leer'), pr('leer', 'leer'), pr('led2', 'kunst1'), pr('neon1', 'spiegel'), pr('leer', 'leer'), pr('onyx', 'leer')][i]
+        if k == 0: return [pr('leer', 'kunst3'), pr('neon2', 'leer'), pr('kunst2', 'leer'), pr('leer', 'leer'), pr('led2', 'kunst1'), pr('neon1', 'spiegel'), pr('leer', 'leer'), pr('onyx', 'leer')][i]
         if k == 1: return [pr('leer', 'kunst3'), pr('leer', 'leer'), pr('led1', 'leer')][i]
+        if k == 3 and r == 5: return [('tafel', 0.0)]
         return pr('leer', 'leer')
     if ch == 'B':
         if k == 0: return pr('barregal', 'barregal') if i < 2 else pr('aquarium', 'kunst3')
@@ -93,13 +94,13 @@ ROUTES = [
     # Bar ↔ Spieldeck: zuschauen am mittleren Tisch
     hin_und_her([stop(58.4, -21.4, 90, [10, 20], 0.9), [55.0, -24.0], [47.6, -24.0], [43.0, -24.0], [39.4, -24.2], stop(37.9, -26.4, 180, [12, 24], 0.9)]),
     # Preisschalter ↔ Automaten im Westen
-    hin_und_her([stop(37.0, -2.8, 90, [8, 16], 0.9, 'ka_preise'), [36.0, -7.0], [35.6, -11.8], [24.0, -12.2], [18.4, -12.2], [18.0, -17.4], [14.6, -19.0], stop(12.2, -21.0, 180, [14, 30], 0.9)]),
+    hin_und_her([stop(37.0, -2.8, 90, [8, 16], 0.9, 'ka_preise'), [36.0, -7.0], [35.6, -11.8], [24.0, -12.2], [18.4, -12.2], [18.0, -17.4], [14.6, -19.0], stop(10.2, -20.8, 180, [14, 30], 0.9)]),
     # Runde über die Promenade
     [[7.0, -12.4], [20.0, -12.4], [34.0, -12.4], [47.4, -12.2], [48.4, -18.0], [48.2, -28.0], stop(48.0, -30.2, -90, [6, 12], 0.7), [47.6, -20.0], [47.4, -11.8], [30.0, -11.6], [12.0, -11.6], stop(7.0, -11.4, 90, [4, 8], 0.4)],
     # Bargäste
     hin_und_her([stop(64.8, -20.0, 0, [14, 28], 0.9), [63.4, -23.2], [57.4, -23.9], stop(56.4, -29.4, 180, [10, 22], 0.9)]),
 ]
-CHATS = [[64.6, -25.0, 2], [23.6, -26.8, 2], [45.6, -14.0, 2]]
+CHATS = [[64.6, -25.0, 2], [23.6, -26.8, 2], [45.6, -14.0, 2], [0.4, -30.2, 2]]
 KARTE_XY = [54.6, -29.6]
 MASSE = {'wand': W, 'tuer': 1.45, 'tuerSicht': 1.9, 'schott': [1.7, 0.25], 'eck': W - 0.05, 'decke': [H_GANG - 0.35, H_SAAL - 1.1], 'spot': [H_SAAL - 0.5, 11.0], 'weg': 1.5}
 def automat(x, y, ang, steh, v):      # Automat (Farbe v) mit Sessel; steh = Abstand des Spielers vom Gerät
@@ -109,28 +110,33 @@ def tisch(i, x, y, wer, satz):
     put('tischinsel', x, y - 0.25); put('spieltisch_%d' % i, x, y, 0.0); meister('ka_t%d' % i, x, y + 0.85, -90, x, y - 2.25, wer, satz)
 def furnish():
     # Markenkasse (x 3,7 … 20,3, y 2,3 … −8,3; Tür bei x = 12)
-    put('kasse', 12.0, -1.2); meister('ka_kasse', 12.0, -0.2, -90, 12.0, -2.9, 'Zahlmeisterin', 'Marken hast du schon. Dann ab nach drüben, die Glocke läutet sich nicht von allein.')
+    put('kasse', 12.0, -1.2); meister('ka_kasse', 12.0, -0.2, -90, 12.0, -2.9, 'Zahlmeister', 'Marken hast du schon. Dann ab nach drüben, die Glocke läutet sich nicht von allein.')
     put('auskunft', 17.8, -5.0, -PI / 2); staff('info', 18.9, -4.4, 180, 16.4, -4.4); staff('service', 18.9, -5.6, 180, 16.4, -5.8)
     put('absperrkordel', 9.6, -3.4, PI / 2); put('absperrkordel', 14.4, -3.4, PI / 2); put('kuebel', 4.6, 1.4); put('kuebel', 19.4, 1.4)
     # Preisschalter (x 27,7 … 44,3)
     put('preise', 36.0, -0.8); meister('ka_preise', 36.0, 0.2, -90, 36.0, -2.4, 'Hüter der Schaustücke', 'Alles hier drin hat schon jemand anderes haben wollen. Such dir in Ruhe etwas aus.')
     put('teppich_preise', 36.0, -5.4); put('vit_glocke', 30.2, -2.2, PI / 2 * 0); put('vit_blatt', 30.2, -5.2); put('vit_lack', 41.8, -2.2); put('vit_kleid', 41.8, -5.2); put('kuebel', 28.6, 1.4); put('kuebel', 43.4, 1.4)
-    # Spieldeck (x 9,7 … 44,3, y −15,7 … −32,3; Türen bei x = 18 und 36 im Norden, y = −24 im Osten)
+    # Spieldeck (x −2,3 … 44,3, y −15,7 … −32,3; Türen bei x = 18 und 36 im Norden, y = −24 im Osten)
     for i in range(7): automat(13.0 + i * 2.0, -31.5, PI, 1.6, 'abcdabc'[i])
-    for i in range(4): automat(10.5, -20.6 - i * 2.1, PI / 2, 1.6, 'cbda'[i])
+    for i in range(4): automat(-1.5, -17.8 - i * 2.1, PI / 2, 1.6, 'cbda'[i])
+    # Westflügel (30.12.2026): Roulette und Tisch A3, beide von allen Seiten frei zugänglich
+    put('rouletteinsel', 6.6, -20.8); put('roulette', 6.6, -20.8); meister('ka_r1', 6.35, -19.57, -90, 6.6, -22.45, 'Croupier', 'Der Kessel dreht jede Minute. Rot, Schwarz oder deine Glückszahl.')
+    for (x, y) in ((5.3, -22.45), (7.9, -22.45), (9.1, -20.8), (4.1, -20.8)): STELLEN.append({'art': 'r1', 'x': 6.6, 'y': -20.8, 'g': 0, 'tx': x, 'ty': y})
+    put('a3insel', 5.6, -27.8); put('a3tisch', 5.6, -27.8)
+    for (x, y) in ((4.9, -29.25), (6.3, -29.25), (4.9, -26.35), (6.3, -26.35), (3.8, -27.8), (7.4, -27.8)): STELLEN.append({'art': 'a3', 'x': 5.6, 'y': -27.8, 'g': 0, 'tx': x, 'ty': y})
     put('rondell', 21.0, -22.6); put('rondellring', 21.0, -22.6)
     for (x, a, v) in ((26.2, PI, 'b'), (28.0, PI, 'a')): automat(x, -25.76, a, 1.6, v)
     for (x, a, v) in ((26.2, 0.0, 'c'), (28.0, 0.0, 'd')): automat(x, -26.64, a, 1.6, v)
     # Laufwege (29.12.2026): zwischen Tischen, Automaten und Bühne überall mindestens 2,4 m frei; keine losen Hocker, Säulen oder Trennwände mitten im Raum
-    tisch(1, 28.0, -20.2, 'Geber', 'Karten kommen gleich. Setz dich, wenn du willst.'); tisch(2, 34.6, -25.8, 'Geberin', 'Hier wird leise gespielt und ordentlich gemischt.'); tisch(3, 40.2, -20.2, 'Geber', 'Platz ist genug. Zuschauen kostet nichts.')
-    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', 10.6, -16.6); put('kuebel', 43.4, -16.6)
+    tisch(1, 28.0, -20.2, 'Geber', 'Karten kommen gleich. Setz dich, wenn du willst.'); tisch(2, 34.6, -25.8, 'Geber', 'Hier wird leise gespielt und ordentlich gemischt.'); tisch(3, 40.2, -20.2, 'Geber', 'Platz ist genug. Zuschauen kostet nichts.')
+    put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', -1.5, -16.5); put('kuebel', -1.5, -31.5); put('kuebel', 10.4, -31.4); put('kuebel', 43.4, -16.6)
     put('stele', 14.6, -16.2); put('stele', 26.6, -16.2); put('stele', 35.4, -31.8)
     # Bar (x 51,7 … 68,3; Tür im Westen bei y = −24, Fenster im Osten)
     put('bartresen', 57.0, -18.6); meister('barmann', 57.4, -17.4, -90, 57.4, -20.3, 'Barmann', 'Kräutersprudel, Eistee, Malz aus der Hydrokultur. Wer noch fliegt, kriegt hier nichts anderes.')
     for y, f in ((-19.4, 'petrol'), (-23.4, 'cognac'), (-28.6, 'petrol')): put('sitzgruppe_' + f, 66.2, y, -PI / 2)
     put('sitzgruppe_schwarz', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('teppich_bar', 61.4, -26.7); put('stehtisch', 59.2, -26.2); put('stehtisch', 62.7, -25.8, 1.0); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
     put('schleuse', 0.0, -12.0, 0.0)
-    put('aufsteller', 14.4, -7.8, 0.35); put('aufsteller', 38.4, -16.2, -0.2); put('abfall', 10.3, -30.6); put('abfall', 45.1, -13.6); put('abfall', 28.2, -13.8)
+    put('aufsteller', 14.4, -7.8, 0.35); put('aufsteller', 38.4, -16.2, -0.2); put('abfall', 11.0, -16.3); put('abfall', 45.1, -13.6); put('abfall', 28.2, -13.8)
     put('stele', 21.0, -13.9); put('stele', 33.0, -10.1); put('kuebel', 45.0, -10.2)
 def cameras():
     w, h = len(PLAN[0]) * CELL, len(PLAN) * CELL
@@ -147,6 +153,10 @@ def cameras():
     cam('J Turm', (15.6, -17.0, 1.75), (24.0, -24.0, 2.8), 16)
     cam('K Ankunft', (-1.6, -12.0, 1.75), (12.0, -12.0, 2.3), 18)
     cam('L Imbiss', (12.4, -12.6, 1.7), (8.0, -8.9, 1.7), 20)
+    cam('N Roulette', (9.6, -24.2, 1.75), (6.0, -20.4, 1.0), 22)
+    cam('O A3', (8.6, -31.0, 1.8), (4.8, -27.2, 1.0), 20)
+    cam('P Salon', (17.0, -24.6, 1.75), (3.0, -24.0, 1.5), 17)
+    cam('Q Kessel', (5.6, -21.9, 1.95), (6.1, -20.75, 0.95), 26)
     cam('M Osten', (48.0, -30.6, 1.7), (47.6, -12.0, 2.0), 20)
 EXPO['Plan'] = 1.2
 for _n in list(CAMS): EXPO.setdefault(_n, 0.2)
@@ -238,7 +248,7 @@ def daten_schreiben():
     parts = {}
     for r, row in enumerate(PLAN):
         for c, ch in enumerate(row):
-            if ch != '.': parts.setdefault('feierabend_' + (TEIL[ch] if ch in TEIL else 'gang_%d_%d' % (c // 6, r // 5)), []).append([r, c])
+            if ch != '.': parts.setdefault('feierabend_' + ('salon' if ch == 'S' and c < 2 else TEIL[ch] if ch in TEIL else 'gang_%d_%d' % (c // 6, r // 5)), []).append([r, c])
     rooms = [{'name': n, 'cells': cs, 'lm': 2048 if len(cs) >= 9 else 1536 if len(cs) >= 6 else 1024} for n, cs in parts.items()]
     json.dump({'rooms': rooms, 'cell': CELL, 'glb': 'Lichtraum2Feierabend.glb', 'json': 'lichtraum2_feierabend.json', 'mark': 'lm2-feierabend.txt', 'vsamples': 96,
                'clamp_direct': 2.0, 'clamp_indirect': 0.5, 'deflicker': 2.5, 'vsmooth': 0.25, 'big': 0.05, 'samples': 192, 'hide_colls': ['Blatt', 'Kameras'], 'spuren': True},

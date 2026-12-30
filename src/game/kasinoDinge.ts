@@ -80,7 +80,7 @@ function volles(nr: number, voll = 1) {
 }
 
 interface Liegt { o: THREE.Object3D; t: number; bis: number; art: string; von?: THREE.Vector3; nach?: THREE.Vector3; d?: number; dy?: number; r0?: number; r1?: number; flip?: number }
-const hoehe = (tab: string) => PLATZ[tab.startsWith('ka_t') ? 'tisch' : tab === 'barmann' ? 'bar' : tab === 'ka_preise' ? 'preise' : 'kasse'].H;
+const hoehe = (tab: string) => PLATZ[/^ka_[tr]\d/.test(tab) ? 'tisch' : tab === 'barmann' ? 'bar' : tab === 'ka_preise' ? 'preise' : 'kasse'].H;
 
 export class Dinge {
   private hand = {} as Record<S, THREE.Group>; private inHand = new Map<string, { o: THREE.Object3D; auf: boolean }>();

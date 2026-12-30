@@ -1,24 +1,31 @@
 // Nachrechnung der Quoten auf dem Spieldeck der „Feierabend“ (docs/kasino.md). Benutzt die Regeln und die Tischführung des Servers selbst.
-//   node scripts/kasino-quoten.mjs [Automatenzüge] [Kartenrunden]      (Vorgabe: 20 Mio. und 4 Mio.)
+//   node scripts/kasino-quoten.mjs [Automatenzüge] [Kartenrunden]      (Vorgabe: 20 Mio. und 4 Mio.; 0 lässt einen Teil aus, dann laufen die Teile nebeneinander)
 // 1. Automat: exakt ausgezählt über alle 8.000 Stellungen, dazu gespielt mit dem Zufall des Servers (crypto.randomInt).
 // 2. Siebzehn und Vier: beste Spielweise ausgerechnet (Zug für Zug, Karten mit Zurücklegen), dann mit dieser Spielweise gegen server/kasino.mjs
 //    gespielt, dazu zwei einfache Spielweisen zum Vergleich.
+// 3. Roulette und 1024: ausgezählt und gespielt (mit dem Automaten zusammen).
 // Bricht mit Fehler ab, wenn eine Quote neben dem liegt, was am Tisch steht.
 import crypto from 'node:crypto';
-import { autoQuote, autoZug, augen, wert, UEBUNG, TISCH_VORTEIL, FAUST_VORTEIL } from '../server/kasinoRegeln.mjs';
+import { RO_FELDER, roAuszahlung, RO_VORTEIL, A3_STUFEN, autoQuote, autoZug, augen, wert, UEBUNG, TISCH_VORTEIL, FAUST_VORTEIL } from '../server/kasinoRegeln.mjs';
 import { kasino } from '../server/kasino.mjs';
-const N1 = +(process.argv[2] || 2e7), N2 = +(process.argv[3] || 4e6);
+const N1 = +(process.argv[2] ?? 2e7), N2 = +(process.argv[3] ?? 4e6);
 const pz = (x, n = 2) => (x * 100).toFixed(n).replace('.', ',') + ' %';
 // Zufall: crypto.randomInt wie im Server, aus einem Vorrat gelesen, damit Millionen Züge schnell gehen (Verwerfen statt Rest, keine Schieflage)
 const buf = new Uint32Array(1 << 14); let bi = buf.length;
 const zufall = n => { const g = Math.floor(4294967296 / n) * n; for (;;) { if (bi >= buf.length) { crypto.randomFillSync(buf); bi = 0; } const v = buf[bi++]; if (v < g) return v % n; } };
 let fehler = 0; const pruefen = (ok, s) => { console.log((ok ? '  stimmt: ' : '  FALSCH: ') + s); if (!ok) fehler++; };
 
-console.log('Automat „Schichtglocke“');
+if (N1) console.log('Automat „Schichtglocke“');
 const q = autoQuote(); console.log(`  exakt: Rückgabe ${pz(q.quote, 3)}, Gewinn in ${pz(q.gewinn)}, Einsatz zurück in ${pz(q.zurueck)} der Züge`, q.treffer);
-{ let s = 0, s2 = 0; for (let i = 0; i < N1; i++) { const w = autoZug(zufall).wert; s += w; s2 += w * w; }
+if (N1) { let s = 0, s2 = 0; for (let i = 0; i < N1; i++) { const w = autoZug(zufall).wert; s += w; s2 += w * w; }
   const m = s / N1, f = Math.sqrt((s2 / N1 - m * m) / N1); console.log(`  gespielt: ${N1.toLocaleString('de-DE')} Züge, Rückgabe ${pz(m, 3)} ± ${pz(f, 3)}`); pruefen(Math.abs(m - q.quote) < 4 * f, 'gespielt und ausgezählt passen zusammen'); }
 
+if (N1) { console.log('Roulette'); const F = Object.keys(RO_FELDER), n = Math.round(N1 / 4), je = new Array(37).fill(0); let g = 0, g2 = 0;
+  for (let i = 0; i < n; i++) { const z = zufall(37), w = roAuszahlung({ [F[zufall(F.length)]]: 1 }, z); je[z]++; g += w; g2 += w * w; } const m = g / n, f = Math.sqrt((g2 / n - m * m) / n);
+  console.log(`  gespielt: ${n.toLocaleString('de-DE')} Kugeln auf wechselnde Felder, Rückgabe ${pz(m)} ± ${pz(f)}`); pruefen(Math.abs(m - 1 + RO_VORTEIL) < 4 * f, `passt zum gerechneten Hausvorteil ${pz(RO_VORTEIL)} (1 von 37)`);
+  const chi = je.reduce((a, x) => a + (x - n / 37) ** 2 / (n / 37), 0); pruefen(chi < 70, `alle 37 Zahlen fallen gleich oft (Chi-Quadrat ${chi.toFixed(1)}, erwartet um 36)`);
+  console.log('1024 am Tisch A3'); for (const halt of [1, 3, 5, A3_STUFEN]) { let s = 0; for (let i = 0; i < n; i++) { let k = 0; while (k < halt && zufall(2)) k++; if (k === halt) s += 2 ** halt; } const r = s / n, fe = Math.sqrt((2 ** halt - 1) / n); pruefen(Math.abs(r - 1) < 4 * fe, `nach ${halt} Treffern aussteigen: Rückgabe ${pz(r)} ± ${pz(fe)}`); } }
+if (!N2) process.exit(fehler ? 1 : 0);
 console.log('Siebzehn und Vier');
 // ---- beste Spielweise (unendlich viele Kartenspiele, sehr nah an sechs) ----
 const P = [[2, 1 / 13], [3, 1 / 13], [4, 1 / 13], [5, 1 / 13], [6, 1 / 13], [7, 1 / 13], [8, 1 / 13], [9, 1 / 13], [10, 4 / 13], [11, 1 / 13]];
@@ -50,10 +57,10 @@ async function spielen(n, wie) {
   }
   const m = g / e; return { m, f: Math.sqrt((g2 / e - m * m) / e) };
 }
-{ const r = await spielen(N2, klug); console.log(`  gespielt mit kluger Spielweise: ${N2.toLocaleString('de-DE')} Runden, Hausvorteil ${pz(-r.m, 3)} ± ${pz(r.f, 3)}`); pruefen(Math.abs(-r.m - TISCH_VORTEIL) < 4 * r.f + 0.0005, `passt zur Tafel am Tisch (${pz(TISCH_VORTEIL)})`); }
-// die Faustregel, wie sie am Tisch aushängt (ui/kasinoUi.ts)
+{ const r = await spielen(N2, klug); console.log(`  gespielt mit kluger Spielweise: ${N2.toLocaleString('de-DE')} Runden, Hausvorteil ${pz(-r.m, 3)} ± ${pz(r.f, 3)}`); pruefen(Math.abs(-r.m - TISCH_VORTEIL) < 4 * r.f + 0.0005, `passt zur Doku (${pz(TISCH_VORTEIL)})`); }
+// eine einfache Faustregel zum Vergleich
 const faust = (h, up) => { const { n, weich } = wert(h); if (h.length === 2 && !weich && (n === 10 || n === 11) && up < n) return 'doppelt'; return weich ? (n < 18 ? 'karte' : 'halt') : n < 12 || (n < 17 && up >= 7) ? 'karte' : 'halt'; };
-{ const r = await spielen(N2, faust); console.log(`  gespielt nach der Faustregel vom Tisch: Hausvorteil ${pz(-r.m, 3)} ± ${pz(r.f, 3)}`); pruefen(Math.abs(-r.m - FAUST_VORTEIL) < 4 * r.f + 0.0005, `passt zur Tafel am Tisch (${pz(FAUST_VORTEIL)})`); }
+{ const r = await spielen(N2, faust); console.log(`  gespielt nach der einfachen Faustregel: Hausvorteil ${pz(-r.m, 3)} ± ${pz(r.f, 3)}`); pruefen(Math.abs(-r.m - FAUST_VORTEIL) < 4 * r.f + 0.0005, `passt zur Doku (${pz(FAUST_VORTEIL)})`); }
 { const n = Math.round(N2 / 4), a = await spielen(n, h => (wert(h).n < 17 ? 'karte' : 'halt')), b = await spielen(n, h => (wert(h).n < 12 ? 'karte' : 'halt'));
   console.log(`  zum Vergleich: wie der Geber spielen ${pz(-a.m)} ± ${pz(a.f)}, nie überkaufen ${pz(-b.m)} ± ${pz(b.f)}`); }
 if (UEBUNG < 1) fehler++;

@@ -1,25 +1,23 @@
 // =====================================================================================
 // Spieldeck der „Feierabend“: Kasse, Automat, Siebzehn und Vier, Preisschalter (docs/kasino.md)
-// Hier fallen alle Entscheidungen: Zufall, Karten, Einsätze, Markenstand, Tageslimit. Der Browser zeigt nur an und schickt Wünsche.
+// Hier fallen alle Entscheidungen: Zufall, Karten, Einsätze, Markenstand. Der Browser zeigt nur an und schickt Wünsche.
 // Das Modul kennt weder WebSocket noch Datenbank; server.mjs reicht beides herein. Dadurch läuft dieselbe Datei auch im Browser für das
 // Übungsspiel ohne Verbindung (src/game/kasino.ts) und in der Nachrechnung der Quoten (scripts/kasino-quoten.mjs).
 //
 // Konto (eigener Eintrag im Speicher, getrennt vom Spielstand, damit ein Speichern des Browsers ihn nie überschreibt):
-//   { m: Marken, tag: 'JJJJ-MM-TT', heute: heute gekaufte Marken, cr: alle je dafür fälligen Credits, offen: Einsatz auf dem Tisch,
+//   { m: Marken, cr: alle je dafür fälligen Credits, offen: Einsatz auf dem Tisch,
 //     st: { Schaustück: Zeitpunkt }, z: { n: Spiele, e: Einsätze, g: Auszahlungen } }
 // Übung: Piloten ohne Konto bekommen Übungsmarken, die nur für diese Verbindung gelten; Kasse und Preisschalter bleiben für sie zu.
 // =====================================================================================
-import { ORT, MARKE_CR, TAGESLIMIT, UEBUNG, AUTO_EINSATZ, AUTO_PAUSE, autoZug, TISCH_EINSATZ, PLAETZE, neuerSchuh, wert, istSiebzehnVier, geberZieht, auszahlung, PREIS } from './kasinoRegeln.mjs';
+import { grosseTische } from './kasinoTische.mjs';
+import { ORT, MARKE_CR, KAUF_MAX, UEBUNG, AUTO_EINSATZ, AUTO_PAUSE, autoZug, TISCH_EINSATZ, PLAETZE, neuerSchuh, wert, istSiebzehnVier, geberZieht, auszahlung, PREIS } from './kasinoRegeln.mjs';
 
 export const TISCHE = ['t1', 't2', 't3'];
 const WARTEN = 12000;      // so lange wartet der Tisch nach dem ersten Einsatz auf die anderen
 const BEDENK = 25000;      // Bedenkzeit je Zug, danach „Halten“
 const SCHLUSS = 4500;      // so lange liegen die Karten nach der Abrechnung
 
-const TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });      // JJJJ-MM-TT; der Tag wechselt um Mitternacht deutscher Zeit
-let tagT = -1, tagS = '';
-const tagVon = ms => { const h = Math.floor(ms / 60000); if (h !== tagT) { tagT = h; tagS = TAG.format(ms); } return tagS; };
-const leer = () => ({ m: 0, tag: '', heute: 0, cr: 0, offen: 0, st: {}, z: { n: 0, e: 0, g: 0 } });
+const leer = () => ({ m: 0, cr: 0, offen: 0, st: {}, z: { n: 0, e: 0, g: 0 } });
 
 /**
  * o.zufall(n)            ganze Zahl 0 … n − 1
@@ -67,10 +65,11 @@ export function kasino(o) {
       e.schreibt = false; if (e.nochmal) { e.nochmal = false; sichern(k); }
     });
   }
-  const tag = k => { const t = tagVon(jetzt()); if (k.tag !== t) { k.tag = t; k.heute = 0; } return k; };
-  const standVon = k => { tag(k); return { m: k.m, heute: k.heute, rest: k.uebung ? 0 : TAGESLIMIT - k.heute, cr: k.cr, uebung: !!k.uebung, st: Object.keys(k.st), z: k.z }; };
+  const standVon = k => ({ m: k.m, cr: k.cr, uebung: !!k.uebung, st: Object.keys(k.st), z: k.z });
   const stand = (c, k, mehr) => o.senden(c, { t: 'ka', a: 'stand', ...standVon(k), ...mehr });
   const nein = (c, warum) => o.senden(c, { t: 'ka', a: 'nein', warum });
+
+  const gross = grosseTische({ o, jetzt, spaeter, sichern, stand, nein });      // Roulette und Tisch A3
 
   // ---------- Tische ----------
   const tische = new Map(TISCHE.map(id => [id, { id, phase: 'setzen', bis: 0, geber: [], zu: true, dran: -1, plaetze: Array(PLAETZE).fill(null), zieh: null, weck: null, runde: 0 }]));
@@ -163,17 +162,17 @@ export function kasino(o) {
 
   // ---------- Nachrichten ----------
   async function nachricht(c, m) {
-    if (m.a === 'auf') { aufstehen(c); return; }
+    if (m.a === 'auf') { aufstehen(c); gross.aufstehen(c); return; }
+    if (m.a === 'schau') { if (!m.an || o.hier(c)) gross.schauen(c, !!m.an); return; }      // auf dem Deck: Kugel und Münze sehen alle
     if (!o.hier(c)) return nein(c, 'Das Spieldeck ist an Bord der „Feierabend“.');
-    const k = await kontoVon(c); tag(k);
+    const k = await kontoVon(c);
     if (!o.hier(c)) return;      // während der Speicher lud, abgelegt oder getrennt
     if (m.a === 'stand') return stand(c, k);
     if (m.a === 'kauf') {
       const n = Math.floor(+m.n);
       if (k.uebung) return nein(c, 'Marken gibt es nur mit Pilotenkonto. Übungsmarken kosten nichts.');
-      if (!(n >= 1 && n <= TAGESLIMIT)) return nein(c, 'Diese Menge gibt es nicht.');
-      if (k.heute + n > TAGESLIMIT) return nein(c, k.heute >= TAGESLIMIT ? 'Für heute ist Schluss an der Kasse. Morgen gibt es wieder Marken.' : `Heute gibt es für dich noch ${TAGESLIMIT - k.heute} Marken.`);
-      k.m += n; k.heute += n; k.cr += n * MARKE_CR; sichern(k);
+      if (!(n >= 1 && n <= KAUF_MAX)) return nein(c, 'Diese Menge gibt es nicht.');
+      k.m += n; k.cr += n * MARKE_CR; sichern(k);
       return stand(c, k, { gekauft: n });
     }
     if (m.a === 'frisch') {      // neue Übungsmarken, so oft man will
@@ -190,7 +189,10 @@ export function kasino(o) {
       k.m += zahl - e; k.z.n++; k.z.e += e; k.z.g += zahl; sichern(k);
       return o.senden(c, { t: 'ka', a: 'auto', felder: z.felder, wert: z.wert, e, zahl, m: k.m });
     }
+    if (gross.nachricht(c, k, m)) return;
     if (m.a === 'sitz') {
+      if (m.id === 'r1' || m.id === 'a3') { if (sitzVon(c)) aufstehen(c); if (gross.sitztAn(c) && gross.sitztAn(c) !== m.id) gross.aufstehen(c); gross.sitzen(c, k, m.id); return; }
+      if (gross.sitztAn(c)) gross.aufstehen(c);
       const T = tische.get(m.id); if (!T) return;
       const q = sitzVon(c); if (q && q.T === T) return o.senden(c, bild(T, c));
       if (q) aufstehen(c);
@@ -213,5 +215,5 @@ export function kasino(o) {
       return stand(c, k, { neu: p.id });
     }
   }
-  return { nachricht, weg: c => aufstehen(c, true), ort: ORT, tische, kontoVon };
+  return { nachricht, weg: c => { aufstehen(c, true); gross.weg(c); }, ort: ORT, tische, kontoVon };
 }

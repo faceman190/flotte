@@ -1,12 +1,14 @@
 # Kasino: das Schiff „Feierabend“
 
-Stand: 27.12.2026. Wunsch des Nutzers: „ein Casino-Schiff oder Planeten, was besser passt, zu erstellen. Wie das funktionieren soll auf diesem
+Stand: 30.12.2026. Wunsch des Nutzers: „ein Casino-Schiff oder Planeten, was besser passt, zu erstellen. Wie das funktionieren soll auf diesem
 Casino-Planeten, welche Spiele man spielt, Automaten, wie man das umsetzt.“ Baut auf `docs/konzept-feierabend.md` auf (Punkte C1 und C2).
 
 Gebaut ist die erste spielbare Fassung auf dem Zweig `kasino-feierabend`: das Schiff zum Andocken, ein begehbares Deck, der Automat, Siebzehn und
-Vier, die Markenkasse und der Preisschalter mit sieben Schaustücken. Roulette, Poker und alles Weitere stehen unter „Reihenfolge“.
+Vier, die Markenkasse und der Preisschalter mit sieben Schaustücken. Seit dem 30.12.2026 kommen der Roulettetisch und der Tisch A3 mit dem Spiel
+„1024“ dazu. Poker und alles Weitere stehen unter „Reihenfolge“.
 
-**Die Regeln für Marken hat der Nutzer am 24.12.2026 bestätigt** („Ja, Regeln passen, bring das Kasino auf test“).
+**Die Regeln für Marken hat der Nutzer am 24.12.2026 bestätigt** („Ja, Regeln passen, bring das Kasino auf test“). **Am 30.12.2026 hat er sie geändert:** kein Tageslimit mehr, höhere Einsätze,
+keine Spielhinweise in den Fenstern („Diese gelben Hinweise bei der Kasse, an den Tischen, am Automat. Entferne die alle.“).
 
 ## Schiff oder Planet?
 
@@ -50,9 +52,9 @@ Raster 6 m, ein Buchstabe ist ein Feld. Norden ist oben, der Hangar liegt im Wes
 .KKK.VVV....      K  Markenkasse, dazu Auskunft und Service
 .KkK.VvV....      V  Preisschalter mit vier Vitrinen
 HGGGGGGGG...      H  Tor zum Hangar     G  Passage
-..SsSSsSGBBB      S  Spieldeck, 36 × 18 m: Automaten, 3 Kartentische, Glocke, Klangbühne
-..SSSSSsGbBB      B  Bar mit Galaxiekarte und Panoramafenster
-..SSSSSSGBBB      kleine Buchstaben: Türen
+SSSsSSsSGBBB      S  Spieldeck, 48 × 18 m: Automaten, 3 Kartentische, Roulette, Tisch A3, Glocke, Klangbühne
+SSSSSSSsGbBB      B  Bar mit Galaxiekarte und Panoramafenster
+SSSSSSSSGBBB      kleine Buchstaben: Türen
 ```
 
 So läuft ein Besuch ab:
@@ -78,6 +80,9 @@ Der Nutzer blieb an Hockern und unsichtbaren Kästen hängen und fand die Gänge
 
 Prüfen: `KT.lauftest()` in `scripts/kasinotest.js` läuft kreuz und quer durch Spieldeck, Bar und Kasse und zählt, wo die Figur hängenbleibt.
 
+Am 30.12.2026 ist das Spieldeck um zwei Felder nach Westen gewachsen. Dort stehen Roulettetisch und Tisch A3, die Automaten der Westwand sind mitgerückt.
+Die Regel mit 2,4 m gilt auch dort.
+
 ## Marken
 
 | Regel | Wert | Warum |
@@ -85,24 +90,24 @@ Prüfen: `KT.lauftest()` in `scripts/kasinotest.js` läuft kreuz und quer durch 
 | Echtes Geld | nirgends | Grundregel, gilt auch für später |
 | Kurs | 1 Marke = 5 Credits | kleine Zahlen am Tisch |
 | Zurück in Credits | nie | sonst wäre das Kasino eine Geldquelle, und die Verdienste aus `docs/wirtschaft.md` stimmten nicht mehr |
-| Tageslimit | 200 Marken (1.000 Credits) je Pilot und Tag, neuer Tag um Mitternacht deutscher Zeit | niemand verspielt seinen Spielstand |
+| Tageslimit | keins (bis 30.12.2026: 200 Marken), je Kauf 10 bis 5.000 Marken | Entscheidung des Nutzers |
 | Geschenkte Marken, Tagesbonus | keine | kein Druck, jeden Tag zu kommen |
 | Automatisches Weiterspielen | keins, mindestens 2,2 Sekunden je Zug | jeder Zug ist eine eigene Entscheidung |
-| Chancen | stehen am Automaten und am Tisch, dazu die eigene Bilanz an der Kasse | nichts wird verschwiegen |
+| Chancen | Gewinntafel am Automaten, Leiter am Tisch A3, eigene Bilanz an der Kasse; Rechnung hier | keine Erklärtexte in den Fenstern |
 | „Einsatz zurück“ | wird so genannt und nicht als Gewinn gefeiert | ein Nullspiel ist kein Gewinn |
 | Schaustücke | reine Zierde, ohne Vorteil im Spiel, jedes auch ohne Glück zu haben | wer nicht spielen will, kauft Marken und tauscht |
 
 ### Preisschalter
 
-| Schaustück | Marken | Credits | Tage ohne Spiel | Wo es landet |
-| --- | --- | --- | --- | --- |
-| Erste Marke (im Glas, mit Leuchtring) | 60 | 300 | 1 | Regal im Quartier |
-| Gerahmtes Blatt | 180 | 900 | 1 | Wand im Quartier |
-| Bordoverall „Feierabend“ | 260 | 1.300 | 2 | Kleidung, ohne Schutz |
-| Schichtglocke | 420 | 2.100 | 3 | Regal im Quartier |
-| Geberweste | 480 | 2.400 | 3 | Kleidung, ohne Schutz |
-| Lack „Salonrot“ | 800 | 4.000 | 4 | alle Schiffe außer der Krake |
-| Lack „Nachtschicht“ | 1.200 | 6.000 | 6 | alle Schiffe außer der Krake |
+| Schaustück | Marken | Credits | Wo es landet |
+| --- | --- | --- | --- |
+| Erste Marke (im Glas, mit Leuchtring) | 60 | 300 | Regal im Quartier |
+| Gerahmtes Blatt | 180 | 900 | Wand im Quartier |
+| Bordoverall „Feierabend“ | 260 | 1.300 | Kleidung, ohne Schutz |
+| Schichtglocke | 420 | 2.100 | Regal im Quartier |
+| Geberweste | 480 | 2.400 | Kleidung, ohne Schutz |
+| Lack „Salonrot“ | 800 | 4.000 | alle Schiffe außer der Krake |
+| Lack „Nachtschicht“ | 1.200 | 6.000 | alle Schiffe außer der Krake |
 
 Jedes Stück gibt es je Pilot einmal. Verlorene Kleidung gibt der Preisschalter kostenlos noch einmal aus. Kleidung vom Kasino kommt weder in Läden
 noch in Beute vor und lässt sich nicht verkaufen.
@@ -114,7 +119,7 @@ Nachrechnen: `node scripts/kasino-quoten.mjs [Automatenzüge] [Kartenrunden]`.
 
 ### Automat „Schichtglocke“ (gebaut)
 
-Drei gleiche Walzen mit je 20 Feldern, eine Linie. Der Server zieht drei Felder, jedes gleich wahrscheinlich. Einsatz 1, 2, 5 oder 10 Marken.
+Drei gleiche Walzen mit je 20 Feldern, eine Linie. Der Server zieht drei Felder, jedes gleich wahrscheinlich. Einsatz 1, 5, 10, 50 oder 100 Marken.
 
 | Auf der Linie | Felder je Walze | Auszahlung | Chance |
 | --- | --- | --- | --- |
@@ -134,8 +139,8 @@ Drei gleiche Walzen mit je 20 Feldern, eine Linie. Der Server zieht drei Felder,
 
 ### Siebzehn und Vier (gebaut)
 
-Sechs Kartenspiele, vor jeder Runde frisch gemischt; Mitzählen bringt also nichts. Bis zu vier Piloten, jeder nur gegen den Geber. Einsatz 2, 4, 10
-oder 20 Marken (gerade Zahlen, damit 3 zu 2 aufgeht).
+Sechs Kartenspiele, vor jeder Runde frisch gemischt; Mitzählen bringt also nichts. Bis zu vier Piloten, jeder nur gegen den Geber. Einsatz 2, 10, 20,
+50, 100, 200, 500 oder 1.000 Marken (gerade Zahlen, damit 3 zu 2 aufgeht).
 
 - Bilder zählen 10, das Ass 11 oder 1. Über 21 ist verloren, auch wenn sich der Geber danach überkauft.
 - Der Geber zieht bis 16 und steht ab 17, auch wenn ein Ass dabei ist. Er sieht sofort nach, ob er Ass und Zehner hat.
@@ -145,17 +150,40 @@ oder 20 Marken (gerade Zahlen, damit 3 zu 2 aufgeht).
 | Spielweise | Hausvorteil | Grundlage |
 | --- | --- | --- |
 | bestes Spiel | rund 0,99 % | 20 Mio. Runden: 0,988 % ± 0,025 %; eine zweite Probe mit 8 Mio.: 0,936 % ± 0,039 % |
-| Faustregel, die am Tisch steht | rund 1,2 % | 8 Mio. Runden: 1,196 % ± 0,038 % |
+| einfache Faustregel (ab 17 stehen, ab 12 gegen 2 bis 6) | rund 1,2 % | 8 Mio. Runden: 1,196 % ± 0,038 % |
 | wie der Geber (bis 16 ziehen) | rund 5,6 % | Vergleich |
 | nie überkaufen (ab 12 halten) | rund 8,0 % | Vergleich |
 
 Der Hausvorteil ist auf den ersten Einsatz bezogen. „±“ ist ein Standardfehler.
 
-### Roulette (nächster Schritt)
+**„Die Bank gewinnt sehr oft“ (Rückmeldung vom 30.12.2026), nachgerechnet mit 1 Mio. Runden und dem Zufall des Servers:** Bei klugem Spiel gewinnt die Bank
+48,1 % der Runden, der Spieler 43,3 %, 8,6 % enden gleich. Die Bank hat in 10,9 % der Runden 21, also etwa jede neunte Runde, davon 4,8 % mit den ersten zwei
+Karten. Sie überkauft sich in 23,3 %. Alle 13 Kartenwerte fallen gleich oft. Kein Fehler gefunden, an den Regeln ist nichts geändert.
 
-Eine Null, Felder 0 bis 36, übliche Auszahlung (Zahl 35 zu 1, Dutzend 2 zu 1, Farbe 1 zu 1). Der Hausvorteil ist bei jeder Wette 1/37 = **2,70 %**. Ein
-Kessel für alle am Tisch: 20 Sekunden setzen, dann rollt die Kugel bei allen gleich. Kommt nach den Karten, weil es ohne einen Kessel, der sich in der
-3D-Welt wirklich dreht, nur ein Zahlenfeld wäre.
+### Roulette (gebaut 30.12.2026)
+
+Ein Kessel für alle: Tisch `r1`, Croupier Enzo, bis zu acht Piloten legen gleichzeitig. Jeder hat eine eigene Farbe, alle sehen dieselben Marken auf dem Filz.
+
+- Eine Null, Felder 0 bis 36. Wetten: Zahl (35 zu 1), zwei Nachbarn (17 zu 1), vier um eine Ecke (8 zu 1), Dutzend und Reihe (2 zu 1), Rot, Schwarz, Gerade,
+  Ungerade, 1–18, 19–36 (1 zu 1). Der Hausvorteil ist überall 1/37 = **2,70 %**.
+- Marken zu 1, 5, 10, 50, 100 und 500, beliebig viele je Feld.
+- Ablauf: 40 s setzen, 11 s rollt die Kugel, 7 s Ergebnis, also rund eine Kugel je Minute. Haben alle am Tisch „Kugel rollen“ gedrückt, geht es sofort los.
+  Allein muss man also nie warten.
+- Die Zahl zieht der Server beim Anlaufen der Kugel. Kessel, Kugel, Marken, Dolly und die Anzeige über dem Tisch laufen in der 3D-Welt nach der Uhr des
+  Servers, auch für alle, die nur vorbeigehen.
+- Wer aufsteht, dessen Marken bleiben liegen und werden abgerechnet.
+
+### 1024 am Tisch A3 (gebaut 30.12.2026)
+
+Für die Klasse 1024 des Nutzers, die gern auf einem A3-Blatt gespielt hat. Zwei Dinge treffen sich: 1024 ist 2 hoch 10, und ein A3-Blatt, zehnmal halbiert,
+ergibt genau 1024 Teile (A3 → A13). So ist das Blatt auf dem Tisch gezeichnet: Jede Halbierung ist ein Feld der Leiter.
+
+- Eine Münze mit A auf der einen und 3 auf der anderen Seite. Wer richtig liegt, verdoppelt und rückt ein Feld weiter, von 2 bis 1024. Nach jedem Treffer
+  darf man aussteigen und mitnehmen. Falsch getippt: Einsatz weg.
+- Bis zu acht spielen gleichzeitig, jeder auf seiner eigenen Leiter, aber alle mit derselben Münze. Sie fliegt, wenn alle gewählt haben, spätestens 12 s nach
+  der ersten Wahl. Wer nicht wählt, riskiert nichts.
+- Einsatz 1, 5, 10, 50 oder 100. Zehn Treffer in Folge zahlen das 1024-Fache, Chance 1 zu 1024. **Das Spiel ist genau fair**, das Haus behält nichts.
+- Wer mit mindestens fünf Treffern aussteigt, steht mit Namen auf dem Blatt (die besten acht, bleibt gespeichert, Eintrag `#a3`).
 
 ### Poker (später)
 
@@ -167,25 +195,26 @@ mit eigenen Tischpunkten, die nur für den Abend gelten, und einer Bestenliste. 
 - **Allein:** Alles geht allein. Sitzt niemand sonst am Tisch, beginnt die Runde sofort nach dem Einsatz.
 - **Zu mehreren:** Bis zu vier an einem Tisch sehen dieselben Karten. Nach dem ersten Einsatz wartet der Tisch 12 Sekunden auf die anderen, je Zug hat
   man 25 Sekunden, danach wird gehalten. Wer aufsteht oder die Verbindung verliert, dessen Blatt wird zu Ende gespielt und gutgeschrieben.
+- **Roulette und 1024:** Alle am Tisch spielen gleichzeitig mit derselben Kugel und derselben Münze (Zeiten siehe oben).
 - **Ohne Pilotenkonto oder ohne Verbindung: Übungsspiel.** 200 Übungsmarken, beliebig oft aufgefüllt, ohne Wert und nicht gespeichert. Regeln und
   Chancen sind dieselben. Gäste sitzen mit am Tisch und sind als „Übung“ gekennzeichnet. Kasse und Preisschalter bleiben zu.
 
 Warum so: Ein Markenstand auf dem eigenen Rechner ließe sich in einer Minute ändern, dann wäre kein Schaustück etwas wert. Ein Konto ist kostenlos.
-Wer keins will, kann trotzdem alles spielen und verpasst nur Zierde. Das Terminal erklärt das an der Kasse.
+Wer keins will, kann trotzdem alles spielen und verpasst nur Zierde.
 
 ## Was der Server macht
 
-`server/kasino.mjs` entscheidet alles: Zufall (`crypto.randomInt`), Karten, Einsätze, Auszahlung, Markenstand, Tageslimit, Schaustücke. Der Browser
+`server/kasino.mjs` entscheidet alles: Zufall (`crypto.randomInt`), Karten, Einsätze, Auszahlung, Markenstand, Schaustücke. Die großen Tische stehen in `server/kasinoTische.mjs`. Der Browser
 schickt Wünsche und zeigt an. Die verdeckte Karte des Gebers wird erst verschickt, wenn sie aufgedeckt wird.
 
-- Je Konto ein eigener Eintrag im Speicher (`kasino#<Konto>`): `m` Marken, `tag` und `heute` für das Limit, `cr` alle je fälligen Credits, `offen`
+- Je Konto ein eigener Eintrag im Speicher (`kasino#<Konto>`): `m` Marken, `cr` alle je fälligen Credits, `offen`
   Einsatz auf dem Tisch, `st` Schaustücke, `z` Bilanz. Getrennt vom Spielstand, damit dessen Speichern ihn nie überschreibt.
 - Startet der Server mitten in einer Runde neu, kommt der offene Einsatz zurück.
 - Gespielt wird nur, wenn der Pilot an der Feierabend angedockt ist (Ort aus der Standmeldung des Spiels).
 
 **Schwachstelle, die bleibt:** Credits liegen wie überall im Spiel beim Spieler. Der Server zählt mit, was er für Marken verlangt hat, und das Spiel
-zieht die Differenz beim nächsten Kontakt ab. Wer seinen Spielstand fälscht, bekommt Marken umsonst, aber nie mehr als 200 am Tag. Ganz dicht wird
-das erst, wenn der Server auch die Credits führt (Roadmap, „Server rechnet mit“).
+zieht die Differenz beim nächsten Kontakt ab. Wer seinen Spielstand fälscht, bekommt Marken umsonst, seit dem Wegfall des Limits beliebig viele. Zu holen gibt
+es dafür nur Zierde, Marken werden nie wieder Credits. Ganz dicht wird das erst, wenn der Server auch die Credits führt (Roadmap, „Server rechnet mit“).
 
 ### Netznachrichten
 
@@ -197,27 +226,33 @@ Alle haben `t: 'ka'`.
 | | `kauf` | `n` Marken |
 | | `frisch` | Übungsmarken auffüllen |
 | | `auto` | `e` Einsatz |
-| | `sitz`, `auf` | `id` t1 bis t3; aufstehen |
+| | `sitz`, `auf` | `id` t1 bis t3, r1, a3; aufstehen |
+| | `schau` | `an`: auf dem Spieldeck, will Kessel und Münze sehen |
+| | `rsetz` | `f` Feld, `n` Marke |
+| | `rzurueck`, `rweg`, `rnoch`, `rfertig` | letzte Marke nehmen, abräumen, wie zuletzt, Kugel rollen |
+| | `a3setz`, `a3wahl`, `a3raus` | `e` Einsatz; `s` A oder 3; mitnehmen |
 | | `setz` | `e` Einsatz am Tisch |
 | | `karte`, `halt`, `doppelt` | Zug |
 | | `preis` | `id` Schaustück |
-| zum Spiel | `stand` | `m`, `heute`, `rest`, `cr`, `uebung`, `st`, `z`, dazu `gekauft` oder `neu` |
+| zum Spiel | `stand` | `m`, `cr`, `uebung`, `st`, `z`, dazu `gekauft` oder `neu` |
 | | `auto` | `felder`, `wert`, `e`, `zahl`, `m` |
 | | `tisch` | ganzer Tisch: `phase`, `runde`, `rest`, `dran`, `geber`, `plaetze` |
+| | `roul` | `phase`, `runde`, `rest`, `zahl`, `verlauf`, `plaetze` mit `f` (Feld → Marken) |
+| | `a3` | `phase`, `runde`, `rest`, `seite`, `blatt`, `plaetze` mit `stufe`, `wahl`, `art`, `zahl` |
 | | `nein` | `warum`: Satz für den Spieler |
 
 ## Personal, Bewegungen und Sprüche
 
-Sechs Leute arbeiten an Bord: Ruben (Markenkasse), Lorenz (Preisschalter), Falk, Jaro und Marek (Tische 1 bis 3), Bosse (Bar). Alle tragen Hauskleidung
+Sieben Leute arbeiten an Bord: Ruben (Markenkasse), Lorenz (Preisschalter), Falk, Jaro und Marek (Tische 1 bis 3), Enzo (Roulette), Bosse (Bar). Alle tragen Hauskleidung
 aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `haus_bar`, dazu Lack- und Cognacschuhe).
 
 - **Bewegungen** sind gerechnet, nicht aufgenommen: `haltung.ts` legt Arme, Hände, Kopf und Gesicht über den ruhigen Stand, `kasinoAkte.ts` beschreibt jede
   Handlung mit wenigen Schlüsselbildern (mischen, geben, Fächer, aufdecken, auszahlen, Marke über die Finger; polieren, mixen, einschenken; tippen, zählen;
   Schaustück prüfen und überreichen; Gebärden beim Reden). `kasinoDinge.ts` hält Karten, Marken, Glas, Shaker und Tuch in der Hand.
-- **Auslöser** stehen in `kasinoLeben.ts`: Begrüßung (neu oder schon einmal da), Warten, Kauf, Limit, jede Lage am Tisch, Gewinn und Pech, Bestellung,
+- **Auslöser** stehen in `kasinoLeben.ts`: Begrüßung (neu oder schon einmal da), Warten, Kauf, jede Lage am Tisch, Gewinn und Pech, Bestellung,
   Schaustück, Abschied, Gespräche unter dem Personal, Zurufe von Gästen, große Glocke, Durchsagen. Es redet immer nur einer, dazwischen ist Ruhe.
 - **Texte** stehen in `src/data/kasinoSprueche.ts` (392 Sätze), die Sprecherliste in `docs/voice/kasino.md` schreibt `scripts/kasino-stimmen.mjs`. Aufnahmen
-  liegen in `asset-src/voice/kasino/<Kennung>.mp3` (alle 392, ElevenLabs, siehe `docs/sound/erzeugt.md`). Ohne Aufnahme steht der Satz still in der Sprechblase.
+  liegen in `asset-src/voice/kasino/<Kennung>.mp3` (alle 392, ElevenLabs, siehe `docs/sound/erzeugt.md`). Ohne Aufnahme steht der Satz still in der Sprechblase; das gilt für alle Sätze von Enzo.
   Kein Satz drängt zum Weiterspielen.
 - **Stimmen ins Spiel bringen:** `node scripts/pack-feierabend.mjs stimmen`. Nicht `npm run assets` in diesem Worktree: Das baut `public/assets` ganz neu, und die
   rohen Decks `Lichtraum2HuetteEk` und `Lichtraum2Pumpwerk` (nicht im Repository) fehlen hier, sie fielen aus der Paketliste.
@@ -230,22 +265,25 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
 | Datei | Inhalt |
 | --- | --- |
 | `server/kasinoRegeln.mjs` | Regeln, Quoten, Preise; ohne Netz und Zeit |
-| `server/kasino.mjs` | Konten, Tische, Nachrichten |
+| `server/kasino.mjs` | Konten, Kartentische, Nachrichten |
+| `server/kasinoTische.mjs` | Roulette und 1024 |
 | `src/game/kasino.ts` | Seite des Spielers, Übungsspiel im Browser, Credits abziehen, Kleidung ausgeben |
 | `src/game/kasinoOrte.ts`, `src/ui/kasinoUi.ts` | Eingabezeile und die vier Terminals |
+| `src/game/kasinoTische.ts` | Kessel, Kugel, Marken, Anzeige, Blatt und Münze in der 3D-Welt |
+| `src/ui/kasinoGross.ts` | Fenster für Roulette und 1024 |
 | `src/models/feierabend.ts` | Schiff außen: gerechnete Fenster und Fassaden, Werbetafeln, Glocke |
 | `src/game/neon.ts` | Werkstoffe aus Bildern (Muster `bild`), Spiegelungen je Raum, ruhiges bewegtes Licht als Shader; Schalter ist der Name in `lichtraum2_feierabend.json` |
 | `src/game/neonDeko.ts` | Schirme der Automaten, goldene Schriftzüge, Hologramm der Glocke |
-| `src/game/kasinoCrew.ts` | Mannschaft: sechs feste Leute mit eigenem Gesicht und Hauskleidung; ab 15 m die einfache Figur |
+| `src/game/kasinoCrew.ts` | Mannschaft: sieben feste Leute mit eigenem Gesicht und Hauskleidung; ab 15 m die einfache Figur |
 | `src/game/haltung.ts`, `kasinoAkte.ts`, `kasinoDinge.ts` | Haltung, Handlungen und Dinge in der Hand |
 | `src/game/kasinoLeben.ts`, `src/data/kasinoSprueche.ts`, `src/core/kasinoTon.ts` | wann wer was sagt, die Texte, die Wiedergabe |
 | `src/game/kasinoBlick.ts` | Kamera hinter den Terminals |
 | `src/ui/kasinoSymbole.ts` | die sechs Walzenzeichen, für Terminal, Schirme und Werbetafeln |
 | `src/models/kasinoLack.ts`, `kasinoStuecke.ts` | Lacke, Quartierstücke |
-| `asset-src/neu/feierabend/` | Blender: `fe_tex.py` (malt die Oberflächenbilder), `fe_mat.py` (Werkstoffe, Grundformen), `fe_spiel.py` (Automat, Tisch), `fe_kit.py` (Wände, Böden, Decken), `fe_einrichtung.py` (Möbel, Theken, Schaukästen), `fe_deck.py` (Plan, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
+| `asset-src/neu/feierabend/` | Blender: `fe_tex.py` (malt die Oberflächenbilder), `fe_mat.py` (Werkstoffe, Grundformen), `fe_spiel.py` (Automat, Tisch), `fe_kit.py` (Wände, Böden, Decken), `fe_einrichtung.py` (Möbel, Theken, Schaukästen), `fe_tische.py` (Roulettetisch, Tisch A3), `fe_deck.py` (Plan, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
 | `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht, Bilder und Daten nach `public/assets` |
 | `scripts/kasino-quoten.mjs` | Quoten nachrechnen |
-| `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Limit, mehrere am Tisch, Aufstehen, Neustart |
+| `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Konto, mehrere am Tisch, Roulette, 1024, Aufstehen, Neustart |
 | `scripts/kasinotest.js`, `kasinoleben.js` | Prüfhelfer im Browser, der zweite für Personal und Sprüche |
 | `scripts/kasino-stimmen.mjs` | Sprecherliste und Zeichenzahl |
 
@@ -259,12 +297,11 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 
 ## Reihenfolge
 
-1. **Gebaut:** Schiff, Deck, Automat, Siebzehn und Vier, Kasse, Preisschalter.
+1. **Gebaut:** Schiff, Deck, Automat, Siebzehn und Vier, Kasse, Preisschalter, Roulette, Tisch A3.
 2. Karten, Walzen und Marken in der 3D-Welt zeigen, Sitzplätze am Tisch, Figuren der Crew als Mitspieler, eigene Geräusche.
-3. Roulette mit Kessel in der Welt.
-4. Mehr Schaustücke, auch je Jahreszeit; Lack für die Krake.
-5. Bühne mit eigener Musik (nur eigene oder frei lizenzierte Stücke).
-6. Pokertisch mit Tischpunkten.
+3. Mehr Schaustücke, auch je Jahreszeit; Lack für die Krake.
+4. Bühne mit eigener Musik (nur eigene oder frei lizenzierte Stücke).
+5. Pokertisch mit Tischpunkten.
 
 ## Was noch einfach ist
 
@@ -279,6 +316,8 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 - Die Mannschaft nutzt einen Körperbau für alle (es gibt nur einen Körper zum Gesichts-Editor). Gäste und Läufer sind die allgemeinen Stationsfiguren.
 
 ## Was geprüft ist
+
+@@NEU@@
 
 **Stimmen (29.12.2026):** alle 392 Dateien im Browser dekodiert, keine leer oder doppelt, Länge passt zum Text. Im Entwicklungsfenster liefen Begrüßung, Kasse,
 eine Runde an Tisch 1, Tisch 3, Bar, Gast, ein Gespräch und eine Durchsage; jedes Mal lud das Spiel die Aufnahme zum gezeigten Satz, ohne Fehler. Nicht geprüft:

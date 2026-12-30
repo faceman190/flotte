@@ -9,10 +9,10 @@ import { rufPegel } from '../core/audio';
 import { kasinoTon } from '../core/kasinoTon';
 
 // ---------- Decksmannschaft der „Feierabend“ (docs/kasino.md) ----------
-// Sechs feste Leute an Kasse, Preisschalter, Tischen und Bar, in Hauskleidung und mit eigenem Gesicht aus dem Gesichts-Editor. Es sind dieselben
+// Sieben feste Leute an Kasse, Preisschalter, Tischen und Bar, in Hauskleidung und mit eigenem Gesicht aus dem Gesichts-Editor. Es sind dieselben
 // Figuren wie die der Spieler (fremdFigur.ts). Ansprechen, Drehen und Sprechblasen laufen weiter über die gewöhnliche Figur aus interior.ts:
 // Sie bleibt an ihrem Platz und wird nur ausgeblendet, sobald die neue Figur geladen ist. Fehlt etwas, steht wie bisher die alte dort.
-export type Rolle = 'geber' | 'kasse' | 'preise' | 'bar';
+export type Rolle = 'geber' | 'kessel' | 'kasse' | 'preise' | 'bar';
 interface Mitglied { name: string; frisur: string; haar: string; haut: number; iris: string; form: Record<string, number>; bart?: string; haus: 'geber' | 'kasse' | 'bar'; rolle: Rolle; laecheln: number }
 const LEUTE: Record<string, Mitglied> = {
   ka_kasse: { name: 'Ruben', frisur: 'bob_locken', haar: '#5a2a1c', haut: 30, iris: '#5f8a5a', form: { kiefer_breite: -0.7, kinn_breite: -0.6, lippen_volumen: 0.6, augen_groesse: 0.5, nase_breite: -0.5 }, haus: 'kasse', rolle: 'kasse', laecheln: 0.38 },
@@ -20,6 +20,7 @@ const LEUTE: Record<string, Mitglied> = {
   ka_t1: { name: 'Falk', frisur: 'undercut', haar: '#241a16', haut: 55, iris: '#c08a2a', form: { kiefer_breite: 0.4, nase_breite: 0.2 }, haus: 'geber', rolle: 'geber', laecheln: 0.25 },
   ka_t2: { name: 'Jaro', frisur: 'bob_locken', haar: '#17110f', haut: 72, iris: '#7b5a3a', form: { kiefer_breite: -0.7, kinn_breite: -0.5, lippen_volumen: 0.7, wangenknochen: 0.5, nase_breite: -0.2, augen_groesse: 0.4 }, haus: 'geber', rolle: 'geber', laecheln: 0.36 },
   ka_t3: { name: 'Marek', frisur: 'zurueckgekaemmt', haar: '#8a6236', haut: 22, iris: '#8d949b', form: { kopf_breite: -0.3, nase_laenge: 0.4 }, haus: 'geber', rolle: 'geber', laecheln: 0.12 },
+  ka_r1: { name: 'Enzo', frisur: 'zurueckgekaemmt', haar: '#1d1512', haut: 62, iris: '#4a6a52', bart: 'vollbart_kurz', form: { kiefer_breite: 0.3, nasenruecken: 0.5, wangenknochen: 0.3, kopf_breite: -0.15 }, haus: 'geber', rolle: 'kessel', laecheln: 0.24 },
   barmann: { name: 'Bosse', frisur: 'undercut', haar: '#3a2418', haut: 85, iris: '#3e2a1c', bart: 'vollbart_kurz', form: { kiefer_breite: 0.6, wangen_fuelle: 0.5 }, haus: 'bar', rolle: 'bar', laecheln: 0.42 },
 };
 export const kasinoName = (tab: string): string | null => LEUTE[tab]?.name || null;
@@ -42,10 +43,12 @@ function schild(name: string, bar: boolean) {
 
 // ---------- Bewegungen: Warten, Arbeiten, Gebärden ----------
 interface Platzhalter { tab: string; m: Mitglied; alt: THREE.Group; halter: THREE.Group; fig: FremdFigur; t: Tracht; nah: boolean; heim: number; dinge: Dinge | null; schild: THREE.Mesh | null; d: number; zuletzt: string; ruf: boolean; post: string[] }
-const P = (c: Platzhalter) => K.PLATZ[c.m.rolle === 'geber' ? 'tisch' : c.m.rolle];
+const ort = (r: Rolle) => (r === 'geber' || r === 'kessel' ? 'tisch' : r);
+const P = (c: Platzhalter) => K.PLATZ[ort(c.m.rolle)];
 type Wahl = [number, (p: K.Platz) => Akt];
 const W = K.WARTEN, WAHL: Record<Rolle, Wahl[]> = {
   geber: [[3, W.kante], [3, W.gefaltet], [1.6, W.ruecken], [0.6, W.arme], [2.4, () => K.markeSpielen()], [1, () => K.tuchGlatt()], [1.4, () => K.faecher()], [2.2, () => K.mischen()]],
+  kessel: [[3, W.kante], [2.4, W.gefaltet], [2.6, W.ruecken], [0.8, W.arme], [1.6, () => K.markeSpielen()], [0.8, () => K.tuchGlatt()]],
   kasse: [[2.4, W.kante], [2.4, W.gefaltet], [3, () => K.tippen()], [2.6, () => K.zaehlen()], [0.4, W.arme]],
   preise: [[2.4, W.kante], [2, W.gefaltet], [1.8, W.ruecken], [1, W.arme], [2, () => K.vitrine()], [2, () => K.pruefen()]],
   bar: [[3.2, () => K.polieren()], [1.8, () => K.wischen()], [1.6, K.lehnen], [1.4, W.kante], [0.9, W.arme], [0.5, () => K.mixen()]],
@@ -89,7 +92,7 @@ const NAH = 13, FERN = 15, FEIN = 5, KLEIN = /zaehne|wimpern|traenen|augen_huell
 /** neue Figur zu einer Figur des Personals (alt: ihre Gruppe im Raum) */
 export function kasinoCrewDazu(tab: string, alt: THREE.Group) {
   const m = LEUTE[tab], raum = alt.parent; if (!m || !raum) return;
-  const halter = new THREE.Group(), heim = alt.rotation.y, vor = K.PLATZ[m.rolle === 'geber' ? 'tisch' : m.rolle].vor;
+  const halter = new THREE.Group(), heim = alt.rotation.y, vor = K.PLATZ[ort(m.rolle)].vor;
   alt.position.x += Math.sin(heim) * vor; alt.position.z += Math.cos(heim) * vor;      // näher an die Fläche, an der sie arbeitet
   halter.position.copy(alt.position); halter.rotation.y = heim; raum.add(halter);
   const fig = new FremdFigur(); fig.onDress = root => root.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });

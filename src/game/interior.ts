@@ -176,7 +176,8 @@ import { buildStueck } from '../models/kasinoStuecke';
 import { STUECKE } from './quartier';
 import { spielLabel, spielAct } from './kasinoOrte';
 import { kasinoName, kasinoCrewDazu, kasinoCrewUpdate, kasinoCrewWeg } from './kasinoCrew';
-import { kasinoBlick, kasinoBlickAus } from './kasinoBlick';
+import { kasinoBlick, kasinoBlickAus, BLICK } from './kasinoBlick';
+import { kasinoTischeUpdate } from './kasinoTische';
 import { lebenHooks, lebenIch, lebenAn, lebenAus, lebenTick, lebenLaeuft, barLabel, barAct } from './kasinoLeben';
 import { walkGoal } from './wegweiser';
 const WALK_V = 1.5;   // Gehtempo der Leute in den Stationen (m/s)
@@ -1835,7 +1836,7 @@ export function updateWalk(dt: number) {
     if (hangarBody) hangarBody.visible = hs;
     for (const q of persons) q.p.g.visible = deck.seen(q.x, q.z) && !q.p.g.userData.kalt;
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
-    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (settledT + 3 < G.time) lebenTick(false);
+    puppenUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (lebenLaeuft()) kasinoTischeUpdate(IN.x, IN.z, ''); if (settledT + 3 < G.time) lebenTick(false);
   }
   // eigene Figur: Außensicht, oder Ich-Sicht mit ganzem Körper (avatar.ts bodyView, seit 2026-11-24)
   const tpOn = SEQ.t < 0 && (VIEW.tp || bodyView());
@@ -1945,7 +1946,7 @@ export function updateRoomLife(dt: number) {
   if (!IN.active) return;
   const t = G.time;
   if (G.mode === 'launch' || G.mode === 'play') settledT = t;   // Start und Landung: Der Pilot steht noch nicht im Raum
-  if (G.mode === 'dock' && lebenLaeuft()) { kasinoCrewUpdate(dt, IN.x, IN.z); lebenTick(true); }      // Spieldeck der „Feierabend“: Hinter dem Terminal geht die Arbeit weiter
+  if (G.mode === 'dock' && lebenLaeuft()) { kasinoCrewUpdate(dt, IN.x, IN.z); kasinoTischeUpdate(IN.x, IN.z, BLICK.tab); lebenTick(true); }      // Spieldeck der „Feierabend“: Hinter dem Terminal geht die Arbeit weiter
   if (field) (field.material as THREE.MeshBasicMaterial).opacity = 0.055 + Math.sin(t * 2.2) * 0.02;
   if (holo) holo.rotation.y += dt * 0.25;
   for (const q of persons) {

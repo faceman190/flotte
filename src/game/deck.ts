@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { interiorEnv } from './meshRoom';
 import { neonMaterial, neonMuster, bildLeuchte, ladeBilder, kastenSpiegel, type RaumKasten, type NeonAngabe, type MusterAngabe } from './neon';
 import { neonDeko } from './neonDeko';
+import { kasinoTische, kasinoTischeWeg } from './kasinoTische';
 import { l2Noise } from '../core/rauschen';
 import { renderer, compileFor, warm } from '../core/engine';
 import { loadHangar3 } from './hangar3';
@@ -38,7 +39,7 @@ interface DeckJson {
   masse?: { wand?: number; tuer?: number; tuerSicht?: number; schott?: number[]; eck?: number; decke?: number[]; spot?: number[] };
   typ?: string; licht2?: [string, string];      // typ 'rund': Rundhalle (seit 2026-11-19), eigene Daten (RundJson), kein Zellraster
   fenster?: number[][][];      // Fensterwände zwischen zwei Räumen (Zellpaare, seit 2026-11-24 im Pumpwerk): Die Sichtprüfung sieht hindurch
-  stellen?: { art: string; x: number; y: number; tx: number; ty: number }[];      // Bedienstellen ohne Personal (Automaten der „Feierabend“, docs/kasino.md): Gerät und Stehplatz
+  stellen?: { art: string; x: number; y: number; tx: number; ty: number }[];      // Bedienstellen ohne Personal („Feierabend“, docs/kasino.md: auto Automat, r1 Roulette, a3 Tisch A3): Gerät und Stehplatz
   // Sperren nach der wirklichen Form der Möbel (seit 2026-12-29, „Feierabend“): je Möbel Höhe (0 = bis zur Decke) und konvexer Umriss im Plan (x, y, x, y …), statt eines Kastens je Baustein (mod.block);
   // koerper: halbe Breite der Figur an diesen Sperren (sonst 0,45 m), dazu gleitet sie an Rundungen entlang (interior.ts)
   umrisse?: number[][]; koerper?: number;
@@ -176,7 +177,7 @@ const LICHT: Record<string, [string, string][]> = { eisenkrone: [['lichtraum_eis
 // der Öfen, der durch die drei Fenster des Leitstands fällt (im Baukasten die Flächenleuchten „Glutschein“ innen vor den Scheiben).
 // feierabend: weiches Licht von schräg vorn für die Leute hinter den Theken und Tischen (LMSPEC 0: es trifft nur Figuren, nicht die Wände)
 const vorn = (x: number, z: number) => [x + 0.7, 2.7, z + 2.5, -0.7, -1.05, -2.5, 2.3, 1.85, 1.45];
-const LM_SIDE: Record<string, Record<string, number[][]>> = { feierabend: { feierabend_kasse: [vorn(12, 0.2)], feierabend_preise: [vorn(36, -0.2)], feierabend_bar: [vorn(57.4, 17.4)], feierabend_spieldeck: [vorn(28, 19.35), vorn(34.6, 24.95), vorn(40.2, 19.35)] }, eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
+const LM_SIDE: Record<string, Record<string, number[][]>> = { feierabend: { feierabend_kasse: [vorn(12, 0.2)], feierabend_preise: [vorn(36, -0.2)], feierabend_bar: [vorn(57.4, 17.4)], feierabend_salon: [vorn(6.35, 19.83)], feierabend_spieldeck: [vorn(28, 19.35), vorn(34.6, 24.95), vorn(40.2, 19.35)] }, eisenkrone: { leitstand: [28, 32, 36].map(x => [x, 1.5, -1.58, 0, -0.25, 1, 1.0, 0.42, 0.14]), huette_leitstand: [36, 42, 48].map(x => [x, 2.0, -1.9, 0, -0.25, 1, 1.0, 0.42, 0.14]) } };      // huette_: Hüttendeck seit Alpha 1.34 (Fenster an der Nordwand bei y = 2,3)
 const SPOTS_MAX = 9;     // so viele Schlüssellampen höchstens (jeder Strahler wird in jedem beleuchteten Material der Szene mitgerechnet)
 const KEYS_MAX = 6;      // so viele Strahler werfen Schatten (je Strahler eine Schattenkarte in jedem beleuchteten Material der Szene)
 interface LmMesh { geo: THREE.BufferGeometry; mat: THREE.Material; mw: THREE.Matrix4; tris: number }
@@ -876,7 +877,7 @@ export function buildDeck(id: string, hz0: number): Deck | null {
   if (lm) {
     // Modell in Planlage (glTF: x, oben, −y) → Innenraum, wie ein Baustein bei (0, 0) ohne Drehung
     const T = lmT = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(gx(0), 0, gz(0));
-    if (id === 'feierabend') group.add(neonDeko(D.stellen || [], T));      // Schirme der Automaten, Hologramme
+    if (id === 'feierabend') { kasinoTischeWeg(); group.add(neonDeko((D.stellen || []).filter(s => s.art === 'auto'), T), kasinoTische(D.stellen || [], T)); }      // Schirme der Automaten, Hologramme, Kessel und Münze
     const inBlock = (x: number, z: number) => blocks.some(b => x > b[0] - 0.3 && x < b[1] + 0.3 && z > b[2] - 0.3 && z < b[3] + 0.3);
     for (const R of lmUse) {
       const zn = zoneOf(R.cells[0][0], R.cells[0][1]), ms: THREE.Mesh[] = [];

@@ -1,7 +1,7 @@
 // =====================================================================================
-// Terminals des Spieldecks auf der „Feierabend“ (docs/kasino.md): Markenkasse, Automat, Kartentisch, Preisschalter.
-// Rahmen, Kopf und Klickweg kommen von ui/dock.ts; hier stehen nur die vier Inhalte. Gerechnet wird auf dem Server (game/kasino.ts).
-// Alle Regeln und Chancen auf den Tafeln werden aus denselben Zahlen gebildet, mit denen der Server spielt (server/kasinoRegeln.mjs).
+// Terminals des Spieldecks auf der „Feierabend“ (docs/kasino.md): Markenkasse, Automat, Kartentisch, Preisschalter. Roulette und Tisch A3: kasinoGross.ts.
+// Rahmen, Kopf und Klickweg kommen von ui/dock.ts; hier stehen nur die Inhalte. Gerechnet wird auf dem Server (game/kasino.ts).
+// Keine Erklärkästen und Spielhinweise (Entscheidung des Nutzers vom 30.12.2026). Der Gewinnplan am Automaten kommt aus den Zahlen des Servers.
 // =====================================================================================
 import { esc, fmtN } from '../core/util';
 import { snd, sfx } from '../core/audio';
@@ -14,39 +14,40 @@ import { kLackPasst } from '../models/kasinoLack';
 import { buildStueck } from '../models/kasinoStuecke';
 import { showModel, showShip, hideShip } from './shipPreview';
 import { showItem, hideItem } from './teilPreview';
+import { vRoul, vBlatt, grossAn, grossKlick, grossUhr } from './kasinoGross';
 import { symbolSvg } from './kasinoSymbole';
 import { neonFest } from '../game/neon';
 import { BLICK } from '../game/kasinoBlick';
 import { REDE, lebenOffen, lebenZu, lebenKauf, lebenPreis, lebenNein, lebenAuto, lebenTisch, lebenZuwenig } from '../game/kasinoLeben';
-import { MARKE_CR, TAGESLIMIT, UEBUNG, WALZE, AUTO_EINSATZ, AUTO_DREI, AUTO_ZWEI, autoQuote, TISCH_EINSATZ, TISCH_VORTEIL, FAUST_VORTEIL, PREISE, SYMBOLE } from '../../server/kasinoRegeln.mjs';
+import { MARKE_CR, UEBUNG, WALZE, AUTO_EINSATZ, AUTO_DREI, AUTO_ZWEI, autoQuote, TISCH_EINSATZ, PREISE, SYMBOLE } from '../../server/kasinoRegeln.mjs';
 
-export type KaTab = 'ka_kasse' | 'ka_auto' | 'ka_tisch' | 'ka_preise';
-export const KA_N: Record<KaTab, string> = { ka_kasse: 'Markenkasse', ka_auto: 'Automat', ka_tisch: 'Kartentisch', ka_preise: 'Preisschalter' };
-export const KA_T: Record<KaTab, string> = { ka_kasse: 'Markenkasse · Credits gegen Marken', ka_auto: 'Automat · Schichtglocke', ka_tisch: 'Kartentisch · Siebzehn und Vier', ka_preise: 'Preisschalter · Marken gegen Schaustücke' };
+export type KaTab = 'ka_kasse' | 'ka_auto' | 'ka_tisch' | 'ka_preise' | 'ka_roul' | 'ka_blatt';
+export const KA_N: Record<KaTab, string> = { ka_kasse: 'Markenkasse', ka_auto: 'Automat', ka_tisch: 'Kartentisch', ka_preise: 'Preisschalter', ka_roul: 'Roulette', ka_blatt: 'Tisch A3' };
+export const KA_T: Record<KaTab, string> = { ka_kasse: 'Markenkasse · Credits gegen Marken', ka_auto: 'Automat · Schichtglocke', ka_tisch: 'Kartentisch · Siebzehn und Vier', ka_preise: 'Preisschalter · Marken gegen Schaustücke', ka_roul: 'Roulette · Ein Kessel für alle', ka_blatt: 'Tisch A3 · 1024' };
 export const kaUi = { malen: () => {} };      // Terminal neu zeichnen (ui/dock.ts)
 interface View { k: string; cols: string; h: string }
 
 let offen: KaTab | null = null, tisch = 't1', kaufT = -1e9;      // kaufT: Doppelklick an der Kasse kauft nur einmal
-const proz = (v: number, n = 1) => (v * 100).toFixed(n).replace('.', ',') + ' %';
 const kpi = (label: string, value: string) => `<div><p class="lb">${label}</p><b>${value}</b></div>`;
 const line = (a: string, b: string, cls = '') => `<div class="ln"><span>${a}</span><b class="${cls}">${b}</b></div>`;
 const marken = (n: number) => `${fmtN(n)} ${n === 1 ? 'Marke' : 'Marken'}`;
 const kopf = (m = KA.stand?.m) => kpi(KA.stand?.uebung ? 'Übungsmarken' : 'Marken', m === undefined ? '…' : fmtN(m)) + kpi('Credits', `${fmtN(P.credits)} Cr`);
-// Übungsspiel erklären: einmal ausführlich an der Kasse, sonst als kurzer Kasten
-const uebungBox = () => !KA.stand?.uebung ? '' : `<div class="box"><p class="lb acc">Übungsspiel</p><p>${kasinoNet.online() ? 'Du spielst ohne Pilotenkonto.' : 'Keine Verbindung zum Server.'} Diese Marken sind nichts wert und werden nicht gespeichert.</p>
-  <button data-a="kafrisch" ${KA.stand.m < UEBUNG ? '' : 'disabled'}>Auf ${UEBUNG} auffüllen</button></div>`;
+// ohne Konto oder Verbindung: Übungsmarken nachfüllen
+const uebungBox = () => !KA.stand?.uebung ? '' : `<button class="end" data-a="kafrisch" ${KA.stand.m < UEBUNG ? '' : 'disabled'}>Übungsmarken auffüllen</button>`;
+// Tische, an denen man Platz nimmt
+const AM_TISCH = ['ka_tisch', 'ka_roul', 'ka_blatt'], sitzt = () => !!offen && AM_TISCH.includes(offen);
 
 // ---------- Öffnen, Schließen, Pflege ----------
 let gefragt = 0;
 export function kaAuf(t: KaTab, sub?: string) {
-  offen = t; if (sub) tisch = sub; gefragt = performance.now(); BLICK.tab = t === 'ka_auto' ? '' : t === 'ka_tisch' ? 'ka_' + tisch : t; BLICK.fenster = null;
+  offen = t; if (sub) tisch = sub; gefragt = performance.now(); BLICK.tab = t === 'ka_auto' ? '' : AM_TISCH.includes(t) ? 'ka_' + tisch : t; BLICK.fenster = null;
   kasinoPflege(); lebenOffen(t, tisch);
   wunsch({ a: 'stand' });
-  if (t === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });
+  if (sitzt()) wunsch({ a: 'sitz', id: tisch });
 }
 export function kaZu() {
   lebenZu(); redeZeile();
-  if (offen === 'ka_tisch') { wunsch({ a: 'auf' }); KA.tisch = null; }
+  if (sitzt()) { wunsch({ a: 'auf' }); KA.tisch = null; }
   offen = null; zug = null; BLICK.tab = ''; hideShip(); hideItem();
 }
 // Fenster im Terminal (.kaF): Dahinter steht die Person, die Kamera richtet sich danach aus
@@ -64,9 +65,10 @@ function redeZeile() {
 setInterval(() => {
   redeZeile();
   if (!offen) return;
-  if (kasinoPflege() && offen === 'ka_tisch') wunsch({ a: 'sitz', id: tisch });      // Verbindung weg oder wieder da: am selben Tisch neu hinsetzen
+  if (kasinoPflege() && sitzt()) wunsch({ a: 'sitz', id: tisch });      // Verbindung weg oder wieder da: am selben Tisch neu hinsetzen
   // Noch kein Stand: Der Server lehnt ab, solange er nicht weiß, dass man an Bord ist (kurz nach dem Laden oder einer Trennung). Dann nachfragen
-  if (!KA.stand && performance.now() - gefragt > 1200) { gefragt = performance.now(); wunsch({ a: 'stand' }); if (offen === 'ka_tisch') wunsch({ a: 'sitz', id: tisch }); }
+  if (!KA.stand && performance.now() - gefragt > 1200) { gefragt = performance.now(); wunsch({ a: 'stand' }); if (sitzt()) wunsch({ a: 'sitz', id: tisch }); }
+  if (offen === 'ka_roul' || offen === 'ka_blatt') grossUhr(offen);
   const el = document.getElementById('kaUhr'), T = KA.tisch;
   if (el && T) el.textContent = String(Math.max(0, Math.ceil((T.rest - (performance.now() - T.t)) / 1000)));
 }, 250);
@@ -80,26 +82,15 @@ kasinoHooks.neu = () => { if (offen) { tischToene(); neuZeichnen(); } };
 function vKasse(): View {
   const s = KA.stand;
   if (!s) return warten();
-  if (s.uebung) return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Üben kostet nichts</h3><p>${kasinoNet.online()
-    ? 'Echte Marken gibt es nur mit Pilotenkonto. Der Server führt den Markenstand, damit niemand ihn fälschen kann, und dafür muss er dich wiedererkennen. Ein Konto ist kostenlos: Hauptmenü, „Mehrspieler“.'
-    : 'Echte Marken gibt es nur mit Verbindung zum Server. Er führt den Markenstand, damit niemand ihn fälschen kann.'}</p>
-    <p>An den Automaten und Kartentischen kannst du trotzdem spielen. Du bekommst ${UEBUNG} Übungsmarken und füllst sie auf, so oft du willst. Regeln und Chancen sind dieselben.</p>
-    <div class="tiles"><div><p class="lb">Übungsmarken</p><b class="mo">${fmtN(s.m)}</b></div><div><p class="lb">Wert</p><b class="mo">keiner</b></div><div><p class="lb">Gespeichert</p><b class="mo">nein</b></div></div>
-    <div class="act"><button class="pri big" data-a="kafrisch" ${s.m < UEBUNG ? '' : 'disabled'}><span>Übungsmarken auffüllen</span><span class="mo">auf ${UEBUNG}</span></button></div></div></section>${regelnKasse()}` };
-  const kann = Math.min(s.rest, Math.floor(P.credits / MARKE_CR));
-  const st = [10, 20, 50, 100].filter(n => n < s.rest);
-  return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Marken kaufen</h3><p>Eine Marke kostet ${MARKE_CR} Credits. Damit spielst du an Bord, oder du tauschst sie am Preisschalter gleich gegen ein Schaustück.</p>
-    <div class="tiles"><div><p class="lb">Deine Marken</p><b class="mo">${fmtN(s.m)}</b></div><div><p class="lb">Heute gekauft</p><b class="mo">${s.heute} von ${TAGESLIMIT}</b></div><div><p class="lb">Heute noch</p><b class="mo">${s.rest}</b></div></div>
-    <div class="br wide"><i style="width:${Math.round(s.heute / TAGESLIMIT * 100)}%"></i></div>
-    ${s.rest ? `<div class="kaK">${[...st, s.rest].map(n => `<button data-a="kakauf" data-n="${n}" ${n <= kann ? '' : 'disabled'}><b>${n}</b><span>${n === s.rest ? 'der Rest für heute' : 'Marken'}</span><span class="mo">${fmtN(n * MARKE_CR)} Cr</span></button>`).join('')}</div>
-      ${kann < st[0] ? '<p class="dn">Dafür reichen deine Credits nicht.</p>' : ''}`
-      : '<div class="box"><p class="lb acc">Schluss für heute</p><p>Mehr als ' + TAGESLIMIT + ' Marken gibt die Kasse je Pilot und Tag nicht aus. Um Mitternacht (deutsche Zeit) geht es weiter. Marken, die du noch hast, kannst du weiter benutzen.</p></div>'}
-    <p class="kaBi"><span class="lb">Deine Bilanz</span><span>Runden <b class="mo">${fmtN(s.z.n)}</b></span><span>gesetzt <b class="mo">${fmtN(s.z.e)}</b></span><span>zurück <b class="mo">${fmtN(s.z.g)}</b></span><span>unterm Strich <b class="mo ${s.z.g >= s.z.e ? '' : 'dn'}">${s.z.g - s.z.e > 0 ? '+' : s.z.g < s.z.e ? '−' : ''}${fmtN(Math.abs(s.z.g - s.z.e))}</b></span></p></div></section>${regelnKasse()}` };
+  if (s.uebung) return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Übungsmarken</h3><p>${kasinoNet.online() ? 'Echte Marken gibt es mit einem Pilotenkonto.' : 'Echte Marken gibt es nur mit Verbindung zum Server.'}</p>
+    <div class="act"><button class="pri big" data-a="kafrisch" ${s.m < UEBUNG ? '' : 'disabled'}><span>Übungsmarken auffüllen</span><span class="mo">auf ${UEBUNG}</span></button></div></div></section>` };
+  const kann = Math.floor(P.credits / MARKE_CR);
+  return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Marken kaufen</h3>
+    <div class="kaK">${KAUF.map(n => `<button data-a="kakauf" data-n="${n}" ${n <= kann ? '' : 'disabled'}><b>${fmtN(n)}</b><span>Marken</span><span class="mo">${fmtN(n * MARKE_CR)} Cr</span></button>`).join('')}</div>
+    ${kann < KAUF[0] ? '<p class="dn">Dafür reichen deine Credits nicht.</p>' : ''}
+    <p class="kaBi"><span class="lb">Deine Bilanz</span><span>Runden <b class="mo">${fmtN(s.z.n)}</b></span><span>gesetzt <b class="mo">${fmtN(s.z.e)}</b></span><span>zurück <b class="mo">${fmtN(s.z.g)}</b></span><span>unterm Strich <b class="mo ${s.z.g >= s.z.e ? '' : 'dn'}">${s.z.g - s.z.e > 0 ? '+' : s.z.g < s.z.e ? '−' : ''}${fmtN(Math.abs(s.z.g - s.z.e))}</b></span></p></div></section>` };
 }
-const regelnKasse = () => `<aside class="pn deep"><p class="lb">Hausordnung</p><div>${line('Kurs', `1 Marke = ${MARKE_CR} Cr`)}${line('Je Pilot und Tag', `${TAGESLIMIT} Marken`)}${line('Marken zurück in Credits', 'nie')}${line('Echtes Geld', 'nirgends')}</div>
-  <div class="box"><p class="lb acc">Ehrlich gesagt</p><p>Auf Dauer behält das Haus etwas: am Automaten rund ${Math.round((1 - QUOTE.quote) * 100)} von 100 gesetzten Marken, am Kartentisch bei klugem Spiel rund eine. Spiel, weil es Spaß macht, nicht um reicher zu werden.</p></div>
-  <div class="box"><p class="lb acc">Ohne Spiel</p><p>Jedes Schaustück hat einen festen Preis in Marken. Du kannst es kaufen, ohne ein einziges Mal zu setzen.</p></div>
-  <p class="hint end">Die Chancen hängen an jedem Automaten und Tisch aus. Gezogen wird vom Rechner des Schiffs, nicht von deinem.</p></aside>`;
+const KAUF = [10, 50, 100, 500, 1000, 5000];
 const warten = (): View => ({ k: '', cols: 'minmax(0,1fr)', h: '<section class="pn"><h3>Einen Moment</h3><p class="hint">Der Rechner an Bord sucht dein Markenkonto …</p></section>' });
 
 // ---------- Automat ----------
@@ -163,7 +154,7 @@ function vAuto(): View {
   const streifen = Array.from({ length: N + 3 }, (_, i) => `<i>${sym(WALZE[mod(i - 1)], 84)}</i>`).join('');
   const treffer = letzt && letzt.wert ? letzt.felder.map(f => WALZE[f]) : null, wer = treffer && (treffer[0] === treffer[1] || treffer[0] === treffer[2] ? treffer[0] : treffer[1]);
   const walze = (i: number) => `<div class="kaR${treffer && treffer[i] === wer ? ' an' : ''}"><div id="kaW${i}" style="transform:translateY(${-mod(lage(i, now)) * ZELLE}px)">${streifen}</div></div>`;
-  const erg = zug ? '<span class="dim">Die Walzen laufen …</span>' : !letzt ? '<span class="dim">Drei gleiche auf der Mittellinie zahlen am besten.</span>'
+  const erg = zug ? '<span class="dim">Die Walzen laufen …</span>' : !letzt ? ''
     : letzt.wert > 1 ? `<b class="up">${letzt.wert}-fach: ${marken(letzt.zahl)}</b>` : letzt.wert === 1 ? `<b>Einsatz zurück: ${marken(letzt.zahl)}</b>` : `<span>Nichts. ${marken(letzt.e)} weg.</span>`;
   const chance = (n: number) => `1 zu ${fmtN(Math.round(QUOTE.alle / n))}`;
   const reihe = (l: string, x: number, n: number, sub: string) => `<div class="kaG${letzt && letzt.wert === x && !zug ? ' sel' : ''}"><span>${l}</span><small>${sub}</small><b class="mo">${x}×</b><span class="mo dim">${chance(n)}</span></div>`;
@@ -174,7 +165,7 @@ function vAuto(): View {
     <div class="kaZ"><p class="lb">Einsatz</p>${AUTO_EINSATZ.map((e: number) => `<button class="${e === autoE ? 'on' : ''}" data-a="kaeins" data-n="${e}" ${zug ? 'disabled' : ''}>${e}</button>`).join('')}
       <button class="pri big" data-a="kazug" ${zug || s.m < autoE ? 'disabled' : ''}><span>${s.m < autoE && !zug ? 'Zu wenig Marken' : 'Hebel ziehen'}</span><span class="mo">${marken(autoE)}</span></button></div></section>
     <aside class="pn"><p class="lb">Gewinnplan · Vielfaches des Einsatzes und Chance</p><div>${plan}</div>
-    <div class="box"><p class="lb acc">Rückgabe ${proz(QUOTE.quote)}</p><p>Von 100 gesetzten Marken kommen auf Dauer rund ${Math.round(QUOTE.quote * 100)} zurück. Etwa jeder ${Math.round(1 / QUOTE.gewinn)}. Zug gewinnt, jeder ${Math.round(1 / QUOTE.zurueck)}. bringt nur den Einsatz zurück. Jeder Zug ist neu: Der Automat merkt sich nichts.</p></div>${uebungBox()}</aside>` };
+    ${uebungBox()}</aside>` };
 }
 
 // ---------- Kartentisch ----------
@@ -208,11 +199,7 @@ let karten = 0;
 function vTisch(): View {
   const s = KA.stand; if (!s) return warten();
   const T = KA.tisch, now = performance.now();
-  const regeln = `<aside class="pn"><p class="lb">So geht es</p><p>Näher an 21 als der Geber, aber nicht darüber. Bilder zählen 10, das Ass 11 oder 1. Jeder spielt nur gegen den Geber.</p>
-    <div>${line('Gewinn', '1 zu 1')}${line('Ass und Zehner', '3 zu 2')}${line('Gleichstand', 'Einsatz zurück')}${line('Geber', 'zieht bis 16, steht ab 17')}${line('Verdoppeln', 'nur mit zwei Karten')}${line('Karten', '6 Spiele, immer neu gemischt')}</div>
-    <div class="box"><p class="lb acc">Hausvorteil ${proz(TISCH_VORTEIL, 2)} bis ${proz(FAUST_VORTEIL)}</p><p>So viel behält das Haus auf Dauer bei bestem Spiel und mit dieser Faustregel: Mit 12 bis 16 nur ziehen, wenn der Geber 7 oder mehr zeigt. Ab 17 halten. Zählt ein Ass 11, bis 17 ziehen. Mit 10 oder 11 verdoppeln, wenn der Geber weniger zeigt.</p></div>${uebungBox()}
-    ${s.uebung ? '' : '<p class="hint end">Wer mitten in der Runde aufsteht, hält automatisch. Ein Gewinn wird trotzdem gutgeschrieben.</p>'}</aside>`;
-  if (!T) return { k: kopf(), cols: 'minmax(0,1fr) 400px', h: `<section class="pn"><h3>Kein Platz am Tisch</h3><p>Hier sitzen schon vier Piloten, oder der Geber hat dich noch nicht gesehen.</p><div class="act"><button class="pri" data-a="kasitz">Noch einmal versuchen</button></div></section>${regeln}` };
+  if (!T) return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="pn"><h3>Kein Platz am Tisch</h3><p>Hier sitzen schon vier Piloten, oder der Geber hat dich noch nicht gesehen.</p><div class="act"><button class="pri" data-a="kasitz">Noch einmal versuchen</button></div></section>` };
   const ich = T.plaetze.findIndex(p => p?.ich && !p.weg), me = T.plaetze[ich] as KPlatz, zeigt = T.phase !== 'ende' || now >= aufgedeckt, key = `${T.id}:${T.runde}:`;
   const gast = T.plaetze.filter(p => p && !p.ich && !p.weg).length;
   const geber = T.geber.map((c, i) => karte(c, key + 'g' + i + (c === '?' ? 'z' : ''), T.phase === 'ende' ? (i < 1 ? 0 : 200 + (i - 1) * 420) : i * 170 + 340)).join('');
@@ -231,8 +218,8 @@ function vTisch(): View {
   else if (T.phase === 'spiel') unten = `<p>${T.dran >= 0 ? `${esc(T.plaetze[T.dran]?.n || 'Jemand')} ist dran. Noch ${uhr} s.` : 'Der Geber teilt aus.'}${me.e ? '' : ' Du bist in der nächsten Runde dabei.'}</p>`;
   else if (T.phase === 'ende') unten = !zeigt ? '<p>Der Geber deckt auf …</p>' : gast ? '<p>Gleich kommt die nächste Runde.</p>' : `<p>Nächste Runde: Einsatz</p>${setz}`;
   else unten = me.e ? `<p>Dein Einsatz liegt.${T.rest ? ` Karten in ${uhr} s, oder sobald alle gesetzt haben.` : ''}</p>` : `<p>${T.rest ? `Noch ${uhr} s. ` : ''}Dein Einsatz</p>${setz}`;
-  return { k: kopf(!zeigt && alteMarken !== null ? alteMarken : s.m), cols: 'minmax(0,1fr) 400px', h: `<section class="kaS2"><div class="kaF">${geber ? `<div class="ktG"><p class="lb">Geber${T.gw ? ` · <b class="mo">${zeigt ? T.gw : ''}</b>` : ''}</p><div class="ktK">${geber}</div></div>` : ''}</div>
-    <div class="pn flush ktF"><div class="ktR">${T.plaetze.map(platz).join('')}</div><div class="ktB">${unten}</div></div></section>${regeln}` };
+  return { k: kopf(!zeigt && alteMarken !== null ? alteMarken : s.m), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF">${geber ? `<div class="ktG"><p class="lb">Geber${T.gw ? ` · <b class="mo">${zeigt ? T.gw : ''}</b>` : ''}</p><div class="ktK">${geber}</div></div>` : ''}</div>
+    <div class="pn flush ktF"><div class="ktR">${T.plaetze.map(platz).join('')}</div><div class="ktB">${unten}${s.uebung && s.m < UEBUNG && !me.e ? '<button data-a="kafrisch">Übungsmarken auffüllen</button>' : ''}</div></div></section>` };
 }
 
 // ---------- Preisschalter ----------
@@ -243,13 +230,11 @@ function vPreise(): View {
   const p = PREISE.find((x: any) => x.id === wahl) || PREISE[0], da = hat(p.id) && !s.uebung;
   let h = '<nav class="pn" aria-label="Schaustücke"><p class="lb">In den Vitrinen</p>';
   for (const x of PREISE) { const hab = hat(x.id); h += `<button class="row ${x.id === p.id ? 'sel' : ''}" data-a="kawahl" data-k="${x.id}"><span><b>${x.n}</b><small>${ART_N[x.art]}</small></span><span class="mo ${hab ? 'up' : s.m >= x.p && !s.uebung ? 'hi' : 'dim'}">${hab ? 'deins' : fmtN(x.p)}</span></button>`; }
-  h += '<p class="hint end">Preise in Marken. Jedes Stück gibt es je Pilot einmal. Verkaufen kann man Schaustücke nicht.</p></nav>';
+  h += '</nav>';
   h += `<section class="pn deep flush"><div class="prev"><canvas id="kaBild" width="900" height="420"></canvas></div><div class="pd"><div class="pt"><h2>${p.n}</h2><p class="lb">${ART_N[p.art]}</p></div><p>${p.d}</p>
     ${p.art === 'lack' ? `<p class="hint">${kLackPasst(P.cls) ? `So sähe deine ${esc(P.shipName)} aus.` : `Gezeigt an der ${SHIPS.milan.n}. Für die ${SHIPS[P.cls].n} gibt es diesen Lack noch nicht.`} Auftragen und wieder abnehmen kostet nichts.</p>` : p.art === 'quartier' && !P.quartier ? '<p class="hint">Du hast noch kein Quartier. Auf der Bastion kannst du eins mieten; das Stück wartet dort auf dich.</p>' : ''}</div></section>`;
   const fehlt = p.p - s.m;
   h += `<section class="kaS2"><div class="kaF"></div><aside class="pn"><p class="lb">Tausch</p><div>${line('Preis', marken(p.p))}${line(s.uebung ? 'Übungsmarken' : 'Du hast', marken(s.m), s.m >= p.p ? '' : 'dn')}${!da && !s.uebung ? line('Danach', s.m >= p.p ? marken(s.m - p.p) : `es fehlen ${marken(fehlt)}`, s.m >= p.p ? '' : 'dn') : ''}${line('Entspricht', `${fmtN(p.p * MARKE_CR)} Cr`)}</div>
-    ${s.uebung ? '<div class="box"><p class="lb acc">Nur für echte Marken</p><p>Mit Übungsmarken gibt es keine Schaustücke. Dafür brauchst du ein Pilotenkonto und eine Verbindung.</p></div>'
-      : da ? '' : `<div class="box"><p class="lb acc">Auch ohne Glück</p><p>${p.p <= TAGESLIMIT ? 'Dafür reicht ein einziger Tag an der Kasse, ganz ohne Spiel.' : `Ganz ohne Spiel dauert das ${Math.ceil(p.p / TAGESLIMIT)} Tage an der Kasse. Marken verfallen nicht.`}</p></div>`}
     <div class="act">${da ? (p.art === 'kleid' && !kleidDa(p.id) ? `<button class="pri big" data-a="kakleid" data-k="${p.id}"><span>Noch einmal ausgeben</span><span class="mo">kostenlos</span></button>` : '<button class="pri big" disabled><span>Gehört dir</span></button>')
       : `<button class="pri big" data-a="kapreis" data-k="${p.id}" ${s.uebung || fehlt > 0 ? 'disabled' : ''}><span>Eintauschen</span><span class="mo">${marken(p.p)}</span></button>`}</div></aside></section>`;
   return { k: kopf(), cols: '330px minmax(0,1fr) 340px', h };
@@ -265,10 +250,12 @@ export function kaNach() {      // nach dem Zeichnen: Vorschau am Preisschalter,
   else showModel(cv, 'stueck:' + p.id, () => { const g = buildStueck(p.id); if (!g) return null; if (p.id === 'q_blatt') { const h = buildStueck(p.id)!; h.rotation.y = Math.PI; g.add(h); }      /* das Blatt hängt an der Wand: In der Vorschau zeigt auch die Rückseite das Bild */ g.scale.setScalar(20); g.updateMatrixWorld(true); return g; });
 }
 
-export const KA_VIEWS: Record<KaTab, () => View> = { ka_kasse: vKasse, ka_auto: vAuto, ka_tisch: vTisch, ka_preise: vPreise };
-/** Klick in einem der vier Terminals. Rückgabe: Meldung (leer: keine) */
+export const KA_VIEWS: Record<KaTab, () => View> = { ka_kasse: vKasse, ka_auto: vAuto, ka_tisch: vTisch, ka_preise: vPreise, ka_roul: vRoul, ka_blatt: vBlatt };
+grossAn({ kopf, uebung: uebungBox, marken, warten, offen: () => offen || '', neu: () => neuZeichnen() });
+/** Klick in einem der Terminals. Rückgabe: Meldung (leer: keine) */
 export function kaKlick(a: string, k: string, n: number): string {
   if (a === 'kakauf') { if (P.credits < n * MARKE_CR) return 'Dafür reichen deine Credits nicht.'; if (performance.now() - kaufT < 700) return ''; kaufT = performance.now(); wunsch({ a: 'stand' }); wunsch({ a: 'kauf', n }); }
+  if (/^(ro|a3)/.test(a)) grossKlick(a, k, n);
   if (a === 'kafrisch') wunsch({ a: 'frisch' });
   if (a === 'kaeins') { autoE = n; snd(700, 0.04, 'sine', 0.025, 200); }
   if (a === 'kazug') dreh();

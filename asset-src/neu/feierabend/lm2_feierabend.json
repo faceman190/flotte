@@ -117,6 +117,36 @@
    "lm": 1024
   },
   {
+   "name": "feierabend_salon",
+   "cells": [
+    [
+     3,
+     0
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     0
+    ],
+    [
+     5,
+     1
+    ]
+   ],
+   "lm": 1536
+  },
+  {
    "name": "feierabend_spieldeck",
    "cells": [
     [

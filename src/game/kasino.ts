@@ -1,7 +1,7 @@
 // =====================================================================================
 // Spieldeck der „Feierabend“, Seite des Spielers (docs/kasino.md). Oberfläche: src/ui/kasinoUi.ts, Rechnung: server/kasino.mjs.
 //
-// Mit Verbindung entscheidet der Server über alles (Zufall, Karten, Einsätze, Markenstand, Tageslimit). Diese Datei schickt Wünsche und
+// Mit Verbindung entscheidet der Server über alles (Zufall, Karten, Einsätze, Markenstand). Diese Datei schickt Wünsche und
 // merkt sich, was zurückkommt. Ohne Verbindung läuft dieselbe Rechnung hier im Browser, dann aber nur mit Übungsmarken: Sie sind nichts
 // wert, werden nicht gespeichert, und die Kasse und der Preisschalter bleiben zu. Dasselbe gilt online für Piloten ohne Konto.
 //
@@ -15,14 +15,23 @@ import { gearDef } from '../data/gear';
 import { kasino } from '../../server/kasino.mjs';
 import { PREIS, MARKE_CR } from '../../server/kasinoRegeln.mjs';
 
-export interface KStand { m: number; heute: number; rest: number; cr: number; uebung: boolean; st: string[]; z: { n: number; e: number; g: number } }
+export interface KStand { m: number; cr: number; uebung: boolean; st: string[]; z: { n: number; e: number; g: number } }
 export interface KPlatz { n: string; u: boolean; ich: boolean; e: number; h: string[]; w: number; weich: boolean; st: string; art: string; zahl: number; weg: boolean }
 export interface KTisch { id: string; phase: 'setzen' | 'spiel' | 'ende'; runde: number; rest: number; dran: number; geber: string[]; gw: number; plaetze: (KPlatz | null)[]; t: number }      // t: Ankunft (performance.now)
+/** Roulette: f = Feld → Marken (server/kasinoRegeln.mjs RO_FELDER), i = Nummer des Platzes (Farbe), alt = es gibt Einsätze zum Wiederholen */
+export interface KRPlatz { n: string; u: boolean; ich: boolean; i: number; weg: boolean; e: number; f: Record<string, number>; zahl: number; fertig: boolean; alt: boolean }
+export interface KRoul { phase: 'ruhe' | 'setzen' | 'rollt' | 'ende'; runde: number; rest: number; zahl: number; verlauf: number[]; plaetze: KRPlatz[]; t: number }
+/** 1024 am Tisch A3: stufe = Treffer in Folge, art = letztes Ergebnis (treffer, weg, raus, voll, zurueck) */
+export interface K3Platz { n: string; u: boolean; ich: boolean; i: number; weg: boolean; e: number; stufe: number; wahl: '' | 'A' | '3'; art: string; zahl: number }
+export interface K3 { phase: 'ruhe' | 'wahl' | 'wurf' | 'zeigt'; runde: number; rest: number; seite: 'A' | '3'; blatt: { n: string; s: number; t: number }[]; plaetze: K3Platz[]; t: number }
 export interface KZug { felder: number[]; wert: number; e: number; zahl: number; m: number }
 
 export const KA = {
   stand: null as KStand | null,
   tisch: null as KTisch | null,
+  /** die großen Tische: Stand für alle auf dem Deck, auch für Zuschauer */
+  ro: null as KRoul | null,
+  a3: null as K3 | null,
   /** Art der Verbindung, zu der stand und tisch gehören: 'S:<Konto>' oder 'S:' (Gast) am Server, 'L' hier im Browser */
   art: '',
 };
@@ -32,7 +41,7 @@ export const kasinoHooks = {
   neu: () => {},                                 // Stand oder Tisch hat sich geändert
   zug: (_z: KZug) => {},                         // Ergebnis des Automaten
   text: (_t: string, _gut: boolean) => {},       // Meldung für den Spieler
-  gekauft: (_n: number) => {}, preis: () => {}, nein: (_warum: string) => {}, tisch: () => {},      // für die Leute an Kasse und Tisch (kasinoLeben.ts)
+  gekauft: (_n: number) => {}, preis: () => {}, nein: (_warum: string) => {}, tisch: () => {}, roul: (_vor: KRoul | null) => {}, a3: (_vor: K3 | null) => {},      // für die Leute an Kasse und Tisch (kasinoLeben.ts)
 };
 
 // ---------- Übungsspiel im Browser ----------
@@ -53,7 +62,7 @@ export function kasinoPflege() {
   const art = kasinoNet.online() ? 'S:' + (kasinoNet.konto() || '') : 'L';
   if (art === KA.art) return false;
   if (KA.art === 'L') lokal?.weg(ICH);
-  KA.art = art; KA.stand = null; KA.tisch = null;
+  KA.art = art; KA.stand = null; KA.tisch = null; KA.ro = null; KA.a3 = null; schauT = -1e9;
   schicken({ a: 'stand' });
   kasinoHooks.neu();
   return true;
@@ -61,13 +70,18 @@ export function kasinoPflege() {
 function schicken(m: object) {
   if (KA.art === 'L') void lokalesSpiel().nachricht(ICH, m); else kasinoNet.send({ t: 'ka', ...m });
 }
-/** Wunsch an das Spieldeck: stand, kauf {n}, frisch, auto {e}, sitz {id}, setz {e}, karte, halt, doppelt, auf, preis {id} */
+// An Bord sieht jeder die großen Tische. Der Server nimmt Zuschauer erst an, wenn er weiß, dass sie angedockt sind; bis etwas kommt, noch einmal fragen
+let anBord = false, schauT = -1e9;
+export function kasinoDeck(an: boolean) { if (an === anBord) return; anBord = an; if (an) { schauT = -1e9; return; } if (KA.art) schicken({ a: 'schau', an: false }); KA.ro = null; KA.a3 = null; }
+export function kasinoDeckPflege() { if (!anBord) return; const t = performance.now(); if (t - schauT < 1500) return; schauT = t; kasinoPflege(); if (KA.ro && KA.a3) return; schicken({ a: 'schau', an: false }); schicken({ a: 'schau', an: true }); }
+/** Wunsch an das Spieldeck: stand, kauf {n}, frisch, auto {e}, sitz {id}, setz {e}, karte, halt, doppelt, auf, preis {id};
+ *  Roulette: rsetz {f, n}, rzurueck, rweg, rnoch, rfertig; Tisch A3: a3setz {e}, a3wahl {s}, a3raus */
 export function wunsch(m: { a: string; [k: string]: unknown }) { kasinoPflege(); schicken(m); }
 
 // ---------- Antworten ----------
 export function empfang(m: any) {
   if (m.a === 'stand') {
-    KA.stand = { m: +m.m || 0, heute: +m.heute || 0, rest: +m.rest || 0, cr: +m.cr || 0, uebung: !!m.uebung, st: Array.isArray(m.st) ? m.st : [], z: m.z || { n: 0, e: 0, g: 0 } };
+    KA.stand = { m: +m.m || 0, cr: +m.cr || 0, uebung: !!m.uebung, st: Array.isArray(m.st) ? m.st : [], z: m.z || { n: 0, e: 0, g: 0 } };
     if (!KA.stand.uebung) abgleich(KA.stand);
     if (m.gekauft) kasinoHooks.gekauft(+m.gekauft);
     if (m.gekauft) kasinoHooks.text(`${m.gekauft} Marken für ${(m.gekauft * MARKE_CR).toLocaleString('de-DE')} Credits.`, true);
@@ -77,6 +91,8 @@ export function empfang(m: any) {
       kasinoHooks.text(`${p.n} gehört dir. ${wo}`, true);
     }
   } else if (m.a === 'tisch') { KA.tisch = m.plaetze?.some((s: KPlatz | null) => s?.ich && !s.weg) ? { ...m, t: performance.now() } : null; kasinoHooks.tisch(); }
+  else if (m.a === 'roul') { if (!anBord) return; const vor = KA.ro; KA.ro = { ...m, t: performance.now() }; kasinoHooks.roul(vor); }
+  else if (m.a === 'a3') { if (!anBord) return; const vor = KA.a3; KA.a3 = { ...m, t: performance.now() }; kasinoHooks.a3(vor); }
   else if (m.a === 'auto') { if (KA.stand) KA.stand.z = { n: KA.stand.z.n + 1, e: KA.stand.z.e + m.e, g: KA.stand.z.g + m.zahl }; kasinoHooks.zug(m); return; }
   else if (m.a === 'nein') { if (KA.stand) { kasinoHooks.nein(String(m.warum || '')); kasinoHooks.text(String(m.warum || ''), false); } }      // ohne Stand fragt die Oberfläche gleich noch einmal
   kasinoHooks.neu();

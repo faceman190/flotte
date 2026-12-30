@@ -13,7 +13,7 @@ try:
     bpy.ops.wm.read_homefile(use_empty=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B, 'FeierabendDeck%s.blend' % TEIL_))
     ns = {'__name__': '__main__'}
-    for p in (os.path.join(B, '..', 'huette', 'hk_kit.py'), os.path.join(B, '..', 'eiswerk', 'ew_kit.py'), *[os.path.join(B, f + '.py') for f in ('fe_mat', 'fe_spiel', 'fe_kit', 'fe_einrichtung', 'fe_deck')]):
+    for p in (os.path.join(B, '..', 'huette', 'hk_kit.py'), os.path.join(B, '..', 'eiswerk', 'ew_kit.py'), *[os.path.join(B, f + '.py') for f in ('fe_mat', 'fe_spiel', 'fe_kit', 'fe_einrichtung', 'fe_tische', 'fe_deck')]):
         exec(compile(open(p, encoding='utf-8').read(), p, 'exec'), ns)
     bpy.ops.wm.save_mainfile()
     note('gebaut %s in %.0f s' % (json.dumps(ns['result'], ensure_ascii=False), time.time() - t0))

@@ -8,8 +8,8 @@
 // dass das Glück sich wendet; wer viel verliert, hört eher „mach Pause“.
 // =====================================================================================
 
-export type Person = 'ruben' | 'lorenz' | 'falk' | 'jaro' | 'marek' | 'bosse';
-export const PERSON_TAB: Record<Person, string> = { ruben: 'ka_kasse', lorenz: 'ka_preise', falk: 'ka_t1', jaro: 'ka_t2', marek: 'ka_t3', bosse: 'barmann' };
+export type Person = 'ruben' | 'lorenz' | 'falk' | 'jaro' | 'marek' | 'bosse' | 'enzo';
+export const PERSON_TAB: Record<Person, string> = { ruben: 'ka_kasse', lorenz: 'ka_preise', falk: 'ka_t1', jaro: 'ka_t2', marek: 'ka_t3', bosse: 'barmann', enzo: 'ka_r1' };
 
 const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, string>> = {
   // ---------- Ruben, Markenkasse: herzlich, flink, zählt alles. Hat früher auf einem Versorger die Rationen eingeteilt ----------
@@ -392,6 +392,46 @@ const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, s
 [friendly announcer voice] Am Preisschalter wartet Lorenz auf Gesellschaft. Er würde es nie zugeben.`,
     alarm: `[calm, reassuring announcer voice] Der Alarm im Sektor ist aufgehoben. Die Feierabend war zu keiner Zeit in Gefahr. Bitte atmen Sie weiter.`,
     glocke: `[excited announcer voice] Die Schichtglocke hat geläutet! Wir gratulieren von Herzen!`,
+  },
+
+  // ---------- Enzo, Roulette (seit 30.12.2026): ruhige Hand, war Fluglotse. Noch ohne Aufnahmen, die Sätze stehen nur in der Sprechblase ----------
+  enzo: {
+    hallo: `[warm] Willkommen am Kessel. Ein Rad, eine Kugel, und alle schauen in dieselbe Richtung. #einladen
+[calm] Hallo. Ich bin Enzo. Such dir eine Farbe aus oder schau einfach zu. #winken
+[friendly] Platz ist an jeder Seite. Stell dich ruhig dazu. #einladen`,
+    wieder: `[pleased] Schön, dich wiederzusehen. Der Kessel dreht noch. #winken
+[calm] Zurück am Rad. Deine Ecke ist frei. #einladen`,
+    ruhe: `[musing] Früher hab ich Schiffe gelotst. Heute lotse ich eine Kugel. Die hört auch nicht. #reden
+[quiet] Hörst du das? So klingt Holz, wenn es gute Laune hat. #denken
+[dry] Siebenunddreißig Fächer. Und jeder hat ein Lieblingsfach. #achsel
+[calm] Die Kugel hat kein Gedächtnis. Beneidenswert, eigentlich. #reden
+[amused] Falk wollte mal wetten, dass sie rausspringt. Sie ist rausgesprungen. Seitdem wettet er nicht mehr mit mir. #lachen`,
+    start: `[inviting] Willkommen am Tisch. Leg deine Marken, wohin du magst. #einladen
+[calm] Schön, dass du dabei bist. Die Felder sind offen. #einladen`,
+    einsatz: `[clear] Eure Einsätze, bitte. #einladen
+[friendly] Der Tisch ist offen. #einladen
+[calm] Neue Runde. Wer möchte? #einladen`,
+    zu: `[clear] Nichts geht mehr. #-
+[calm] Die Kugel läuft. Nichts geht mehr. #-
+[quiet] Hände vom Tuch. Nichts geht mehr. #-`,
+    gewinn: `[warm] Schön getroffen. #nicken
+[pleased] Das kommt zu dir. #daumen
+[calm] Sauber gelegt. #nicken`,
+    gross: `[impressed] Auf die Zahl! Das sieht man nicht jede Schicht. #staunen
+[delighted] Volltreffer. Da verneige ich mich. #klatschen`,
+    verlust: `[kind] Diesmal nicht. #achsel
+[calm] Knapp daneben ist auch ein Fach. #achsel
+[friendly] Die Kugel meint es nicht persönlich. #reden`,
+    pech: `[kind] Das war eine zähe Runde. Bei Bosse gibt es Eistee, falls du eine Pause magst. #dort_l
+[quiet] Manchmal läuft sie einfach woandershin. Schau ruhig eine Weile zu. #reden`,
+    auf: `[friendly] Bis bald. Das Rad läuft weiter. #winken
+[calm] Danke fürs Mitspielen. #nicken`,
+    tschuess: `[calm] Guten Flug. #winken
+[friendly] Komm gut heim. #winken`,
+    auto_gross: `[amazed] Das war die große Glocke! #klatschen`,
+    uebung: `[friendly] Mit Übungsmarken läuft die Kugel genauso rund. #reden`,
+    spaet: `[quiet] Spät geworden. Der Kessel merkt es nicht, wir schon. #reden`,
+    pause: `[kind] Du bist schon eine Weile an Bord. Ein Glas Wasser schadet nie. #reden`,
   },
 };
 
