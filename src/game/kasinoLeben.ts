@@ -4,6 +4,9 @@ import { sprueche, gespraech, GESPRAECHE, PERSON_TAB, type Person, type Spruch }
 import { crewAkt, crewDa, crewAbstand, crewRedet, crewDinge, crewRolle } from './kasinoCrew';
 import * as K from './kasinoAkte';
 import { roFarbe } from '../../server/kasinoRegeln.mjs';
+import { BAR, trinkt, nimmGlas, glasAb, trinkWeg } from './trinken';
+import { RAUSCH, RAUSCH_GENUG } from './rausch';
+import { DRINKS } from './kasinoModelle';
 import { crewHooks, angriffKuerzlich } from './crewStimmen';
 import { bark, stopBark, hasVoice, rufDauer, rufLaeuft, snd, kasinoMusik } from '../core/audio';
 
@@ -59,14 +62,14 @@ const spaeter = (s: number, f: () => void) => { plan.push({ t: jetzt() + s, f })
 let besuche = 0, seit = 0, naechstes = 0, dialogT = 0, durchT = 0, gastT = 0, dlg: number[] = [], drin = false, station: { sector: string } | null = null, tischBilanz = 0, runden: number[] = [], pauseGesagt = false, uebungGesagt = false, spaetGesagt = false, alarmGesagt = false, hausGesagt = false;
 const gegruesst = new Set<string>(), nahSeit = new Map<string, number>(), verabschiedet = new Set<string>();
 /** Hauskleidung an? (setzt der Innenraum) */
-export const lebenIch = { haus: () => false };
+export const lebenIch = { haus: () => false, /** liegen noch Karten der letzten Runde auf dem Filz? (kasinoKarten.ts) */ karten: () => false };
 let anT = -1e9;
 export function lebenAn(st: { sector: string }) {
   if (jetzt() - anT > 60) besuche++; anT = jetzt();      // der Innenraum kann beim Andocken zweimal gebaut werden
   drin = true; kasinoDeck(true); kasinoMusik(true); station = st; seit = jetzt(); naechstes = seit + 2.5; dialogT = seit + 35 + Math.random() * 25; durchT = seit + 22 + Math.random() * 20; gastT = seit + 12;
   gegruesst.clear(); nahSeit.clear(); verabschiedet.clear(); plan = []; tischBilanz = 0; runden = []; pauseGesagt = uebungGesagt = spaetGesagt = alarmGesagt = hausGesagt = false;
 }
-export function lebenAus() { if (!drin) return; drin = false; kasinoDeck(false); kasinoMusik(false); plan = []; rede.bis = 0; REDE.bis = 0; }
+export function lebenAus() { trinkWeg(); if (!drin) return; drin = false; kasinoDeck(false); kasinoMusik(false); plan = []; rede.bis = 0; REDE.bis = 0; }
 export const lebenLaeuft = () => drin;
 
 const TABS = Object.values(PERSON_TAB);
@@ -120,6 +123,8 @@ export function lebenOffen(terminal: string, tisch?: string) {
 }
 export function lebenZu() { if (offenTab.startsWith('ka_t') || offenTab === 'ka_r1') { void person(offenTab, 'auf', 2); T.phase = ''; } offenTab = ''; naechstes = Math.max(naechstes, jetzt() + 8); }
 export function lebenKauf(n: number) { crewAkt('ka_kasse', K.herausgeben(), true); spaeter(0.6, () => { void person('ka_kasse', n >= 50 ? 'kaufviel' : 'kauf', 3); }); }
+/** Marken zurückgegeben: Ruben zählt nach und bucht */
+export function lebenRueck(_n: number) { crewAkt('ka_kasse', K.zaehlen(), true); spaeter(0.4, () => { void person('ka_kasse', 'zurueck', 3); }); }
 export function lebenPreis() { crewAkt('ka_preise', K.ueberreichen(), true); spaeter(0.9, () => { void person('ka_preise', 'preis', 3); }); }
 /** Absage des Servers: der passende Satz dazu */
 export function lebenNein(warum: string) {
@@ -148,14 +153,14 @@ const T = { phase: '', runde: 0, karten: [] as number[], geber: 0, e: 0, start: 
 export function lebenTisch() {
   const s = KA.tisch; if (!drin || !s || !offenTab.startsWith('ka_t')) return;
   const tab = 'ka_' + s.id, h = s.plaetze.map(p => p?.h.length || 0), ich = s.plaetze.find(p => p?.ich && !p.weg), neu = s.phase !== T.phase || s.runde !== T.runde, t = jetzt();
-  if (neu && T.phase === 'ende' && s.phase !== 'ende') crewAkt(tab, K.einsammeln(), true);
+  if (neu && T.phase === 'ende' && s.phase !== 'ende' && lebenIch.karten()) crewAkt(tab, K.tempo(K.einsammeln(), 0.7), true);
   if (neu && s.phase === 'spiel') {      // zwei Karten je Spieler, zwei für die Bank
-    const sitze = h.map((n, i) => (n ? i : -1)).filter(i => i >= 0); const raeum = T.phase === 'ende' ? [K.einsammeln()] : []; crewAkt(tab, [...raeum, K.geben([...sitze, -1, ...sitze, -1])], true); T.gefragt = false;
+    const sitze = h.map((n, i) => (n ? i : -1)).filter(i => i >= 0); const raeum = lebenIch.karten() ? [K.tempo(K.einsammeln(), 0.55)] : []; crewAkt(tab, [...raeum, K.geben([...sitze, -1, ...sitze, -1])], true); T.gefragt = false;
   } else if (s.phase === 'spiel') { h.forEach((n, i) => { if (n > (T.karten[i] || 0)) crewAkt(tab, K.geben([i]), true); }); if (ich && ich.e > T.e && T.e > 0) void person(tab, 'doppelt', 3); }
   if (neu && s.phase === 'ende') {
     const l = [K.aufdecken()]; if (s.geber.length > 2) l.push(K.geben(Array(s.geber.length - 2).fill(-1)));
     const i = s.plaetze.indexOf(ich || null), warte = 0.5 + Math.max(0, s.geber.length - 1) * 0.42;
-    if (ich?.e) l.push(ich.zahl > ich.e ? K.auszahlen(i) : ich.zahl === ich.e ? K.klopfen() : K.einziehen(i)); crewAkt(tab, l, true);
+    if (ich?.e) l.push(ich.zahl > ich.e ? K.auszahlen(i) : ich.zahl === ich.e ? K.klopfen() : K.einziehen(i)); l.push(K.tempo(K.einsammeln(), 0.8)); crewAkt(tab, l, true);
     if (ich?.e) { const diff = ich.zahl - ich.e; tischBilanz += diff; runden.push(Math.sign(diff)); const serie = (v: number) => runden.length >= 3 && runden.slice(-3).every(x => x === v);
       let a = ich.art === 'siebzehnvier' ? 'blatt21' : ich.art === 'ueberkauft' ? 'ueber' : ich.art === 'gleich' ? 'gleich' : diff > 0 ? (serie(1) ? (runden = [], 'serie') : s.gw > 21 ? 'bankueber' : ich.e >= 20 ? 'gross' : 'gewinn') : serie(-1) ? (runden = [], 'pech') : 'verlust';
       if (!sprueche(NAME[tab], a).length) a = 'gewinn'; spaeter(warte, () => { void person(tab, a, 3); }); if (diff >= 20) spaeter(warte + 4, () => { gastSagt('jubel', 2); }); }
@@ -192,14 +197,19 @@ export function lebenA3(vor: K3 | null) {
 
 // ---------- Bar: bestellen, zusehen, trinken ----------
 let barBis = 0, getrunken = 0;
-export const barLabel = (name: string) => (crewDinge('barmann')?.drink ? 'Getränk nehmen' : jetzt() < barBis ? `${name} mixt gerade` : `${name} · Etwas zu trinken bestellen`);
+BAR.bestelle = i => {
+  const g = crewDinge('barmann'); if (!g || !crewDa('barmann') || jetzt() < barBis) return; let d = DRINKS[i], genug = false; if ((d.staerke || 0) > 0 && RAUSCH.pegel > RAUSCH_GENUG) { i = WASSER; d = DRINKS[i]; genug = true; }      // Bosse passt auf: jetzt gibt es Wasser
+  const giesst = !!d.flasche || i === WASSER, servt = giesst ? 5.0 : 7.0; g.wunsch = i; crewAkt('barmann', giesst ? K.einschenken() : K.mixen(), true); barBis = jetzt() + servt + 0.6; naechstes = barBis + 14; getrunken++;
+  if (genug) void person('barmann', 'genug', 3); spaeter(servt + 0.3, () => { if (!genug) void person('barmann', 'drink' + i, 3); });
+};
+const WASSER = DRINKS.findIndex(d => d.id === 'wasser');
+export const barLabel = (name: string) => (BAR.karte ? '' : trinkt() ? 'Glas abstellen' : crewDinge('barmann')?.drink ? 'Getränk nehmen' : jetzt() < barBis ? `${name} mixt gerade` : `${name} · Etwas zu trinken bestellen`);
 export function barAct() {
   const g = crewDinge('barmann'); if (!g || !crewDa('barmann')) return false;
-  if (g.drink) { g.raeumDrink(); getrunken++; snd(420, 0.09, 'sine', 0.03, 160); setTimeout(() => snd(360, 0.1, 'sine', 0.03, 140), 260); setTimeout(() => snd(330, 0.12, 'sine', 0.025, 120), 540); return true; }
+  if (trinkt()) { glasAb(); return true; }
+  if (g.drink) { const t = g.nimmDrink(); if (t) nimmGlas(t); return true; }
   if (jetzt() < barBis) return true;
-  gegruesst.add('barmann'); const mix = Math.random() < 0.6, a = mix ? K.mixen() : K.einschenken(), servt = mix ? 7.0 : 5.0;
-  crewAkt('barmann', a, true); barBis = jetzt() + servt + 0.6; naechstes = barBis + 14; void person('barmann', getrunken ? 'nochmal' : 'anrede', 3);
-  spaeter(servt + 0.3, () => { void person('barmann', 'drink' + g.saft, 3); }); return true;
+  gegruesst.add('barmann'); BAR.karte = true; naechstes = jetzt() + 12; void person('barmann', getrunken ? 'nochmal' : 'anrede', 3); return true;
 }
 /** für Tests */
 export const lebenTest = { sag: person, dialog, plan: () => plan, rede: () => rede, T };

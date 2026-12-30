@@ -4,7 +4,7 @@
 // Eine Zeile = ein Satz: [Regieanweisung für die Aufnahme] Text #gebaerde
 //   Die Regieanweisung steht nur in der Aufnahme, nie im Spiel. #gebaerde: Name aus kasinoAkte.ts GEBAERDE, #- = keine.
 // Kennung (Aufnahme v_<id>): ka_<person>_<anlass><nummer ab 1>. Neue Sätze deshalb immer ans Ende eines Anlasses, sonst passen die Aufnahmen nicht mehr.
-// Regeln: kein Name und kein Geschlecht des Piloten, kein echtes Geld, kein Alkohol. Niemand überredet zum Weiterspielen oder verspricht,
+// Regeln: kein Name und kein Geschlecht des Piloten, kein echtes Geld, Starkes nur in erfundenen Getränken, Bosse bremst rechtzeitig. Niemand überredet zum Weiterspielen oder verspricht,
 // dass das Glück sich wendet; wer viel verliert, hört eher „mach Pause“.
 // =====================================================================================
 
@@ -33,7 +33,10 @@ const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, s
     anrede: `[friendly] Was darf’s sein? Eine Marke kostet fünf Credits. #einladen
 [brightly] Marken? Kommen sofort, frisch gezählt.
 [warmly] Sag mir, wie viele. Und nimm nur, was du übrig hast.
-[helpful] Kurz erklärt: Marken bleiben an Bord. Zurücktauschen geht nicht, dafür gibt es drüben schöne Sachen. #dort_r`,
+[helpful] Kurz erklärt: Was du nicht verspielst, nehme ich zum selben Kurs zurück. Oder du schaust drüben bei Lorenz vorbei. #dort_r`,
+    zurueck: `[cheerful] Zurück damit? Aber gern. Eins, zwei, viele … stimmt genau. #-
+[warmly] Bitte sehr, deine Credits. Klug, mit vollen Taschen zu gehen. #-
+[friendly] Alles da. Ich buche dir das gleich gut. #-`,
     kauf: `[cheerful] Bitte sehr, abgezählt und blank geputzt. #-
 [warmly] Hier, deine Marken. Viel Spaß damit! #-
 [friendly] So. Und immer schön in die Tasche mit Reißverschluss. #-
@@ -282,7 +285,7 @@ const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, s
     auto_gross: `[stunned, dry] Die Glocke. Na, das ist mal was. #klatschen`,
   },
 
-  // ---------- Bosse, Bar: groß, gemütlich, war Schiffskoch, kennt jeden. Alles ohne Alkohol ----------
+  // ---------- Bosse, Bar: groß, gemütlich, war Schiffskoch, kennt jeden. Mixt Süßes und Starkes und achtet auf seine Gäste ----------
   bosse: {
     hallo: `[hearty] Na, wen haben wir denn da! Komm ran an die Theke. #winken
 [warm, deep] Willkommen, willkommen! Durst? Ich seh das von Weitem. #einladen
@@ -294,7 +297,7 @@ const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, s
     ruhe: `[content] Ein sauberes Glas ist ein Versprechen. #-
 [reminiscing] Elf Jahre Bordküche. Dreißig Leute, ein Topf, und keiner hat gemeutert. #reden
 [confiding] Die Leute sagen: Bosse, du redest zu viel. Und dann erzählen sie mir ihr ganzes Leben.
-[jovial] Hier gibt’s nichts mit Alkohol. Wer noch fliegen will, dankt mir morgen. #reden
+[jovial] Vom Starken gibt’s bei mir kleine Gläser. Und danach ein großes Wasser. #reden
 [softly] Manche kommen nur zum Sitzen. Das ist völlig in Ordnung.
 [amused] Marek trinkt heißes Wasser. Einfach heißes Wasser. Ich respektiere das. Ungern. #achsel
 [cheerful] Riechst du die Minze? Die wächst unten im Lager. Ich rede mit ihr. #dort_r`,
@@ -310,6 +313,14 @@ const TEXTE: Record<Person | 'gast_m' | 'gast_w' | 'durchsage', Record<string, s
 [warm] Eine Grünphase für dich. Tief einatmen, dann trinken. #-`,
     drink3: `[mysterious, amused] Goldregen. Ingwer, Honig und etwas, das ich nicht verrate. #-
 [proud] Mein Goldregen. Dafür kommen sie vom anderen Ende des Sektors. #-`,
+    drink4: `[warm] Ein großes Wasser. Das beste Getränk auf der ganzen Karte. #-
+[kindly] Wasser. Dein Kopf wird’s dir danken. #-`,
+    drink5: `[hearty] Ein Grubenmalz. Dunkel wie der Schacht, aber freundlicher. #-`,
+    drink6: `[dry, amused] Kaltstart. Direkt aus dem Eis. Nicht erschrecken. #-`,
+    drink7: `[deep, calm] Schichtende. Rauch und Eiche. Der will langsam getrunken werden. #-`,
+    drink8: `[warning, playful] Kernschmelze. Kirsche vorne, Glut hinten. Halt dich fest. #-`,
+    genug: `[kindly, firm] Für dich gibt’s jetzt Wasser. Und das trinkst du bei mir an der Theke. #reden
+[warm, firm] Nein. Erst mal ein Wasser, dann reden wir weiter. #reden`,
     nochmal: `[jovial] Noch einer? Mit Vergnügen. #daumen
 [amused] Du trinkst ja schneller, als ich schüttle! #lachen
 [warm] Trink erst mal aus. Der Nächste läuft dir nicht weg. #reden`,

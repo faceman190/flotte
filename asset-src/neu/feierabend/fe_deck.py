@@ -132,7 +132,7 @@ def furnish():
     put('buehne', 30.6, -31.2, PI); put('sitzgruppe_wein', 40.6, -30.6, PI); put('kuebel', 43.4, -31.4); put('kuebel', -1.5, -16.5); put('kuebel', -1.5, -31.5); put('kuebel', 10.4, -31.4); put('kuebel', 43.4, -16.6)
     put('stele', 14.6, -16.2); put('stele', 26.6, -16.2); put('stele', 35.4, -31.8)
     # Bar (x 51,7 … 68,3; Tür im Westen bei y = −24, Fenster im Osten)
-    put('bartresen', 57.0, -18.6); meister('barmann', 57.4, -17.4, -90, 57.4, -20.3, 'Barmann', 'Kräutersprudel, Eistee, Malz aus der Hydrokultur. Wer noch fliegt, kriegt hier nichts anderes.')
+    put('bartresen', 57.0, -18.6); meister('barmann', 57.4, -17.4, -90, 57.4, -20.3, 'Barmann', 'Süßes, Bitteres, Starkes. Und Wasser, wenn du noch fliegst.')
     for y, f in ((-19.4, 'petrol'), (-23.4, 'cognac'), (-28.6, 'petrol')): put('sitzgruppe_' + f, 66.2, y, -PI / 2)
     put('sitzgruppe_schwarz', 60.4, -29.9, PI); put('kartentisch', KARTE_XY[0], KARTE_XY[1]); put('teppich_bar', 61.4, -26.7); put('stehtisch', 59.2, -26.2); put('stehtisch', 62.7, -25.8, 1.0); put('kuebel', 52.6, -16.8); put('kuebel', 67.4, -31.4)
     put('schleuse', 0.0, -12.0, 0.0)

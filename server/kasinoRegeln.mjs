@@ -7,7 +7,7 @@
 
 // ---------- Marken ----------
 export const ORT = 'feierabend';          // Station, an der gespielt wird
-export const MARKE_CR = 5;                // eine Marke kostet 5 Credits; zurück geht es nie
+export const MARKE_CR = 5;                // eine Marke kostet 5 Credits; an der Kasse gibt es denselben Betrag zurück (seit 30.12.2026, Wunsch des Nutzers)
 export const KAUF_MAX = 100000;           // höchstens so viele Marken in einem Kauf (Schutz vor unsinnigen Zahlen, kein Tageslimit: Das hat der Nutzer am 30.12.2026 gestrichen)
 export const UEBUNG = 200;                // Übungsmarken für Piloten ohne Konto oder ohne Verbindung: ohne Wert, nicht gespeichert
 
@@ -46,7 +46,8 @@ export function autoQuote() {
 export const SPIELE = 6;
 export const RAENGE = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'O', 'A'];
 export const FARBEN = ['K', 'P', 'H', 'R'];
-export const TISCH_EINSATZ = [2, 10, 20, 50, 100, 200, 500, 1000];      // gerade Beträge, damit 3 zu 2 immer ganze Marken ergibt
+export const TISCH_EINSATZ = [2, 10, 20, 50, 100, 200, 500, 1000];      // übliche Beträge (Nachrechnung). Bei ungeradem Einsatz rundet 3 zu 2 auf ganze Marken ab
+export const TISCH_MIN = 2, TISCH_MAX = 1000;      // am Tisch zählt die Summe der gelegten Marken: jeder ganze Betrag dazwischen
 export const PLAETZE = 4;
 const SCHUH = Array.from({ length: SPIELE }, () => FARBEN.flatMap(f => RAENGE.map(r => f + r))).flat();
 export function neuerSchuh(zufall) {      // gezogen wird ohne Zurücklegen, jede Karte beim Ziehen ausgelost
@@ -68,7 +69,7 @@ export function auszahlung(hand, geber, e, doppelt = false) {
   const a = wert(hand).n, g = wert(geber).n, na = !doppelt && istSiebzehnVier(hand), ng = istSiebzehnVier(geber);
   if (a > 21) return { zahl: 0, art: 'ueberkauft' };
   if (na && ng) return { zahl: e, art: 'gleich' };
-  if (na) return { zahl: e + e * 3 / 2, art: 'siebzehnvier' };
+  if (na) return { zahl: e + Math.floor(e * 3 / 2), art: 'siebzehnvier' };
   if (ng) return { zahl: 0, art: 'verloren' };
   if (g > 21 || a > g) return { zahl: 2 * e, art: 'gewonnen' };
   return a === g ? { zahl: e, art: 'gleich' } : { zahl: 0, art: 'verloren' };

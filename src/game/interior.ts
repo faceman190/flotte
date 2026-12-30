@@ -188,6 +188,12 @@ import { spielLabel, spielAct } from './kasinoOrte';
 import { kasinoName, kasinoCrewDazu, kasinoCrewUpdate, kasinoCrewWeg } from './kasinoCrew';
 import { kasinoBlick, kasinoBlickAus, BLICK } from './kasinoBlick';
 import { kasinoTischeUpdate } from './kasinoTische';
+import { SITZ, sitzTick, sitzKamera, sitzZeichnen, sitzWeg, sitzLos } from './kasinoSitz';
+import { ichSitzFigur, ichSitzLage } from './ichSitz';
+import './kasinoKarten';
+import './kasinoGrosse';
+import { trinkTick, trinkFigur, trinkZeichnen, trinkLos, trinkt } from './trinken';
+import { rauschTick, rauschKamera, rauschLenk } from './rausch';
 import { lebenHooks, lebenIch, lebenAn, lebenAus, lebenTick, lebenLaeuft, barLabel, barAct } from './kasinoLeben';
 import { walkGoal } from './wegweiser';
 const WALK_V = 1.5;   // Gehtempo der Leute in den Stationen (m/s)
@@ -378,7 +384,7 @@ function build(st: Station) {
   const mGlass = mat(new THREE.MeshStandardMaterial({ color: 0x9ac8e8, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.6, depthWrite: false }));
   const mGreen = mat(std(0x3a7a44, { roughness: 0.9, metalness: 0 }));
 
-  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time; kasinoCrewWeg(); lebenAus(); kasinoBlickAus(camera);
+  rects = []; obstacles = []; inters = []; labels = []; persons = []; walkers = []; chats = []; leavers = []; settledT = G.time; sitzWeg(); kasinoCrewWeg(); lebenAus(); kasinoBlickAus(camera);
   const stalls: { x: number; z: number; s: number; who: Stand }[] = [];   // Stände mit Personal (für die Besorgungen der Läufer)
   const block = (x0: number, x1: number, z0: number, z1: number) => obstacles.push([Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
 
@@ -672,7 +678,7 @@ function build(st: Station) {
       labels.push({ p: new THREE.Vector3(sp.x, 2.0, sp.z), text: `${name} · ${title}`, col: pal.css });
       // Figuren ohne Dienst können eine Stationsaufgabe vergeben (aufgaben.ts); sonst sagen sie ihren Satz
       const stId = st.id;
-      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (kn && sp.tab === 'barmann' ? barLabel(name) : null) || (svc ? null : spielLabel(sp.tab, name) || aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`, act: svc ? () => talk(name, sp.tab) : () => { if (kn && sp.tab === 'barmann' && barAct()) return; if (!spielAct(sp.tab, name) && !aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
+      inters.push({ x: sp.tx, z: sp.tz, r: 2.3, label: () => (kn && sp.tab === 'barmann' ? barLabel(name) : null) ?? ((svc ? null : spielLabel(sp.tab, name) || aufgabeLabel(stId, sp.tab, name)) || `${name} ansprechen · ${title}`), act: svc ? () => talk(name, sp.tab) : () => { if (kn && sp.tab === 'barmann' && barAct()) return; if (!spielAct(sp.tab, name) && !aufgabeTalk(stId, sp.tab, name, say)) say(name, line); } });
     }
     // Bedienstellen ohne Personal: die Automaten der „Feierabend“ (kasinoOrte.ts)
     for (const s of dk.stellen || []) inters.push({ x: s.tx, z: s.tz, r: 1.15, label: () => spielLabel('ka_' + s.art, ''), act: () => { spielAct('ka_' + s.art, ''); } });
@@ -1059,7 +1065,7 @@ export function leaveInterior() {
   shipWarmKey = ''; shipWarm = null;
   if (room) leaveShip();
   if (!IN.active) return;
-  lebenAus();      // Personal und Musik der „Feierabend“
+  sitzWeg(); lebenAus();      // Personal und Musik der „Feierabend“
   if ((hasProm || kitHangar) && zoneT >= 0) rim.color.copy(rimOut);
   if (vorHalle) { if (scene.environment === halleEnv) scene.environment = vorHalle; vorHalle = null; }
   if (document.pointerLockElement === gl && !keepLockForFlight()) document.exitPointerLock();
@@ -1752,7 +1758,7 @@ export function updateWalk(dt: number) {
   // zu Fuß gehört die Maus dem Blick: sobald der Browser es erlaubt (kurz nach einem Tastendruck oder Klick), wird sie eingefangen
   if (!IN.locked && G.mode === 'walk' && (grabT -= dt) <= 0) { grabT = 0.3; grabMouse(); }
   // ohne eingefangenen Zeiger nur bei der alten Zeigersteuerung drehen (sonst drehte ein stehengebliebener Zeiger den Blick weg)
-  if (!IN.locked && settings.steer === 'zeiger') {
+  if (!IN.locked && settings.steer === 'zeiger' && !SITZ.an) {
     const mx = clamp((mouse.x - view.W / 2) / (view.W / 2), -1, 1), my = clamp((mouse.y - view.H / 2) / (view.H / 2), -1, 1);
     const dz = 0.14, sh = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - dz) / (1 - dz);
     IN.yaw -= sh(mx) * 2.4 * settings.sens * dt;
@@ -1762,9 +1768,9 @@ export function updateWalk(dt: number) {
   if (keys.ArrowLeft) IN.yaw += 2 * dt;
   if (keys.ArrowRight) IN.yaw -= 2 * dt;
   // Bewegung: weich anlaufen und abbremsen (Geschwindigkeit folgt der Eingabe), an Wänden entlanggleiten
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const steht = SITZ.an ? 0 : 1, f = steht * ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), s = steht * ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0));
   {
-    const run = !!(keys.ShiftLeft || keys.ShiftRight), sp = f || s ? footPace(f, s, run, 6, 6.8) * gearFactor('tempo') / Math.hypot(f, s) : 0, sy = Math.sin(IN.yaw), cy = Math.cos(IN.yaw);
+    const run = !!(keys.ShiftLeft || keys.ShiftRight), sp = f || s ? footPace(f, s, run, 6, 6.8) * gearFactor('tempo') / Math.hypot(f, s) : 0, lenk = IN.yaw + rauschLenk(), sy = Math.sin(lenk), cy = Math.cos(lenk);
     setIntent(IN.yaw, f, s, run, dt);
     const k = Math.min(1, dt * (f || s ? footAccel(9) : footBrake(12)));
     walkV.x += ((-sy * f + cy * s) * sp - walkV.x) * k; walkV.z += ((-cy * f - sy * s) * sp - walkV.z) * k;
@@ -1843,13 +1849,16 @@ export function updateWalk(dt: number) {
     for (const w of walkers) w.p.g.visible = deck.seen(w.x, w.z, w.eb);
     puppenUpdate(IN.x, IN.z, on, deck.seen); schauwandUpdate(IN.x, IN.z, on, deck.seen); kasinoCrewUpdate(dt, IN.x, IN.z); if (lebenLaeuft()) kasinoTischeUpdate(IN.x, IN.z, ''); if (settledT + 3 < G.time) lebenTick(false);
   }
+  rauschTick(dt); { const b = deckTabs.barmann; trinkTick(dt, !!b && !SITZ.an && Math.hypot((b.tx ?? b.x) - IN.x, (b.tz ?? b.z) - IN.z) < 2.6); }
+  sitzTick(dt, group, camera);      // am Spieltisch (kasinoSitz.ts)
   // eigene Figur: Außensicht, oder Ich-Sicht mit ganzem Körper (avatar.ts bodyView, seit 2026-11-24)
   const tpOn = SEQ.t < 0 && (VIEW.tp || bodyView());
   if (tpOn) me = syncAvatar(meHolder, me, figGear());
   meHolder.visible = tpOn && !!me;
   if (me && tpOn) {
     meHolder.matrix.copy(group.matrixWorld); meHolder.matrixWorldNeedsUpdate = true;
-    driveAvatar(me, dt, { x: IN.x, y: IN.fy + IN.jy, z: IN.z, yaw: IN.yaw, pitch: IN.pitch, vx: walkV.x, vz: walkV.z, wid: viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: IN.jy > 0.05, ground: mesh ? footGround : null, fp: !VIEW.tp });
+    if (SITZ.an && ichSitzLage(group, sitzL)) { driveAvatar(me, dt, { x: sitzL.x, y: 0, z: sitzL.z, yaw: sitzL.yaw, pitch: 0, vx: 0, vz: 0, wid: '', crouch: false, air: false, ground: null, fp: false }); meHolder.visible = ichSitzFigur(dt) && SITZ.u > 0.3; }
+    else driveAvatar(me, dt, { x: IN.x, y: IN.fy + IN.jy, z: IN.z, yaw: IN.yaw, pitch: IN.pitch, vx: walkV.x, vz: walkV.z, wid: trinkt() ? '' : viewModelId(P.gear?.waffe), crouch: STANCE.crouch, air: IN.jy > 0.05, ground: mesh ? footGround : null, fp: !VIEW.tp, vorFit: () => trinkFigur(dt, group!.rotation.y, VIEW.tp) });
   }
   if (IN.panel && Math.hypot(IN.x - IN.panel.x, IN.z - IN.panel.z) > 2.5) IN.panel = null;
   // Was liegt vor mir?
@@ -1865,7 +1874,7 @@ export function updateWalk(dt: number) {
     const dd = bx && d < 0.01 ? 1.6 : d;      // unter dem Rumpf (Steinbeißer, Krake) geht eine Bedienstelle neben dir vor „An Bord gehen“
     if (dd < bd) { bd = dd; best = it; }
   }
-  IN.target = best;
+  IN.target = SITZ.an ? null : best;
   updateRoomLife(dt);
 }
 // nur für Tests (Testfenster): Einblick in Figuren, Läufer und Gesprächsgruppen des aktuellen Raums
@@ -2070,6 +2079,7 @@ function ceilY() {
   if (deck && IN.z <= HZ0) return deck.ceil(IN.x, IN.z);
   return (IN.z > HZ0 ? HH : IN.z > PZ1 ? CH : dims.h) - 0.2;
 }
+const sitzL = { x: 0, y: 0, z: 0, yaw: 0 };
 const _mq = new THREE.Quaternion(), _me = new THREE.Euler(0, 0, 0, 'YXZ');
 export function applyWalkCamera() {
   if (!group) return;
@@ -2080,6 +2090,9 @@ export function applyWalkCamera() {
     camera.lookAt(SHIP.g.position);
     if (Math.abs(camera.fov - 62) > 0.05) { camera.fov = 62; camera.updateProjectionMatrix(); }
     return;
+  }
+  if (SITZ.an) {      // am Spieltisch (kasinoSitz.ts): Auge auf dem Stuhl, die eigene Figur sitzt darunter
+    if (deck) deck.view(1e9, 1e9); group.localToWorld(_c.set(IN.x, eyeH() + IN.fy, IN.z)); if (sitzKamera(camera, group, _c)) { rauschKamera(camera, 0.45); return; }
   }
   if (VIEW.tp && me) {
     // Außensicht: über der rechten Schulter, rückt vor Wänden und unter der Decke heran
@@ -2092,6 +2105,7 @@ export function applyWalkCamera() {
   camera.rotation.order = 'YXZ';
   if (IN.mitflug) camera.quaternion.copy(group.quaternion).multiply(_mq.setFromEuler(_me.set(IN.pitch, IN.yaw, 0)));      // Mitflug: der Blick neigt sich mit dem Schiff
   else camera.rotation.set(IN.pitch, group.rotation.y + IN.yaw, 0);
+  rauschKamera(camera);
   if (!VIEW.tp && me) fpBody(camera);      // Ich-Sicht: Kopf der Figur an die Kamera (mannyAvatar.ts)
   if (lebenLaeuft() && kasinoBlick(camera)) { meHolder.visible = false; return; }      // Terminal auf dem Spieldeck: Blick auf Geber, Kasse, Preisschalter
   if (Math.abs(camera.fov - 72) > 0.05) { camera.fov = 72; camera.updateProjectionMatrix(); }
@@ -2194,6 +2208,7 @@ const _p = new THREE.Vector3();
 export function drawWalkHUD() {
   syncShipPanel();
   if (!IN.active || !group || G.mode !== 'walk') return;
+  if (SITZ.an) { ux.save(); sitzZeichnen(camera); drawBubble(view.W, view.H); ux.restore(); return; }
   const W = view.W, H = view.H, pal = IN.ship && !IN.station ? PAL.outpost : PAL[kind], title = IN.ship ? IN.ship.name : IN.station ? IN.station.name : '';
   ux.save();
   // Namen über Figuren und Schiffen
@@ -2220,7 +2235,8 @@ export function drawWalkHUD() {
   }
   drawWalkGoal(W, H);
   // Aufforderung (seit Alpha 1.54 dieselbe wie auf Planeten und in Minen, ui/footHud.ts)
-  if (IN.target) drawPrompt(IN.target.label(), pal.css, H * 0.66);
+  { const t = IN.target?.label(); if (t) drawPrompt(t, pal.css, H * 0.66); }
+  trinkZeichnen();
   // Ort oben in der Mitte statt des Kastens oben links (Credits und Fracht stehen an den Terminals und im Flottenband)
   drawPlaceLine(title && IN.area ? `${title} · ${IN.area === title ? 'Promenade' : IN.area}` : title || IN.area);
   drawBubble(W, H);
@@ -2256,7 +2272,7 @@ addEventListener('keydown', () => { if (IN.active && G.mode === 'walk') grabT = 
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === gl;
   // Esc löst die Maus: dann das Pausenmenü zeigen. Kurz warten: öffnet gerade ein Menü oder das Funkfeld, hat das Spiel die Maus selbst freigegeben.
-  if (IN.locked && !now && IN.active && G.mode === 'walk') setTimeout(() => { if (document.pointerLockElement !== gl && IN.active && G.mode === 'walk' && !typing()) interiorHooks.pause(); }, 80);
+  if (IN.locked && !now && IN.active && G.mode === 'walk') setTimeout(() => { if (document.pointerLockElement !== gl && IN.active && G.mode === 'walk' && !typing() && !sitzLos() && !trinkLos()) interiorHooks.pause(); }, 80);
   IN.locked = now;
 });
 

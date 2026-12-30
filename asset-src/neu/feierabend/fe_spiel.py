@@ -117,6 +117,7 @@ def trommel(x, y, r, z0, z1, m, nut=28, tief=0.012):      # geriffelte Säule (K
     for j in range(3):
         for i in range(n): k = (i + 1) % n; F.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
     netz('Trommel', V, F, m, 55); [dreh('Trommelring', [(r - 0.01, a), (r + tief + 0.010, a), (r + tief + 0.014, a + 0.008), (r + tief + 0.014, a + 0.022), (r + tief + 0.008, a + 0.030), (r - 0.01, a + 0.030)], x, y, 0, 'champ', 40) for a in (z0, z1 - 0.03)]
+LEER = True
 def spieltisch_(nr, tuch, leder, fa):      # Tisch für Siebzehn und Vier: vier Plätze an der Rundung (−y), der Geber steht an der geraden Seite (+y)
     f = 0.9; cy, ky = 0.35, 0.92; n = 40; bg = lambda r, a0=0.0, a1=1.0, k=n: [(math.cos(PI + PI * (a0 + (a1 - a0) * i / k)) * r, cy + math.sin(PI + PI * (a0 + (a1 - a0) * i / k)) * r * ky) for i in range(k + 1)]; w3 = lambda P, z: [(x, y, z) for x, y in P]
     # Platte: Zarge mit Zierleisten, Tuch, Laufbahn aus Nussbaum mit Messingeinlagen, gepolsterte Armlehne mit Keder
@@ -134,9 +135,10 @@ def spieltisch_(nr, tuch, leder, fa):      # Tisch für Siebzehn und Vier: vier 
     for i in range(4):
         a = PI + (i + 0.5) * PI / 4; ux, uy = math.cos(a), math.sin(a) * ky; w = a + PI / 2; E = Ebene((ux * 0.985, cy + uy * 0.985, f), (math.cos(w), math.sin(w), 0), (-math.sin(w), math.cos(w), 0))
         zug('Einsatzfeld', [(-0.002, 0), (0.002, 0), (0.002, 0.0012), (-0.002, 0.0012)], E.weg(rundrect(0.17, 0.125, 0.02, 4)), 'druck', (0, 0, 1), True); ring('Einsatzkreis', 0.046, 0.0018, E.p(0, 0, 0), (0, 0, 1), 'druck', 32, 4); zeichen(('pik', 'herz', 'kreuz', 'karo')[i], E.p(0.066, -0.043, 0.0002), E.X, E.Y, 0.010, 'druck', 0.0008)
-        if i != 2: p = E.p(0, 0); markenstapel(p.x, p.y, f, 3 + (i * 2 + nr) % 5, MARKENFARBE[(i + nr) % 5], R)
-        for q, (s, art) in enumerate(H[(i + nr) % 4]): p = E.p(-0.018 + q * 0.030, 0.150 + q * 0.020); karte(p.x, p.y, f + 0.0006 + q * 0.0012, w + R.uniform(-0.05, 0.05), s, art)
-        if i in (0, 3): p = E.p(-0.15, -0.02); [markenstapel(p.x + q * 0.042 * math.cos(w), p.y + q * 0.042 * math.sin(w), f, R.randint(3, 11), MARKENFARBE[(q + nr) % 4], R) for q in range(3)]
+        # Einsätze, Karten und Stapel vor den Plätzen: seit 30.12.2026 echt im Spiel (kasinoSitz.ts), deshalb hier leer
+        if not LEER and i != 2: p = E.p(0, 0); markenstapel(p.x, p.y, f, 3 + (i * 2 + nr) % 5, MARKENFARBE[(i + nr) % 5], R)
+        for q, (s, art) in enumerate([] if LEER else H[(i + nr) % 4]): p = E.p(-0.018 + q * 0.030, 0.150 + q * 0.020); karte(p.x, p.y, f + 0.0006 + q * 0.0012, w + R.uniform(-0.05, 0.05), s, art)
+        if not LEER and i in (0, 3): p = E.p(-0.15, -0.02); [markenstapel(p.x + q * 0.042 * math.cos(w), p.y + q * 0.042 * math.sin(w), f, R.randint(3, 11), MARKENFARBE[(q + nr) % 4], R) for q in range(3)]
         stuhl(ux * 1.80, cy + uy * 1.84, a + PI / 2, leder, 'nussd', 'champ', 0.62)
     # Platz des Gebers: Kante, Markenbank, Kartenschlitten, Ablage, Schild
     rb('Geberkante', 2.46, 0.07, 0.055, 0, cy + 0.035, f - 0.012, 'nussd', 0.010, 3); bx('Kantenleiste', 2.46, 0.006, 0.006, 0, cy + 0.002, f + 0.0125, 'gold')

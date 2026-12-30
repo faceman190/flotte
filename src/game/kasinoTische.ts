@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { KA, kasinoDeckPflege } from './kasino';
 import { snd } from '../core/audio';
+import { modelleDa, Markenhaufen, inMarken, MARKE_H, type MarkeLage } from './kasinoModelle';
+import { lage } from './kasinoStapel';
 import { RO_KESSEL, RO_ROT, RO_FELDER, roFarbe, A3_STUFEN } from '../../server/kasinoRegeln.mjs';
 
 // =====================================================================================
@@ -140,13 +142,39 @@ export function kasinoTische(stellen: { art: string; x: number; y: number }[], T
   document.fonts?.load?.('700 80px "Saira Condensed"').then(() => { if (!S || S.wurzel !== wurzel) return; const n = kesselBild(); k.b.g.setTransform(1, 0, 0, 1, 0, 0); k.b.g.drawImage(n.g.canvas, 0, 0); k.b.t.needsUpdate = true; for (const [b, s] of [[va, 'A'], [v3, '3']] as const) { b.g.setTransform(1, 0, 0, 1, 0, 0); b.g.drawImage(muenzBild(s).g.canvas, 0, 0); b.t.needsUpdate = true; } letzteAnzeige = ''; letztesBlatt = 0; }).catch(() => {});
   wurzel.traverse(o => { o.userData.shared = true; o.userData.sh = false; }); return wurzel;
 }
-export function kasinoTischeWeg() { S = null; abstand = { r1: 99, a3: 99 }; }
+/** Tisch zum Anhängen: x Ost, y oben, z zu den Gästen (Süden), Ursprung am Boden in der Mitte */
+export const tischWurzel = (id: string) => (id === 'r1' ? S?.roul : S?.a3) || null;
+/** true: Die eigenen Marken zeichnet kasinoGrosse.ts (man steht gerade dort) */
+export const EIGEN = { r1: false, a3: false };
+/** Zelle des Zahlenfelds → Tisch */
+export const zellOrt = (u: number, v: number, h = H) => new THREE.Vector3(RX + u * RB, h, -(RY - v * RH));
+export const ZELLE = [RB, RH];
+/** Platz der Marken eines Spielers auf dem Blatt: in der zuletzt gewonnenen Hälfte unter der Zahl */
+export function a3Ort(n: number, i = 0): THREE.Vector3 {
+  const [x, y, w, h] = a3Feld(n); let X = x, Y = y, W = w, HH = h; if (n) { const [, , w1, h1] = a3Feld(n - 1); if (w1 < w) { X = x + w1; W = w1; } else HH = h1; }
+  const px = X + W / 2 + (W > 300 ? (i - 1.5) * 52 : 0), py = Y + HH * (HH > 200 ? 0.8 : 0.5); return new THREE.Vector3((px / BW - 0.5) * 2.10, H + 0.0046, (py / BH - 0.5) * 1.485);
+}
+/** Messingscheibe mit A oder 3 (Wahl am Tisch A3) */
+export function seitenScheibe(s: 'A' | '3', r = 0.082) { const g = new THREE.Group(), b = muenzBild(s); g.add(netz(new THREE.CylinderGeometry(r, r, 0.006, 56, 1, true).translate(0, 0.003, 0), M({ color: '#d9a24a', metalness: 1, roughness: 0.22 })), netz(new THREE.CircleGeometry(r, 56).rotateX(-PI / 2).translate(0, 0.006, 0), M({ map: b.t, metalness: 0.45, roughness: 0.32, emissive: '#ffffff', emissiveMap: b.t, emissiveIntensity: 0.2 }))); return g; }
+export function kasinoTischeWeg() { S = null; letzteBM = ''; echtR?.frei(); echtA?.frei(); echtR = echtA = null; abstand = { r1: 99, a3: 99 }; }
 
 // ---------- je Bild ----------
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _c = new THREE.Color();
 const STUECKE = [500, 100, 50, 10, 5, 1];
+let echtR: Markenhaufen | null = null, echtA: Markenhaufen | null = null;
+// Marken aller anderen (und die eigenen, solange man nicht selbst am Tisch steht)
+function echteMarken(nurZahl: number) {
+  const l: MarkeLage[] = [], hoch = new Map<string, number>(); if (!echtR) { echtR = new Markenhaufen(true); } if (echtR.parent !== S!.roul) S!.roul.add(echtR); S!.marken.count = 0;
+  for (const p of KA.ro!.plaetze) { if (p.ich && EIGEN.r1) continue; const a = p.i * PI / 4; for (const [f, n] of Object.entries(p.f)) { if (nurZahl >= 0 && !RO_FELDER[f]?.includes(nurZahl)) continue; const [u, v] = feldOrt(f), o = zellOrt(u, v, H + 0.0012), k = hoch.get(f) || 0, m = lage(inMarken(n, 500).slice(0, 12), o.x + Math.cos(a) * 0.006, o.z + Math.sin(a) * 0.006, o.y + k * MARKE_H); hoch.set(f, k + m.length); l.push(...m); } }
+  echtR.setze(l);
+}
+function blattMarken() {
+  if (!S || !modelleDa()) return; if (!echtA) echtA = new Markenhaufen(true); if (echtA.parent !== S.a3) S.a3.add(echtA);
+  const l: MarkeLage[] = []; for (const p of KA.a3?.plaetze || []) { if (!p.e || (p.ich && EIGEN.a3)) continue; const o = a3Ort(p.stufe, p.i); l.push(...lage(inMarken(p.e * 2 ** p.stufe).slice(0, 56), o.x, o.z, o.y)); } echtA.setze(l);
+}
 function markenLegen(nurZahl: number) {
   const R = KA.ro; if (!S || !R) return; let i = 0; const hoch = new Map<string, number>();
+  if (modelleDa()) { echteMarken(nurZahl); return; }
   for (const p of R.plaetze) { _c.set(PLATZFARBE[p.i]); const a = p.i * PI / 4, ox = Math.cos(a) * 0.014, oy = Math.sin(a) * 0.014, viele = R.plaetze.length > 1;
     for (const [f, n] of Object.entries(p.f)) {
       if (nurZahl >= 0 && !RO_FELDER[f]?.includes(nurZahl)) continue; const [u, v] = feldOrt(f); let r = n, st = 0; for (const w of STUECKE) while (r >= w && st < 9) { r -= w; st++; }
@@ -169,12 +197,13 @@ export function kasinoTischeUpdate(x: number, z: number, offen: string) {
     S.ball.position.set(KX + Math.cos(a) * r, H + y, -Math.sin(a) * r);
     if (t >= 0 && t < LAND && l1 > 0) { const takt = t < 5.4 ? 0.16 : t < 7 ? 0.10 : 0.09 + (t - 7) * 0.09; if (tonT < 0 || t - tonT > takt || t < tonT) { tonT = t; if (t < 5.4) snd(420 - t * 24, 0.06, 'triangle', 0.010 * l1, 20); else snd(1500 + Math.random() * 900, 0.03, 'triangle', 0.040 * l1, -600); } } else if (t >= LAND && t < 11 && gefallen !== R!.runde) { gefallen = R!.runde; if (l1 > 0) snd(1900, 0.05, 'triangle', 0.05 * l1, -900); }
     if (t < 0) tonT = -1;
-    const spaet = !!R && R.phase === 'ende' && jetzt - R.t > 2200, mk = R ? R.plaetze.map(p => p.i + JSON.stringify(p.f)).join() + (spaet ? 'e' : '') : ''; if (mk !== letzteMarken) { letzteMarken = mk; markenLegen(spaet ? R!.zahl : -1); }
+    const spaet = !!R && R.phase === 'ende' && jetzt - R.t > 2200, mk = R ? R.plaetze.map(p => p.i + JSON.stringify(p.f)).join() + (spaet ? 'e' : '') + EIGEN.r1 + modelleDa() : ''; if (mk !== letzteMarken) { letzteMarken = mk; markenLegen(spaet ? R!.zahl : -1); }
     S.dolly.visible = !!R && R.phase === 'ende'; if (S.dolly.visible) { const [u, w] = feldOrt('n' + R!.zahl); S.dolly.position.set(RX + u * RB + 0.03, H + 0.002, -(RY - w * RH) - 0.035); }
     const ak = R ? `${R.runde}${R.phase}${R.phase === 'setzen' ? Math.ceil((R.rest - (jetzt - R.t)) / 1000) : ''}` : '-'; if (ak !== letzteAnzeige && abstand.r1 < 16) { letzteAnzeige = ak; anzeige(S.schirm); }
   }
   if (nah3) {
-    const A = KA.a3; if (A !== letztesBlatt) { const k = (a: typeof A) => (a ? a.plaetze.map(p => [p.i, p.e > 0, p.stufe]).join() + JSON.stringify(a.blatt) : ''); if (letztesBlatt === 0 || k(A) !== k(letztesBlatt as typeof A)) blatt(S.blatt); letztesBlatt = A; }
+    const A = KA.a3, bk = (A?.plaetze.map(p => p.i + ':' + p.e + ':' + p.stufe).join() || '') + EIGEN.a3 + modelleDa(); if (bk !== letzteBM) { letzteBM = bk; blattMarken(); }
+    if (A !== letztesBlatt) { const k = (a: typeof A) => (a ? a.plaetze.map(p => [p.i, p.e > 0, p.stufe]).join() + JSON.stringify(a.blatt) : ''); if (letztesBlatt === 0 || k(A) !== k(letztesBlatt as typeof A)) blatt(S.blatt); letztesBlatt = A; }
     const s = A?.seite || 'A', fl = A && A.phase === 'wurf' ? 3.4 - (A.rest - (jetzt - A.t)) / 1000 : 99; if (A && A.phase === 'wurf' && runde3 !== A.runde) { runde3 = A.runde; if (l3 > 0) { snd(1700, 0.5, 'sine', 0.05 * l3, 500); snd(2550, 0.4, 'sine', 0.02 * l3, 300); } } else if (A?.phase !== 'wurf' && A) seiteVor = A.seite;
     const F = 2.3, um = 14 + (s === seiteVor ? 0 : 1), y0 = H + 0.0135; let y = y0, w = s === 'A' ? 0 : PI;
     if (fl >= 0 && fl < F) { const k = fl / F; y = y0 + 0.78 * 4 * k * (1 - k); w = (seiteVor === 'A' ? 0 : PI) + um * PI * k; if (tonT3 !== A!.runde && k > 0.97) { tonT3 = A!.runde; if (l3 > 0) for (let i = 0; i < 6; i++) setTimeout(() => snd(1350 + i * 60, 0.10, 'sine', (0.06 - i * 0.008) * l3, -40), i * (110 - i * 9)); } }
@@ -182,7 +211,7 @@ export function kasinoTischeUpdate(x: number, z: number, offen: string) {
     S.muenze.position.set(0, y, -0.02); S.muenze.rotation.set(w, 0, 0);
   }
 }
-let tonT3 = -1;
+let tonT3 = -1, letzteBM = '';
 
 // ---------- Blick durchs Terminal (kasinoBlick.ts) ----------
 export interface Ziel { mitte: THREE.Vector3; richtung: THREE.Vector3; hoch: number; breit: number; nah: number; fern: number; fov: number }

@@ -18,7 +18,7 @@ import { vRoul, vBlatt, grossAn, grossKlick, grossUhr } from './kasinoGross';
 import { symbolSvg } from './kasinoSymbole';
 import { neonFest } from '../game/neon';
 import { BLICK } from '../game/kasinoBlick';
-import { REDE, lebenOffen, lebenZu, lebenKauf, lebenPreis, lebenNein, lebenAuto, lebenTisch, lebenZuwenig } from '../game/kasinoLeben';
+import { REDE, lebenOffen, lebenZu, lebenKauf, lebenRueck, lebenPreis, lebenNein, lebenAuto, lebenTisch, lebenZuwenig } from '../game/kasinoLeben';
 import { MARKE_CR, UEBUNG, WALZE, AUTO_EINSATZ, AUTO_DREI, AUTO_ZWEI, autoQuote, TISCH_EINSATZ, PREISE, SYMBOLE } from '../../server/kasinoRegeln.mjs';
 
 export type KaTab = 'ka_kasse' | 'ka_auto' | 'ka_tisch' | 'ka_preise' | 'ka_roul' | 'ka_blatt';
@@ -79,7 +79,7 @@ const neuZeichnen = (ms = 0) => { if (ms) { setTimeout(() => { if (offen) kaUi.m
 let druck = 0, nachher = false;
 const los = () => setTimeout(() => { druck = 0; if (nachher) { nachher = false; if (offen) kaUi.malen(); } }, 0);
 addEventListener('pointerdown', () => { if (offen) druck = performance.now(); }, true); addEventListener('pointerup', los, true); addEventListener('pointercancel', los, true);
-kasinoHooks.gekauft = lebenKauf; kasinoHooks.preis = lebenPreis; kasinoHooks.nein = lebenNein; kasinoHooks.tisch = lebenTisch;
+kasinoHooks.gekauft = lebenKauf; kasinoHooks.zurueck = lebenRueck; kasinoHooks.preis = lebenPreis; kasinoHooks.nein = lebenNein; kasinoHooks.tisch = lebenTisch;
 kasinoHooks.neu = () => { if (offen) { tischToene(); neuZeichnen(); } };
 
 // ---------- Kasse ----------
@@ -89,9 +89,10 @@ function vKasse(): View {
   if (s.uebung) return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Übungsmarken</h3><p>${kasinoNet.online() ? 'Echte Marken gibt es mit einem Pilotenkonto.' : 'Echte Marken gibt es nur mit Verbindung zum Server.'}</p>
     <div class="act"><button class="pri big" data-a="kafrisch" ${s.m < UEBUNG ? '' : 'disabled'}><span>Übungsmarken auffüllen</span><span class="mo">auf ${UEBUNG}</span></button></div></div></section>` };
   const kann = Math.floor(P.credits / MARKE_CR);
-  return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><h3>Marken kaufen</h3>
+  return { k: kopf(), cols: 'minmax(0,1fr)', h: `<section class="kaS2"><div class="kaF"></div><div class="pn"><div class="kaZw"><div><h3>Marken kaufen</h3>
     <div class="kaK">${KAUF.map(n => `<button data-a="kakauf" data-n="${n}" ${n <= kann ? '' : 'disabled'}><b>${fmtN(n)}</b><span>Marken</span><span class="mo">${fmtN(n * MARKE_CR)} Cr</span></button>`).join('')}</div>
-    ${kann < KAUF[0] ? '<p class="dn">Dafür reichen deine Credits nicht.</p>' : ''}
+    ${kann < KAUF[0] ? '<p class="dn">Dafür reichen deine Credits nicht.</p>' : ''}</div>
+    <div><h3>Marken zurückgeben</h3><div class="kaK">${KAUF.slice(0, 5).map(n => `<button data-a="kazur" data-n="${n}" ${n <= s.m ? '' : 'disabled'}><b>${fmtN(n)}</b><span>Marken</span><span class="mo">+${fmtN(n * MARKE_CR)} Cr</span></button>`).join('')}<button data-a="kazur" data-n="${s.m}" ${s.m ? '' : 'disabled'}><b>Alle</b><span>${marken(s.m)}</span><span class="mo">+${fmtN(s.m * MARKE_CR)} Cr</span></button></div></div></div>
     <p class="kaBi"><span class="lb">Deine Bilanz</span><span>Runden <b class="mo">${fmtN(s.z.n)}</b></span><span>gesetzt <b class="mo">${fmtN(s.z.e)}</b></span><span>zurück <b class="mo">${fmtN(s.z.g)}</b></span><span>unterm Strich <b class="mo ${s.z.g >= s.z.e ? '' : 'dn'}">${s.z.g - s.z.e > 0 ? '+' : s.z.g < s.z.e ? '−' : ''}${fmtN(Math.abs(s.z.g - s.z.e))}</b></span></p></div></section>` };
 }
 const KAUF = [10, 50, 100, 500, 1000, 5000];
@@ -259,6 +260,7 @@ grossAn({ kopf, uebung: uebungBox, marken, warten, offen: () => offen || '', neu
 /** Klick in einem der Terminals. Rückgabe: Meldung (leer: keine) */
 export function kaKlick(a: string, k: string, n: number): string {
   if (a === 'kakauf') { if (P.credits < n * MARKE_CR) return 'Dafür reichen deine Credits nicht.'; if (performance.now() - kaufT < 700) return ''; kaufT = performance.now(); wunsch({ a: 'stand' }); wunsch({ a: 'kauf', n }); }
+  if (a === 'kazur' && n > 0) { if (performance.now() - kaufT < 700) return ''; kaufT = performance.now(); wunsch({ a: 'stand' }); wunsch({ a: 'zurueck', n }); }
   if (/^(ro|a3)/.test(a)) grossKlick(a, k, n);
   if (a === 'kafrisch') wunsch({ a: 'frisch' });
   if (a === 'kaeins') { autoE = n; snd(700, 0.04, 'sine', 0.025, 200); }

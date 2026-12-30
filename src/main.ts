@@ -38,6 +38,8 @@ import { radio, clearRadio } from './ui/radio';
 import { openDock, undock, dockHooks, refreshDock, showMenu, closeMenu, dockTabs } from './ui/dock';
 import { HALLENSCHATTEN } from './game/hangar3';
 import { hulleFlicken, hallenSonne, quartierFahrt, stationEbene, inKojeAufwachen, startLaunch, updateHangarSequence, hangarGearDown, hangarRampeFrei, IN, folgeSchiff, enterInterior, enterStanding, leaveInterior, updateWalk, updateRoomLife, applyWalkCamera, drawWalkHUD, interact, aufzugTaste, jump, syncParkedShip, refreshHangarShips, interiorHooks, enterShip, nearestOther, rampeHinein } from './game/interior';
+import { SITZ, sitzTaste } from './game/kasinoSitz';
+import { trinkTaste } from './game/trinken';
 import { hasMeshRoom, meshRoomReady } from './game/meshRoom';
 import { quartierHooks } from './game/quartier';
 import { fzOrdnen } from './game/fahrzeuge';
@@ -638,6 +640,8 @@ onKey(code => {
   if (G.mode === 'intro') { if (code === 'Escape') skipIntro(); return; }
   if (G.mode === 'scene') { if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter' || code === 'Escape') sceneNext(); return; }
   if (GUN.aktiv && G.mode === 'walk') { if (code === 'KeyE' || code === 'KeyF' || code === 'Escape') schuetzeAus(); return; }      // am Schützenplatz: nur aufstehen (turm.ts)
+  if (G.mode === 'walk' && !SITZ.an && trinkTaste(code)) return;      // Getränkekarte, Glas in der Hand (trinken.ts)
+  if (SITZ.an && G.mode === 'walk' && sitzTaste(code)) return;      // am Spieltisch (kasinoSitz.ts)
   if (code === 'Escape') {
     if (G.mode === 'map') closeMap();
     else if (G.mode === 'play' || G.mode === 'walk' || G.mode === 'rover' || G.mode === 'dungeon' || G.mode === 'eva') pause();

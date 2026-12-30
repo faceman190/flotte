@@ -1,9 +1,10 @@
 // Spielschiff „Feierabend“ (docs/kasino.md): packt Modell, Deck, Licht und Daten in fertige Spieldateien und trägt sie in die Paketliste ein,
 // ohne den ganzen Lauf von build-assets.
-//   node scripts/pack-feierabend.mjs [schiff] [deck] [licht] [bilder] [daten] [stimmen]      (ohne Angabe: alles)
+//   node scripts/pack-feierabend.mjs [schiff] [deck] [licht] [bilder] [daten] [dinge] [stimmen]      (ohne Angabe: alles)
 //   node scripts/pack-feierabend.mjs liste      nur die Paketliste nachtragen (nach einem Zusammenführen, wenn manifest.json von einem anderen Zweig stammt)
 // Quellen: asset-src/glb/deco/Feierabend(Fern).glb (fe_export.py), asset-src/glb/base/Lichtraum2Feierabend.glb (roh, nicht im Repository; fe_lauf.py -- backen),
 // asset-src/tex-world/l2_feierabend_*_lit@*.png und feierabend_*_{c,n}@*.png (Materialbilder), asset-src/data/{deck,lichtraum2}_feierabend.json.
+// dinge: Marken, Karten, Gläser und Flaschen aus asset-src/neu/kasinodinge (kd_bau.py, kd_bilder.mjs) → deco/Kasinodinge, tex/kd_*, data/kasinodinge.
 // Stimmen: asset-src/voice/kasino/<Kennung>.mp3 → sound/v_<Kennung>, wie in build-assets.mjs.
 // Das gepackte Deck liegt zusätzlich in asset-src/fertig/base; daraus nimmt es build-assets.mjs, wenn das rohe Modell fehlt.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
@@ -28,7 +29,7 @@ if (arg.includes('liste')) {
   // alle Dateien der „Feierabend“, die in public/assets liegen, wieder eintragen
   const PACK = { deco: 'world', base: 'world', tex: 'world', data: 'core' };
   for (const [dir, pack] of Object.entries(PACK)) for (const n of fs.readdirSync(path.join(OUT, dir))) {
-    const m = n.match(/^(.*feierabend.*)\.([0-9a-f]{10})\.(\w+)$/i); if (!m) continue;
+    const m = n.match(/^(.*feierabend.*|kasinodinge|kd_.*)\.([0-9a-f]{10})\.(\w+)$/i); if (!m) continue;
     const size = fs.statSync(path.join(OUT, dir, n)).size; man.files[`${dir}/${m[1]}`] = { url: `assets/${dir}/${n}`, size, pack }; summe += size; console.log('eingetragen', `${dir}/${m[1]}`);
   }
 } else {
@@ -60,6 +61,15 @@ if (arg.includes('liste')) {
     const [, base] = n.match(/^(.*)@(\d+)\.png$/); legen('tex/' + base, 'webp', await sharp(path.join(SRC, 'tex-world', n)).webp({ quality: /_n$/.test(base) ? 88 : 86, effort: 5, smartSubsample: true }).toBuffer(), 'world');
   }
   if (will('daten')) for (const n of ['deck_feierabend', 'lichtraum2_feierabend']) legen('data/' + n, 'json', fs.readFileSync(path.join(SRC, 'data', n + '.json')), 'core');
+  if (will('dinge')) {
+    const doc = await io.readBinary(new Uint8Array(fs.readFileSync(path.join(SRC, 'glb/deco/Kasinodinge.glb'))));
+    for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), A = a.getArray(); for (let i = 0; i < A.length; i++) A[i] = Math.round(A[i] * 65536) / 65536; a.setArray(A); const u = p.getAttribute('TEXCOORD_0'); if (u) { const U = u.getArray(); for (let i = 0; i < U.length; i++) U[i] = Math.round(U[i] * 8192) / 8192; u.setArray(U); } }
+    await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepAttributes: true, keepLeaves: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|COLOR)(_\d+)?$/ }));
+    doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+    legen('deco/Kasinodinge', 'glb', Buffer.from(await io.writeBinary(doc)), 'world');
+    for (const n of fs.readdirSync(path.join(SRC, 'tex-world')).filter(x => /^kd_.*\.png$/.test(x))) legen('tex/' + n.slice(0, -4), 'webp', await sharp(path.join(SRC, 'tex-world', n)).webp({ quality: /_c\./.test(n) ? 92 : 90, effort: 5, smartSubsample: true }).toBuffer(), 'world');
+    legen('data/kasinodinge', 'json', fs.readFileSync(path.join(SRC, 'data/kasinodinge.json')), 'core');
+  }
   if (will('stimmen')) for (const n of fs.readdirSync(path.join(SRC, 'voice/kasino')).filter(x => x.endsWith('.mp3'))) legen('sound/v_' + n.slice(0, -4), 'mp3', fs.readFileSync(path.join(SRC, 'voice/kasino', n)), 'world');
 }
 man.packs = {}; for (const f of Object.values(man.files)) { const p = (man.packs[f.pack] ||= { files: 0, size: 0 }); p.files++; p.size += f.size; }

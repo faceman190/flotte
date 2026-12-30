@@ -6,6 +6,7 @@ import { world } from '../game/world';
 import { nearDock } from '../game/player';
 import { landInfo, nearShip, ROVER } from '../game/surface';
 import { IN, nearestOther } from '../game/interior';
+import { SITZ } from '../game/kasinoSitz';
 import { TRADE } from '../game/trade';
 import { isOnline } from '../game/net';
 import { MINE } from '../game/mining';
@@ -39,8 +40,9 @@ function rowsFor(): { title: string; rows: Row[] } | null {
   const m = G.mode;
   if (G.dead) return null;
   if (m === 'walk') {
+    if (SITZ.an) return null;      // am Spieltisch steht alles unten in der Zeile (kasinoSitz.ts)
     const r: Row[] = [];
-    if (IN.target) r.push(['E', IN.target.label(), true]);
+    if (IN.target?.label()) r.push(['E', IN.target.label(), true]);
     const ask = tradeAsk(), other = isOnline() ? nearestOther() : null;
     if (ask) r.push(['T', `Handelsanfrage von ${ask}`, true]);
     else if (other) r.push(['T', `Handel mit ${other.name} anbieten`, true]);

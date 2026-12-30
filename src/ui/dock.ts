@@ -37,6 +37,7 @@ import { QS, QPREIS, quartierHooks, eigeneDeko, mieten, nrText, gueltigeEinladun
 
 import { KA_N, KA_T, KA_VIEWS, kaAuf, kaZu, kaKlick, kaNach, kaUi, type KaTab } from './kasinoUi';
 import { spielOrte } from '../game/kasinoOrte';
+import { sitzText } from '../game/kasinoSitz';
 import { kasinoHooks, eigeneLacke } from '../game/kasino';
 import { KLACK, kLackPasst } from '../models/kasinoLack';
 
@@ -83,7 +84,7 @@ export function openDock(s: Station) {
 const istKa = (t: string) => t.startsWith('ka_');
 spielOrte.oeffnen = (t, sub) => showMenu(t, '', sub);
 kaUi.malen = () => { if (G.mode === 'dock' && istKa(tab)) render(); };
-kasinoHooks.text = (t, gut) => { if (G.mode !== 'dock' || !istKa(tab)) return; note = t; if (gut) sfx('ui_confirm', 0.4, 1, () => snd(900, 0.15, 'sine', 0.05, 400)); else snd(240, 0.12, 'sine', 0.04, -60); };
+kasinoHooks.text = (t, gut) => { if (sitzText(t)) return; if (G.mode !== 'dock' || !istKa(tab)) return; note = t; if (gut) sfx('ui_confirm', 0.4, 1, () => snd(900, 0.15, 'sine', 0.05, 400)); else snd(240, 0.12, 'sine', 0.04, -60); };
 // Ein Terminal öffnen (vom Tresen oder Stand aus): genau ein Dienst
 export function showMenu(t?: string, n?: string, sub?: string) {
   const quart = t === 'quartier' && (G.dockedAt?.id === 'bastion' || QS.mode === 'bucht');      // Buchtenwahl im Hangar: an jeder Station      // Quartier: kein Dienst der Station, nur über Aufzug und Möbel im Quartier

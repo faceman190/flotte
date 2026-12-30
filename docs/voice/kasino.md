@@ -5,16 +5,16 @@ Ablage der Aufnahmen: `asset-src/voice/kasino/<Kennung>.mp3`, danach `npm run as
 
 | Sprecher | Sätze | Zeichen mit Regie | nur Text |
 |---|---|---|---|
-| Ruben, Markenkasse | 53 | 3472 | 2878 |
+| Ruben, Markenkasse | 56 | 3675 | 3050 |
 | Lorenz, Preisschalter | 44 | 2959 | 2457 |
 | Falk, Tisch 1 | 64 | 3663 | 2911 |
 | Jaro, Tisch 2 | 62 | 3315 | 2626 |
 | Marek, Tisch 3 | 65 | 2805 | 2138 |
-| Bosse, Bar | 50 | 3259 | 2732 |
+| Bosse, Bar | 58 | 3798 | 3172 |
 | Gäste, männlich | 21 | 1240 | 1008 |
 | Gäste, weiblich | 21 | 1208 | 958 |
 | Durchsage | 12 | 1300 | 987 |
-| **Summe** | **392** | **23221** | **18695** |
+| **Summe** | **439** | **25771** | **20808** |
 
 ## Ruben, Markenkasse
 
@@ -41,7 +41,10 @@ Stimme: Leon (`KJGvwDt0zADAAvDmMQEN`)
 | ka_ruben_anrede1 | [friendly] Was darf’s sein? Eine Marke kostet fünf Credits. |
 | ka_ruben_anrede2 | [brightly] Marken? Kommen sofort, frisch gezählt. |
 | ka_ruben_anrede3 | [warmly] Sag mir, wie viele. Und nimm nur, was du übrig hast. |
-| ka_ruben_anrede4 | [helpful] Kurz erklärt: Marken bleiben an Bord. Zurücktauschen geht nicht, dafür gibt es drüben schöne Sachen. |
+| ka_ruben_anrede4 | [helpful] Kurz erklärt: Was du nicht verspielst, nehme ich zum selben Kurs zurück. Oder du schaust drüben bei Lorenz vorbei. |
+| ka_ruben_zurueck1 | [cheerful] Zurück damit? Aber gern. Eins, zwei, viele … stimmt genau. |
+| ka_ruben_zurueck2 | [warmly] Bitte sehr, deine Credits. Klug, mit vollen Taschen zu gehen. |
+| ka_ruben_zurueck3 | [friendly] Alles da. Ich buche dir das gleich gut. |
 | ka_ruben_kauf1 | [cheerful] Bitte sehr, abgezählt und blank geputzt. |
 | ka_ruben_kauf2 | [warmly] Hier, deine Marken. Viel Spaß damit! |
 | ka_ruben_kauf3 | [friendly] So. Und immer schön in die Tasche mit Reißverschluss. |
@@ -355,7 +358,7 @@ Stimme: Dr.zerK (`okzH9UkgTIRGZ8GLsj40`)
 | ka_bosse_ruhe1 | [content] Ein sauberes Glas ist ein Versprechen. |
 | ka_bosse_ruhe2 | [reminiscing] Elf Jahre Bordküche. Dreißig Leute, ein Topf, und keiner hat gemeutert. |
 | ka_bosse_ruhe3 | [confiding] Die Leute sagen: Bosse, du redest zu viel. Und dann erzählen sie mir ihr ganzes Leben. |
-| ka_bosse_ruhe4 | [jovial] Hier gibt’s nichts mit Alkohol. Wer noch fliegen will, dankt mir morgen. |
+| ka_bosse_ruhe4 | [jovial] Vom Starken gibt’s bei mir kleine Gläser. Und danach ein großes Wasser. |
 | ka_bosse_ruhe5 | [softly] Manche kommen nur zum Sitzen. Das ist völlig in Ordnung. |
 | ka_bosse_ruhe6 | [amused] Marek trinkt heißes Wasser. Einfach heißes Wasser. Ich respektiere das. Ungern. |
 | ka_bosse_ruhe7 | [cheerful] Riechst du die Minze? Die wächst unten im Lager. Ich rede mit ihr. |
@@ -371,6 +374,14 @@ Stimme: Dr.zerK (`okzH9UkgTIRGZ8GLsj40`)
 | ka_bosse_drink22 | [warm] Eine Grünphase für dich. Tief einatmen, dann trinken. |
 | ka_bosse_drink31 | [mysterious, amused] Goldregen. Ingwer, Honig und etwas, das ich nicht verrate. |
 | ka_bosse_drink32 | [proud] Mein Goldregen. Dafür kommen sie vom anderen Ende des Sektors. |
+| ka_bosse_drink41 | [warm] Ein großes Wasser. Das beste Getränk auf der ganzen Karte. |
+| ka_bosse_drink42 | [kindly] Wasser. Dein Kopf wird’s dir danken. |
+| ka_bosse_drink51 | [hearty] Ein Grubenmalz. Dunkel wie der Schacht, aber freundlicher. |
+| ka_bosse_drink61 | [dry, amused] Kaltstart. Direkt aus dem Eis. Nicht erschrecken. |
+| ka_bosse_drink71 | [deep, calm] Schichtende. Rauch und Eiche. Der will langsam getrunken werden. |
+| ka_bosse_drink81 | [warning, playful] Kernschmelze. Kirsche vorne, Glut hinten. Halt dich fest. |
+| ka_bosse_genug1 | [kindly, firm] Für dich gibt’s jetzt Wasser. Und das trinkst du bei mir an der Theke. |
+| ka_bosse_genug2 | [warm, firm] Nein. Erst mal ein Wasser, dann reden wir weiter. |
 | ka_bosse_nochmal1 | [jovial] Noch einer? Mit Vergnügen. |
 | ka_bosse_nochmal2 | [amused] Du trinkst ja schneller, als ich schüttle! |
 | ka_bosse_nochmal3 | [warm] Trink erst mal aus. Der Nächste läuft dir nicht weg. |

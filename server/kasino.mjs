@@ -5,17 +5,17 @@
 // Übungsspiel ohne Verbindung (src/game/kasino.ts) und in der Nachrechnung der Quoten (scripts/kasino-quoten.mjs).
 //
 // Konto (eigener Eintrag im Speicher, getrennt vom Spielstand, damit ein Speichern des Browsers ihn nie überschreibt):
-//   { m: Marken, cr: alle je dafür fälligen Credits, offen: Einsatz auf dem Tisch,
+//   { m: Marken, cr: alle je dafür fälligen Credits (Käufe minus Rückgaben, kann unter null gehen), offen: Einsatz auf dem Tisch,
 //     st: { Schaustück: Zeitpunkt }, z: { n: Spiele, e: Einsätze, g: Auszahlungen } }
 // Übung: Piloten ohne Konto bekommen Übungsmarken, die nur für diese Verbindung gelten; Kasse und Preisschalter bleiben für sie zu.
 // =====================================================================================
 import { grosseTische } from './kasinoTische.mjs';
-import { ORT, MARKE_CR, KAUF_MAX, UEBUNG, AUTO_EINSATZ, AUTO_PAUSE, autoZug, TISCH_EINSATZ, PLAETZE, neuerSchuh, wert, istSiebzehnVier, geberZieht, auszahlung, PREIS } from './kasinoRegeln.mjs';
+import { ORT, MARKE_CR, KAUF_MAX, UEBUNG, AUTO_EINSATZ, AUTO_PAUSE, autoZug, TISCH_MIN, TISCH_MAX, PLAETZE, neuerSchuh, wert, istSiebzehnVier, geberZieht, auszahlung, PREIS } from './kasinoRegeln.mjs';
 
 export const TISCHE = ['t1', 't2', 't3'];
 const WARTEN = 12000;      // so lange wartet der Tisch nach dem ersten Einsatz auf die anderen
 const BEDENK = 25000;      // Bedenkzeit je Zug, danach „Halten“
-const SCHLUSS = 4500;      // so lange liegen die Karten nach der Abrechnung
+const SCHLUSS = 8000;      // so lange liegen die Karten nach der Abrechnung
 
 const leer = () => ({ m: 0, cr: 0, offen: 0, st: {}, z: { n: 0, e: 0, g: 0 } });
 
@@ -140,7 +140,7 @@ export function kasino(o) {
     }
     if (T.phase !== 'setzen') return nein(c, 'Die Runde läuft schon. Du bist bei der nächsten dabei.');
     if (s.e) return nein(c, 'Dein Einsatz liegt schon.');
-    if (!TISCH_EINSATZ.includes(e)) return nein(c, 'Diesen Einsatz gibt es hier nicht.');
+    if (!(Number.isInteger(e) && e >= TISCH_MIN && e <= TISCH_MAX)) return nein(c, `Der Einsatz geht von ${TISCH_MIN} bis ${TISCH_MAX} Marken.`);
     if (k.m < e) return nein(c, 'Dafür reichen deine Marken nicht.');
     k.m -= e; k.offen += e; s.k = k; s.e = e; s.st = 'gesetzt'; sichern(k); stand(c, k);
     if (T.plaetze.every(p => !p || p.e > 0)) geben(T);
@@ -175,6 +175,13 @@ export function kasino(o) {
       k.m += n; k.cr += n * MARKE_CR; sichern(k);
       return stand(c, k, { gekauft: n });
     }
+    if (m.a === 'zurueck') {      // Marken gegen Credits, gleicher Kurs. Die Credits bucht der Browser, wie beim Kauf: cr sinkt, der Spielstand gleicht sich an
+      const n = Math.floor(+m.n);
+      if (k.uebung) return nein(c, 'Übungsmarken sind nichts wert. Zurückgeben kannst du nur echte.');
+      if (!(n >= 1 && n <= k.m)) return nein(c, 'So viele Marken hast du nicht.');
+      k.m -= n; k.cr -= n * MARKE_CR; sichern(k);
+      return stand(c, k, { zurueck: n });
+    }
     if (m.a === 'frisch') {      // neue Übungsmarken, so oft man will
       if (k.uebung && !k.offen) k.m = Math.max(k.m, UEBUNG);
       return stand(c, k);
@@ -196,7 +203,7 @@ export function kasino(o) {
       const T = tische.get(m.id); if (!T) return;
       const q = sitzVon(c); if (q && q.T === T) return o.senden(c, bild(T, c));
       if (q) aufstehen(c);
-      const i = T.plaetze.findIndex(s => !s);
+      const w = Number.isInteger(m.p) && m.p >= 0 && m.p < PLAETZE ? m.p : -1, frei = T.plaetze.flatMap((s, j) => (s ? [] : [j])), i = w < 0 ? frei[0] ?? -1 : frei.sort((a, b) => Math.abs(a - w) - Math.abs(b - w))[0] ?? -1;      // gewünschter Stuhl, sonst der nächste freie
       if (i < 0) return nein(c, 'An diesem Tisch ist kein Platz frei.');
       T.plaetze[i] = { c, k, name: o.name(c), e: 0, hand: [], st: 'frei', art: '', zahl: 0, doppelt: false, weg: false };
       return zeigen(T);

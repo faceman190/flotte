@@ -4,6 +4,7 @@ import { gesichtCode, neuesGesicht, HAAR } from '../data/gesicht';
 import type { Tracht } from './figur';
 import { Haltung, type Akt } from './haltung';
 import { Dinge } from './kasinoDinge';
+import { modelleLaden } from './kasinoModelle';
 import * as K from './kasinoAkte';
 import { rufPegel } from '../core/audio';
 import { kasinoTon } from '../core/kasinoTon';
@@ -91,6 +92,7 @@ export const crewDinge = (tab: string) => wer(tab)?.dinge || null;
 const NAH = 13, FERN = 15, FEIN = 5, KLEIN = /zaehne|wimpern|traenen|augen_huelle/;
 /** neue Figur zu einer Figur des Personals (alt: ihre Gruppe im Raum) */
 export function kasinoCrewDazu(tab: string, alt: THREE.Group) {
+  void modelleLaden();
   const m = LEUTE[tab], raum = alt.parent; if (!m || !raum) return;
   const halter = new THREE.Group(), heim = alt.rotation.y, vor = K.PLATZ[ort(m.rolle)].vor;
   alt.position.x += Math.sin(heim) * vor; alt.position.z += Math.cos(heim) * vor;      // näher an die Fläche, an der sie arbeitet

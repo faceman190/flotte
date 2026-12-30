@@ -42,7 +42,7 @@ vielen Farben) zu bunt und zu einfach gebaut.
   Markenschale, Kartenschuh und bedrucktem Filz; Türen mit Bullaugen, Griffen und Trittblech.
 - **Bewegung bleibt ruhig:** Walzen auf den Schirmen, langsame Leuchtwände. Wer im Betriebssystem „weniger Bewegung“ eingestellt hat, bekommt ruhiges Licht.
 - **Was trotzdem gilt:** Die Schirme im Raum ziehen ihre Felder so zufällig wie das echte Spiel und zeigen keine erfundenen Gewinne. Ein zurückgezahlter
-  Einsatz wird nicht gefeiert. An der Bar gibt es Kräutersprudel, Eistee und Malz, keinen Alkohol. Namen, Schilder und Zeichen sind eigene Entwürfe.
+  Einsatz wird nicht gefeiert. An der Bar gibt es neben Säften und Wasser vier erfundene starke Drinks (Abschnitt „Bar“). Namen, Schilder und Zeichen sind eigene Entwürfe.
 
 ## Rundgang
 
@@ -61,8 +61,8 @@ So läuft ein Besuch ab:
 
 1. „Feierabend“ auf der Sektorkarte wählen, hinfliegen, andocken, aus dem Schiff steigen.
 2. Durch das Tor in die Passage. Links die Markenkasse, daneben der Preisschalter, rechts das Spieldeck, am Ende die Bar.
-3. An der Kasse Credits gegen Marken tauschen, mit E an einen Automaten oder Tisch gehen und spielen.
-4. Marken am Preisschalter gegen ein Schaustück tauschen. Kleidung liegt im Rucksack, Lacke trägt man an jedem Hangar-Terminal auf, Quartierstücke
+3. An der Kasse Credits gegen Marken tauschen, mit E an einen Automaten gehen, sich an einen Kartentisch setzen oder an Roulette und Tisch A3 stellen.
+4. Übrige Marken an der Kasse zurückgeben oder am Preisschalter gegen ein Schaustück tauschen. Kleidung liegt im Rucksack, Lacke trägt man an jedem Hangar-Terminal auf, Quartierstücke
    stehen im eigenen Quartier auf der Bastion.
 
 Die Feierabend hat keinen Markt, keine Werft und keine Aufträge. Hangar, Service und Auskunft gibt es wie überall.
@@ -89,7 +89,7 @@ Die Regel mit 2,4 m gilt auch dort.
 | --- | --- | --- |
 | Echtes Geld | nirgends | Grundregel, gilt auch für später |
 | Kurs | 1 Marke = 5 Credits | kleine Zahlen am Tisch |
-| Zurück in Credits | nie | sonst wäre das Kasino eine Geldquelle, und die Verdienste aus `docs/wirtschaft.md` stimmten nicht mehr |
+| Zurück in Credits | an der Kasse, 1 Marke = 5 Credits, ohne Abzug (seit 30.12.2026) | Entscheidung des Nutzers. Weil das Haus im Mittel gewinnt, ist das Kasino auf Dauer keine Geldquelle; ein glücklicher Abend bringt aber Credits. Übungsmarken lassen sich nicht zurückgeben |
 | Tageslimit | keins (bis 30.12.2026: 200 Marken), je Kauf 10 bis 5.000 Marken | Entscheidung des Nutzers |
 | Geschenkte Marken, Tagesbonus | keine | kein Druck, jeden Tag zu kommen |
 | Automatisches Weiterspielen | keins, mindestens 2,2 Sekunden je Zug | jeder Zug ist eine eigene Entscheidung |
@@ -139,8 +139,8 @@ Drei gleiche Walzen mit je 20 Feldern, eine Linie. Der Server zieht drei Felder,
 
 ### Siebzehn und Vier (gebaut)
 
-Sechs Kartenspiele, vor jeder Runde frisch gemischt; Mitzählen bringt also nichts. Bis zu vier Piloten, jeder nur gegen den Geber. Einsatz 2, 10, 20,
-50, 100, 200, 500 oder 1.000 Marken (gerade Zahlen, damit 3 zu 2 aufgeht).
+Sechs Kartenspiele, vor jeder Runde frisch gemischt; Mitzählen bringt also nichts. Bis zu vier Piloten, jeder nur gegen den Geber. Einsatz ist, was im Kreis
+liegt: jeder ganze Betrag von 2 bis 1.000 Marken. Bei ungeraden Beträgen rundet 3 zu 2 auf ganze Marken ab.
 
 - Bilder zählen 10, das Ass 11 oder 1. Über 21 ist verloren, auch wenn sich der Geber danach überkauft.
 - Der Geber zieht bis 16 und steht ab 17, auch wenn ein Ass dabei ist. Er sieht sofort nach, ob er Ass und Zehner hat.
@@ -251,14 +251,46 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
   Schaustück prüfen und überreichen; Gebärden beim Reden). `kasinoDinge.ts` hält Karten, Marken, Glas, Shaker und Tuch in der Hand.
 - **Auslöser** stehen in `kasinoLeben.ts`: Begrüßung (neu oder schon einmal da), Warten, Kauf, jede Lage am Tisch, Gewinn und Pech, Bestellung,
   Schaustück, Abschied, Gespräche unter dem Personal, Zurufe von Gästen, große Glocke, Durchsagen. Es redet immer nur einer, dazwischen ist Ruhe.
-- **Texte** stehen in `src/data/kasinoSprueche.ts` (392 Sätze), die Sprecherliste in `docs/voice/kasino.md` schreibt `scripts/kasino-stimmen.mjs`. Aufnahmen
-  liegen in `asset-src/voice/kasino/<Kennung>.mp3` (alle 392, ElevenLabs, siehe `docs/sound/erzeugt.md`). Ohne Aufnahme steht der Satz still in der Sprechblase; das gilt für alle Sätze von Enzo.
+- **Texte** stehen in `src/data/kasinoSprueche.ts` (439 Sätze), die Sprecherliste in `docs/voice/kasino.md` schreibt `scripts/kasino-stimmen.mjs`. Aufnahmen
+  liegen in `asset-src/voice/kasino/<Kennung>.mp3` (390, ElevenLabs, siehe `docs/sound/erzeugt.md`). Ohne Aufnahme steht der Satz still in der Sprechblase; das gilt für alle Sätze von Enzo und die neuen von Bosse.
   Kein Satz drängt zum Weiterspielen.
 - **Stimmen ins Spiel bringen:** `node scripts/pack-feierabend.mjs stimmen`. Nicht `npm run assets` in diesem Worktree: Das baut `public/assets` ganz neu, und die
   rohen Decks `Lichtraum2HuetteEk` und `Lichtraum2Pumpwerk` (nicht im Repository) fehlen hier, sie fielen aus der Paketliste.
 - **Blick durchs Terminal:** Kartentisch, Kasse und Preisschalter haben ein Fenster (`.kaF`). `kasinoBlick.ts` fährt die Kamera vor die Person, damit man sie
   beim Spielen arbeiten sieht; was sie sagt, steht daneben (`#kaRede`).
-- **An der Bar** kann man mit E bestellen: Bosse mixt, stellt das Glas hin, noch einmal E nimmt es. Kostet nichts, alles ohne Alkohol.
+- **An der Bar** kann man mit E bestellen, siehe „Bar“.
+
+## Spielen am Tisch (seit 30.12.2026)
+
+Kartentische, Roulette und Tisch A3 haben kein Fenster mehr: Man sitzt oder steht am Tisch, schaut sich frei um und spielt mit den eigenen Händen.
+Zu sehen sind nur kleine Zahlen am Tisch und eine Tastenzeile unten. Mit E oder Esc geht man weg.
+
+| Tisch | Klick | Rechtsklick | Tasten |
+| --- | --- | --- | --- |
+| Siebzehn und Vier | auf den eigenen Stapel: Marke in den Kreis; am Zug: Karte | Marke zurück; am Zug: Halten | Leertaste Karten, V Verdoppeln, R letzter Einsatz |
+| Roulette | auf den Stapel: Wert wählen (auch Mausrad); aufs Feld, eine Linie oder Ecke: setzen | Marke zurück | Leertaste Kugel rollen, R wie zuletzt, X abräumen |
+| 1024 | auf den Stapel: Einsatz; auf A oder 3: wählen | Einsatz zurück, nach einem Treffer mitnehmen | R noch einmal |
+
+- **Ablauf in der Welt:** Die eigene Hand legt die Marke, der Geber wirft echte Karten, deckt auf, schiebt Gewinne herüber und räumt ab. Die Rechnung bleibt beim
+  Server; das Bild läuft hinterher und holt vor der nächsten Runde auf.
+- **Marken** (`kasinoModelle.ts`): 1, 5, 10, 50, 100, 500, jeder Wert mit eigener Farbe, Prägung und Metallring.
+- Die alten Fenster (`kasinoUi.ts`, `kasinoGross.ts`) bleiben als Rückfall, falls die Modelle nicht laden.
+
+## Bar (seit 30.12.2026)
+
+E öffnet die Getränkekarte, 1 bis 9 bestellt. Bosse mixt oder schenkt ein und stellt das Glas hin, E nimmt es in die Hand. Jeder Klick ist ein Schluck, fünf
+leeren das Glas; X oder E stellt es ab. Kostet nichts.
+
+| Drink | Wirkung je Glas |
+| --- | --- |
+| Sonnenwende, Roter Zwerg, Grünphase, Goldregen | keine |
+| Wasser | −0,6 |
+| Grubenmalz, Kaltstart, Schichtende, Kernschmelze | 0,6 · 0,8 · 1,0 · 1,5 |
+
+- **Wirkung** (`rausch.ts`): Ein Pegel von 0 bis 4,2. Zuerst wärmere Farben, dann schwankt der Blick, der Rand wird weich, zuletzt sieht man doppelt und läuft
+  Schlangenlinien. Er sinkt um 0,011 je Sekunde, nach dem stärksten Rausch ist man nach gut sechs Minuten wieder klar. Am Tisch ist das Schwanken halbiert, im Cockpit ganz aus.
+- Ab Pegel 3,6 schenkt Bosse statt starker Drinks nur noch Wasser aus.
+- Die Namen sind erfunden. Alkohol im Spiel gehört mit zur Altersfreigabe, siehe unten.
 
 ## Wo was liegt
 
@@ -270,7 +302,11 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
 | `src/game/kasino.ts` | Seite des Spielers, Übungsspiel im Browser, Credits abziehen, Kleidung ausgeben |
 | `src/game/kasinoOrte.ts`, `src/ui/kasinoUi.ts` | Eingabezeile und die vier Terminals |
 | `src/game/kasinoTische.ts` | Kessel, Kugel, Marken, Anzeige, Blatt und Münze in der 3D-Welt |
-| `src/ui/kasinoGross.ts` | Fenster für Roulette und 1024 |
+| `src/game/kasinoSitz.ts`, `ichSitz.ts` | Platz nehmen, Blick, eigene Arme und Hände am Tisch |
+| `src/game/kasinoKarten.ts`, `kasinoGrosse.ts`, `kasinoStapel.ts` | Kartentisch, Roulette und 1024 in First Person; eigene Markenstapel |
+| `src/game/kasinoModelle.ts` | Marken, Karten, Gläser und Drinks |
+| `src/game/trinken.ts`, `rausch.ts` | Glas in der Hand, Getränkekarte, Wirkung |
+| `src/ui/kasinoGross.ts` | Fenster für Roulette und 1024 (Rückfall) |
 | `src/models/feierabend.ts` | Schiff außen: gerechnete Fenster und Fassaden, Werbetafeln, Glocke |
 | `src/game/neon.ts` | Werkstoffe aus Bildern (Muster `bild`), Spiegelungen je Raum, ruhiges bewegtes Licht als Shader; Schalter ist der Name in `lichtraum2_feierabend.json` |
 | `src/game/neonDeko.ts` | Schirme der Automaten, goldene Schriftzüge, Hologramm der Glocke |
@@ -280,11 +316,12 @@ aus Blender (`asset-src/neu/kasinokleidung`, Teile `haus_geber`, `haus_kasse`, `
 | `src/game/kasinoBlick.ts` | Kamera hinter den Terminals |
 | `src/ui/kasinoSymbole.ts` | die sechs Walzenzeichen, für Terminal, Schirme und Werbetafeln |
 | `src/models/kasinoLack.ts`, `kasinoStuecke.ts` | Lacke, Quartierstücke |
+| `asset-src/neu/kasinodinge/` | Blender: Marken, Karten, Gläser, Flaschen und Bargerät (`Kasinodinge.glb`) |
 | `asset-src/neu/feierabend/` | Blender: `fe_tex.py` (malt die Oberflächenbilder), `fe_mat.py` (Werkstoffe, Grundformen), `fe_spiel.py` (Automat, Tisch), `fe_kit.py` (Wände, Böden, Decken), `fe_einrichtung.py` (Möbel, Theken, Schaukästen), `fe_tische.py` (Roulettetisch, Tisch A3), `fe_deck.py` (Plan, Personal), `fe_schiff.py`, `fe_export.py`, `fe_lauf.py` |
 | `scripts/pack-feierabend.mjs` | packt Schiff, Deck, Licht, Bilder und Daten nach `public/assets` |
 | `scripts/kasino-quoten.mjs` | Quoten nachrechnen |
 | `scripts/kasino-pruefung.mjs` | Ablauf prüfen: Konto, mehrere am Tisch, Roulette, 1024, Aufstehen, Neustart |
-| `scripts/kasinotest.js`, `kasinoleben.js` | Prüfhelfer im Browser, der zweite für Personal und Sprüche |
+| `scripts/kasinotest.js`, `kasinoleben.js`, `kasinositz.js` | Prüfhelfer im Browser, der zweite für Personal und Sprüche, der dritte für Tische und Bar |
 | `scripts/kasino-stimmen.mjs` | Sprecherliste und Zeichenzahl |
 
 Deck ändern: `fe_deck.py` anpassen, `bash ansicht.sh "A Promenade" "B Kasse"` für Vorschauen, `fe_lauf.py -- backen` für das Licht (35 bis 95 Minuten), dann
@@ -298,24 +335,30 @@ kann. Personen und bewegtes Licht spiegeln sich nicht.
 ## Reihenfolge
 
 1. **Gebaut:** Schiff, Deck, Automat, Siebzehn und Vier, Kasse, Preisschalter, Roulette, Tisch A3.
-2. Karten, Walzen und Marken in der 3D-Welt zeigen, Sitzplätze am Tisch, Figuren der Crew als Mitspieler, eigene Geräusche.
+2. **Gebaut:** Karten und Marken in der 3D-Welt, Platz am Tisch, Bar mit Drinks. Offen: Walzen in der Welt, Figuren der Crew als Mitspieler, eigene Geräusche.
 3. Mehr Schaustücke, auch je Jahreszeit; Lack für die Krake.
 4. Bühne mit eigener Musik (nur eigene oder frei lizenzierte Stücke).
 5. Pokertisch mit Tischpunkten.
 
 ## Was noch einfach ist
 
-- Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Die Karten auf den Tischen im Raum liegen still. Mitspieler sieht man stehen, nicht sitzen.
+- Die Walzen auf den Schirmen im Raum laufen zur Schau; der eigene Zug läuft im Terminal. Mitspieler sieht man stehen, nicht sitzen.
 - Der Hangar ist der allgemeine Hangar der kleinen Stationen, ohne eigenen Look.
 - Die Geräusche sind einfache Töne.
 - **Musik:** „Lobby Time“ und „Airport Lounge“ von Kevin MacLeod (CC BY 4.0, Nennung unter „Über das Spiel“ ist Pflicht), siehe `docs/sound/kasino-musik.md`.
 - **Lautstärke der Stimmen:** Die Aufnahmen aus ElevenLabs liegen bis zu 20 dB auseinander (Marek im Mittel −28, Bosse −18 LUFS). `src/core/lautheit.ts` misst jede `ka_`-Aufnahme beim Laden und bringt sie
   auf etwa −20 LUFS, wie die übrigen Stimmen im Spiel; 15 % des Unterschieds bleiben, damit Gemurmel leiser klingt als Jubel. Spitzen enden bei −1 dB. Die Dateien selbst bleiben unverändert.
   Gemessen an allen 392: Sprecher im Mittel −19,3 bis −20,8, einzelne Sätze −18,8 bis −21,8, rund 2 ms je Satz (höchstens 8 ms). Mit dem Ohr nicht geprüft.
-- Was der Geber in der Welt gibt, ist Schau: Die echten Karten zeigt das Terminal. Mitspieler sehen die Bewegungen nicht zur gleichen Zeit.
+- Die echten Karten sieht nur, wer am Tisch sitzt; für Vorbeigehende ist das Geben Schau. Mitspieler sehen die Bewegungen nicht zur gleichen Zeit.
+- Die neuen Sätze von Bosse zu den starken Drinks haben noch keine Aufnahme und stehen still in der Sprechblase.
 - Die Mannschaft nutzt einen Körperbau für alle (es gibt nur einen Körper zum Gesichts-Editor). Gäste und Läufer sind die allgemeinen Stationsfiguren.
 
 ## Was geprüft ist
+
+**First Person an den Tischen, Bar, Rücktausch (30.12.2026):** im Entwicklungsfenster mit `scripts/kasinositz.js` gespielt: Siebzehn und Vier an allen drei Tischen
+(Halten, Karte, Verdoppeln, Überkauft, 21 auf Anhieb), Roulette mit fünf Einsätzen, 1024 mit Serien, Verlust und Mitnehmen; die Marken stimmten jedes Mal. An der Bar
+Drinks bestellt und getrunken, Wasser, die Grenze bei 3,6, das Nachlassen. `kasino-pruefung.mjs` mit 68 Prüfungen in Ordnung. Noch nicht geprüft: mit dem echten
+Spielserver, mit mehreren Menschen an einem Tisch, auf schwächeren Rechnern.
 
 **Roulette, Tisch A3, größeres Deck (30.12.2026):** im Entwicklungsfenster mit `KT.probe()` gespielt: Roulette mit sieben Einsätzen (Kugel lag im Fach der
 gezogenen Zahl, Abrechnung stimmte), 1024 mit Treffern, Verlust und Mitnehmen, 17+4 mit 1.000 Marken, Automat mit 100, Kasse. `KT.lauftest()` mit 63 und 105

@@ -447,6 +447,8 @@ export function render() {
   sun.intensity = hallenLicht.sonne; ambient.intensity = a * hallenLicht.grund; scene.environmentIntensity = e * hallenLicht.umgebung;
   try { renderAlles(); } finally { sun.intensity = s; ambient.intensity = a; scene.environmentIntensity = e; }
 }
+/** letzter Schritt auf dem fertigen Bild, vor der Anzeige (Wirkung der Getränke, game/rausch.ts) */
+export const nachBild: { fn: null | ((r: THREE.WebGLRenderer) => void) } = { fn: null };
 function renderAlles() {
   padLights();
   if (prePass.fn) prePass.fn();
@@ -459,6 +461,7 @@ function renderAlles() {
   bodyPass.was = bodyPass.on;
   if (bodyPass.on) { bodyPass.on = false; renderBody(); }
   bodyPass.wasFov = bodyPass.fov; bodyPass.fov = 0;
+  if (nachBild.fn) nachBild.fn(renderer);
   if (overlay.scene && overlay.camera) {
     renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
     renderer.render(overlay.scene, overlay.camera);

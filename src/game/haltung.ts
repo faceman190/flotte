@@ -76,7 +76,7 @@ export class Haltung {
   /** Lautstärke der laufenden Aufnahme 0..1 (−1: keine Aufnahme, der Mund folgt nur dem Text) */
   pegel: () => number = () => -1;
 
-  constructor(readonly root: THREE.Object3D) {
+  constructor(public root: THREE.Object3D) {
     root.updateWorldMatrix(true, true);
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
     root.traverse((o: any) => { if (o.isBone) this.b[o.name] = o; });
@@ -97,6 +97,23 @@ export class Haltung {
       const tw: Arm['tw'] = []; for (const [n, k, o] of [['lowerarm_twist_01_', 0.72, false], ['lowerarm_twist_02_', 0.36, false], ['upperarm_twist_01_', -0.7, true], ['upperarm_twist_02_', -0.3, true]] as [string, number, boolean][]) if (this.b[n + s]) tw.push({ b: this.b[n + s], rest: lok(n + s), k, ob: o });
       this.arm[s] = { ob: this.b['upperarm_' + s], un: this.b['lowerarm_' + s], hd: this.b['hand_' + s], tw, lu, ll, u0, l0, n0, qU: rq('upperarm_' + s), qL: rq('lowerarm_' + s), qH: hq, hLok: lok('hand_' + s), uLok: lok('upperarm_' + s),
         f0: f0.applyQuaternion(hi), p0: pn.clone().applyQuaternion(hi), finger, daumen, fed: new Feder(15), gew: 0, gewV: 0, frisch: true };
+    }
+  }
+
+  /** dieselbe Haltung an ein anderes, schon bewegtes Skelett mit gleichen Knochen hängen (eigene Figur: Die Ruhehaltung kommt von einem frischen) */
+  umhaengen(sk: THREE.Object3D) {
+    const b: Record<string, THREE.Bone> = {}; sk.traverse((o: any) => { if (o.isBone) b[o.name] = o; }); const n = (x: THREE.Bone) => b[x.name] || x;
+    this.b = b; this.root = sk; for (const s of SEITEN) { const a = this.arm[s]; a.ob = n(a.ob); a.un = n(a.un); a.hd = n(a.hd); for (const l of [a.tw, a.finger, a.daumen] as { b: THREE.Bone }[][]) for (const e of l) e.b = n(e.b); }
+  }
+  /** nur Arme und Hände (eigene Figur in der Ich-Sicht): Rumpf, Kopf und Gesicht bleiben bei der Grundbewegung */
+  nurArme(dt: number) { dt = Math.min(dt, 0.1); this.t += dt; this.ziele(dt); for (const s of SEITEN) { this.arm[s].fed.schritt(dt, 15); this.armStellen(s); } }
+
+  /** Beine wie auf einem Stuhl: Oberschenkel nach vorn, Unterschenkel hängen, Rücken fast gerade */
+  sitzen() {
+    for (const s of SEITEN) {
+      const sg = s === 'l' ? 1 : -1, o = this.b['thigh_' + s], u = this.b['calf_' + s], fu = this.b['foot_' + s]; if (!o || !u || !fu) continue;
+      const richte = (b: THREE.Bone, kind: THREE.Bone, z: THREE.Vector3) => { this.lage(b, M); A.setFromMatrixPosition(M); this.lage(kind, M); B.setFromMatrixPosition(M).sub(A).normalize(); this.drehe(b, new THREE.Quaternion().setFromUnitVectors(B, z.normalize())); };
+      this.mq(fu, Qb); const fuss = Qb.clone(); richte(o, u, new THREE.Vector3(sg * 0.16, -0.12, 1)); richte(u, fu, new THREE.Vector3(sg * 0.02, -1, -0.1)); this.setzeQ(fu, fuss, 1);
     }
   }
 

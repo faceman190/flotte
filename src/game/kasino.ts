@@ -41,7 +41,7 @@ export const kasinoHooks = {
   neu: () => {},                                 // Stand oder Tisch hat sich geändert
   zug: (_z: KZug) => {},                         // Ergebnis des Automaten
   text: (_t: string, _gut: boolean) => {},       // Meldung für den Spieler
-  gekauft: (_n: number) => {}, preis: () => {}, nein: (_warum: string) => {}, tisch: () => {}, roul: (_vor: KRoul | null) => {}, a3: (_vor: K3 | null) => {},      // für die Leute an Kasse und Tisch (kasinoLeben.ts)
+  gekauft: (_n: number) => {}, zurueck: (_n: number) => {}, preis: () => {}, nein: (_warum: string) => {}, tisch: () => {}, roul: (_vor: KRoul | null) => {}, a3: (_vor: K3 | null) => {},      // für die Leute an Kasse und Tisch (kasinoLeben.ts)
 };
 
 // ---------- Übungsspiel im Browser ----------
@@ -74,7 +74,7 @@ function schicken(m: object) {
 let anBord = false, schauT = -1e9;
 export function kasinoDeck(an: boolean) { if (an === anBord) return; anBord = an; if (an) { schauT = -1e9; return; } if (KA.art) schicken({ a: 'schau', an: false }); KA.ro = null; KA.a3 = null; }
 export function kasinoDeckPflege() { if (!anBord) return; const t = performance.now(); if (t - schauT < 1500) return; schauT = t; kasinoPflege(); if (KA.ro && KA.a3) return; schicken({ a: 'schau', an: false }); schicken({ a: 'schau', an: true }); }
-/** Wunsch an das Spieldeck: stand, kauf {n}, frisch, auto {e}, sitz {id}, setz {e}, karte, halt, doppelt, auf, preis {id};
+/** Wunsch an das Spieldeck: stand, kauf {n}, zurueck {n}, frisch, auto {e}, sitz {id, p}, setz {e}, karte, halt, doppelt, auf, preis {id};
  *  Roulette: rsetz {f, n}, rzurueck, rweg, rnoch, rfertig; Tisch A3: a3setz {e}, a3wahl {s}, a3raus */
 export function wunsch(m: { a: string; [k: string]: unknown }) { kasinoPflege(); schicken(m); }
 
@@ -85,6 +85,7 @@ export function empfang(m: any) {
     if (!KA.stand.uebung) abgleich(KA.stand);
     if (m.gekauft) kasinoHooks.gekauft(+m.gekauft);
     if (m.gekauft) kasinoHooks.text(`${m.gekauft} Marken für ${(m.gekauft * MARKE_CR).toLocaleString('de-DE')} Credits.`, true);
+    if (m.zurueck) { kasinoHooks.zurueck(+m.zurueck); kasinoHooks.text(`${(+m.zurueck).toLocaleString('de-DE')} Marken zurückgegeben: +${(m.zurueck * MARKE_CR).toLocaleString('de-DE')} Credits.`, true); }
     if (m.neu && PREIS[m.neu]) {
       const p = PREIS[m.neu]; kasinoHooks.preis();
       const wo = p.art === 'kleid' ? ausgeben(p.id) : p.art === 'lack' ? 'Du trägst ihn an jedem Hangar-Terminal kostenlos auf.' : P.quartier ? 'Das Stück steht ab jetzt in deinem Quartier.' : 'Sobald du ein Quartier auf der Bastion hast, steht das Stück dort.';
@@ -103,7 +104,7 @@ function abgleich(s: KStand) {
   if (!k || k.wer !== wer) P.kasino = { wer, gezahlt: s.cr, st: s.st.slice() };      // erster Besuch oder anderer Spielstand: Früheres ist schon bezahlt
   else {
     const offen = s.cr - k.gezahlt;
-    if (offen > 0) P.credits = Math.max(0, P.credits - offen);
+    if (offen) P.credits = Math.max(0, P.credits - offen);      // unter null: zurückgegebene Marken, es kommt etwas dazu
     k.gezahlt = s.cr; k.st = s.st.slice();
   }
   if (JSON.stringify(P.kasino) !== alt) saveGame();

@@ -23,6 +23,8 @@ await sag(A, 'kauf', { n: 150 }); ok(A.stand.m === 150 && A.stand.cr === 150 * M
 await Promise.all([sag(A, 'kauf', { n: 250 }), sag(A, 'kauf', { n: 1000 })]); ok(A.stand.m === 1400 && A.stand.cr === 1400 * MARKE_CR, 'kein Tageslimit: 1.400 Marken an einem Tag, auch bei zwei Käufen gleichzeitig');
 for (const x of [-5, 0, 1e9, NaN, '7e9', null]) await sag(A, 'kauf', { n: x }); ok(A.stand.m === 1400, 'unsinnige Mengen abgelehnt');
 await sag(G, 'kauf', { n: 10 }); ok(!!G.nein, 'Gast bekommt keine echten Marken'); await sag(G, 'stand'); ok(G.stand.uebung && G.stand.m === UEBUNG, 'Gast hat Übungsmarken');
+{ await sag(A, 'zurueck', { n: 400 }); ok(A.stand.m === 1000 && A.stand.cr === 1000 * MARKE_CR && A.stand.zurueck === 400, '400 Marken zurückgegeben, gleicher Kurs'); for (const x of [1001, 0, -5, NaN, 'x', null]) await sag(A, 'zurueck', { n: x }); ok(A.stand.m === 1000 && !!A.nein, 'mehr als vorhanden oder Unsinn: abgelehnt');
+  await Promise.all([sag(A, 'zurueck', { n: 1000 }), sag(A, 'zurueck', { n: 1000 })]); ok(A.stand.m === 0 && A.stand.cr === 0, 'doppelt geschickt: nur einmal gebucht'); await sag(A, 'kauf', { n: 1400 }); await sag(G, 'zurueck', { n: 5 }); ok(!!G.nein, 'Übungsmarken lassen sich nicht zurückgeben'); }
 await sag(B, 'kauf', { n: 2000 });
 const weg = pilot('Fern'); weg.da = false; await sag(weg, 'kauf', { n: 10 }); ok(!!weg.nein && !weg.stand, 'woanders angedockt: abgelehnt');
 
@@ -44,9 +46,13 @@ for (let r = 0; r < 300; r++) {
     await sag(c, A.tisch.plaetze[i].w < 17 ? 'karte' : 'halt');
   }
   [A, B, G].forEach((c, i) => { if (c.stand.m !== vorher[i] - 2 + c.tisch.plaetze[i].zahl) summeOk = false; });
-  runden++; vor(4600);
+  runden++; vor(8100);
 }
 ok(runden > 20 && summeOk, `${runden} Runden: jeder Markenstand stimmt mit dem Ergebnis überein`); ok(verdeckt, 'zweite Karte des Gebers bleibt bis zum Schluss verdeckt'); ok(fremd, 'niemand kann für einen anderen ziehen');
+
+{ await sag(A, 'auf'); await sag(B, 'auf'); await sag(G, 'auf'); vor(9000); await sag(A, 'sitz', { id: 't2', p: 2 }); await sag(B, 'sitz', { id: 't2', p: 2 }); ok(!!A.tisch.plaetze[2]?.ich && B.tisch.plaetze[2] && !B.tisch.plaetze[2].ich && (B.tisch.plaetze[1]?.ich || B.tisch.plaetze[3]?.ich), 'gewünschter Stuhl, sonst der nächste freie');
+  await sag(A, 'auf'); await sag(B, 'auf'); await sag(A, 'sitz', { id: 't2', p: 99 }); ok(!!A.tisch.plaetze[0]?.ich, 'Unsinn als Stuhl: der erste freie'); await sag(A, 'stand'); const m = A.stand.m;
+  for (const e of [1, 1001, 2.5, -4, NaN, '9e9']) { await sag(A, 'setz', { e }); ok(!!A.nein, 'Einsatz ' + e + ' abgelehnt'); } await sag(A, 'setz', { e: 7 }); while (A.tisch.phase === 'spiel') await sag(A, 'halt'); await sag(A, 'stand'); ok(Number.isInteger(A.stand.m) && A.stand.m >= m - 7 && A.stand.m <= m + 10, 'ungerader Einsatz gespielt, Markenstand bleibt ganz'); await sag(A, 'auf'); vor(9000); for (const c of [A, B, G]) await sag(c, 'sitz', { id: 't1' }); }
 
 console.log('Zeit und Aufstehen');
 await sag(G, 'auf'); await sag(A, 'setz', { e: 10 }); ok(A.tisch.phase === 'setzen' && A.tisch.rest > 0, 'der Tisch wartet auf die anderen'); vor(12100); ok(A.tisch.phase !== 'setzen', 'nach 12 Sekunden geht es ohne sie los');
