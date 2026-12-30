@@ -199,6 +199,19 @@ function engeHaut(n: Netz, bis: number): THREE.BufferAttribute {
   a = new THREE.BufferAttribute(arr, 3); je.set(key, a); return a;
 }
 
+// Der halbe Umhang der LJ-7 hängt am linken Arm und stünde in der eigenen Ich-Sicht als Zipfel im Bild. Seine Flächen liegen deshalb am Ende
+// der Liste und werden dort weggelassen. In der Ich-Sicht liegt die eigene Figur nicht auf Ebene 0 (setLayer in mannyAvatar.ts).
+function umhangWeg(m: THREE.Mesh, n: Netz) {
+  const geo = m.geometry, ix = geo.index!, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, arm = n.bones.map(b => /^(clavicle|upperarm|lowerarm)\w*_l$/.test(b));
+  let ohne: number = geo.userData.ohneUmhang;
+  if (ohne === undefined) {
+    const da: number[] = [], weg: number[] = [], am = (v: number) => { let s = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(v, k)]) s += sw.getComponent(v, k); return s > 0.25; };
+    for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; (t.some(am) ? weg : da).push(...t); }
+    [...da, ...weg].forEach((v, i) => ix.setX(i, v)); ix.needsUpdate = true; ohne = geo.userData.ohneUmhang = da.length;
+  }
+  m.onBeforeRender = () => geo.setDrawRange(0, m.layers.isEnabled(0) ? Infinity : ohne); m.onAfterRender = () => geo.setDrawRange(0, Infinity);
+}
+
 // ---------- Hände ----------
 // Gelenke „<name>_half_<seite>“ der Hände gibt es im Skelett nicht: Sie sitzen auf dem Gelenk gleichen Namens und drehen die Hälfte seiner
 // Beugung mit. So bleiben Knöchel und Fingerglieder beim Greifen rund, statt innen einzufallen.
@@ -375,7 +388,7 @@ export class Figur {
       const ein = (m0: THREE.Material) => { const m1 = m0.clone() as THREE.MeshStandardMaterial; m1.color.multiply(new THREE.Color().setRGB(ton[0], ton[1], ton[2])); eigen.push(m1); return m1; };
       mat = Array.isArray(mat) ? mat.map(ein) : ein(mat);
     }
-    const m = new THREE.SkinnedMesh(geo, mat);
+    const m = new THREE.SkinnedMesh(geo, mat); if (n.name === 'og_gurt3') umhangWeg(m, n);
     m.name = 'fig_' + n.name; m.frustumCulled = false; m.castShadow = true; m.userData.sh = false; m.userData.shared = true;
     if (n.morph) m.morphTargetDictionary = n.morph;
     // Jedes Netz bringt seine eigenen Bindematrizen mit (beim Packen steckt darin auch die Umrechnung seiner verdichteten Eckpunkte)

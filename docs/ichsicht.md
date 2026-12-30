@@ -44,7 +44,7 @@ exportiert werden. Übernommen ist die **Methode**.
 ## Eigene Haltung für Waffe und Arme (seit 30.12.2026)
 
 Bis dahin hielt die Figur die Waffe in der Ich-Sicht so wie in der Außensicht: klein am Bildrand, Nachladen mit den Bewegungen eines
-fremden Gewehrs. Für Modelle in `src/data/ichwaffen.ts` (`ICH_WAFFEN`, bisher nur die KA-68 als Muster) stellt `src/game/ichsicht.ts`
+fremden Gewehrs. Für Modelle in `src/data/ichwaffen.ts` (`ICH_WAFFEN`, seit Alpha 1.87 alle 20 Modelle; die KA-68 ist das Muster) stellt `src/game/ichsicht.ts`
 beides selbst. Körper, Kleidung und Handschuhe bleiben die der Figur; Mitspieler und Außensicht sehen weiter deren Bewegungen. Ein Modell
 ohne Eintrag läuft über den alten Weg.
 
@@ -75,6 +75,9 @@ Die Finger beider Hände schließt `scripts/ichgriffe.js` (im Spiel ausführen, 
 den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ichgriffe-schreiben.mjs` macht daraus
 `src/data/ichgriffe.ts`. Vordere Griffe der Werkbank (Senkrechtgriff und andere) nehmen die Hand aus `data/griffe.ts`.
 
+Reihenfolge: erst Handschuh, dann bloße Hand; sie beginnt am fertigen Griff des Handschuhs (`I.wieNah`). Sondermagazine mit der Ausführung rechnen,
+die sie trägt (`ks86_s` für `mag_lang`). Welche Lage gilt, sagt `magArt`; ohne eigene Lage gilt `mag`. Breite Magazine hält die Hand von unten (`unten`).
+
 - **Daumen:** Er hat einen eigenen Winkel für die Drehung um seine Längsachse (letzter Wert eines Griffs). Ohne sie klappt er nur zur
   Handkante und liegt nie um den Griff. In `ichwaffen.ts` nennt `daumen` das Ziel der Kuppe und ihre Richtung.
 - **Linker Daumen gestreckt:** `gerade` hält seine drei Glieder in einer Linie, `richt` zeigt nach vorn und leicht nach oben. Die Hand ist
@@ -83,8 +86,12 @@ den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ich
 - **Gleicher oder anderer Vorderschaft:** `auch` nennt Ausführungen, die die Haltung von `grund` mitbenutzen. Eine eigene Lage heißt
   `vorn_<Eintrag>` (Beispiel `vorn_ka68#k`, Kurzlauf). Ohne beides gilt `data/griffe.ts`.
 - **Suche:** Handfläche, Finger und Daumen werden gemeinsam gesucht (`I.wie`), nicht nacheinander. Sonst bleibt Luft in der Daumenbeuge.
-- **Handgelenk prüfen:** Winkel zwischen Unterarm und Mittelhand unter etwa 60° halten. Der Griff steht nur 15° zum Lauf gedreht, die
+- **Linkes Handgelenk:** Der Unterarm folgt der Hand, nicht umgekehrt (`gelenk` und `entdrehen` in `ichsicht.ts`). `GELENK.knick` ist der
+  erlaubte Knick, `GELENK.rand` hält den Ellbogen unter dem Bild; dann knickt die Hand etwas mehr (Ruhe 30°, Ansehen kurz 46°). Die
+  Drehung um die Längsachse sitzt ganz im Ellbogen, im Handgelenk ist sie 0.
+- **Rechtes Handgelenk:** Winkel zwischen Unterarm und Mittelhand unter etwa 60° halten. Der Griff steht nur 15° zum Lauf gedreht, die
   rechte Schulter der Ich-Sicht liegt hinter der Kamera (`SCHULTER` in `ichsicht.ts`).
+- **Ansehen:** Die Waffe nicht zu hoch heben, sonst steht der linke Unterarm senkrecht im Bild und das Handgelenk knickt stark.
 
 ### Ärmel
 
@@ -92,10 +99,31 @@ den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ich
 alle Punkte des Bündchens hängen gleich am Skelett, das Muster kommt aus dem Stoff daneben. Benutzt von `build-ausruestung.mjs` (Maße je
 Datei in `AERMEL`) und `build-aermel.mjs` (ältere Anzüge `Teil_overall_*`). Der Einsatzhandschuh wird im Ärmel schmaler wie die Haut.
 
+### Abläufe der Bauarten
+
+Die übrigen Waffen setzen sich in `ichwaffen.ts` aus Bausteinen zusammen:
+
+| Baustein | wofür |
+| --- | --- |
+| `gewehr` | Vorgabe der KA-68, jede Waffe überschreibt, was bei ihr anders ist |
+| `kasten` | Magazinwechsel; `danach`: Spannhebel links, rechts (rechte Hand, Waffe in der Lage `UEBER`), Pumpe oder von selbst |
+| `pistole`, `beide`, `druck`, `schlitten` | Pistolen: zweite Hand am Griff, Handballen unter das Magazin, Schlitten von oben |
+| `schaft` | rechte Hand am Schafthals der alten Gewehre, Daumen rechts entlang, damit die Visierlinie frei bleibt |
+| `repetiert` (`nach`) | Bewegung nach dem Schuss: Pumpe, Kammerstängel, Unterhebel |
+| `schauen`, `pistoleSchauen` | Ansehen mit F |
+
+- **Bewegliche Teile:** Eine Lage mit `an: 'teil'` hängt an einem Teil des Modells (Deckel, Unterhebel, Patrone) und geht mit ihm mit.
+  `clip` legt die Bewegung aus der Modelldatei auf die Zeit des Ablaufs. Wechselt man die Waffe mittendrin, stellt `ablegen` alle Teile zurück.
+- **Rechte Hand der modernen Waffen:** Ihre Griffe sind auf 2 mm gleich geformt. Gerechnet wird von der Hand der KA-68 aus (`I.wieKa`),
+  `ab` verschiebt den Start (KS-86: 14 mm tiefer, weil der Schaft über dem Daumen liegt). Bei KE-40 und VS-300 ist hinter dem Griff kein
+  Platz; dort liegt der Daumen rechts.
+- **Magazine:** `mag_kurz`, `mag_lang`, `mag_trommel` mit der Ausführung rechnen, die dieses Magazin trägt (zum Beispiel `km24_m`).
+- **Goldene Ausführungen** (Modell mit L am Ende) nehmen die Griffe des Grundmodells.
+
 ### Neues Modell
 
-Eintrag in `ICH_WAFFEN` anlegen, Lagen stellen, Griffe rechnen, Zeiten von `laden` an die Klänge legen, dann alle Ausführungen und
-mindestens ein enges und ein dickes Kleidungsstück ansehen. Revolver, Unterhebler und Doppelflinte brauchen eigene Abläufe.
+Eintrag in `ICH_WAFFEN` anlegen, Lagen stellen, Griffe für bloße Hand und Handschuh rechnen, Zeiten von `laden` an die Klänge legen, dann
+alle Ausführungen und mindestens ein enges und ein dickes Kleidungsstück ansehen.
 
 ## Kleidung (seit 24.11.2026)
 

@@ -7,7 +7,7 @@ import { buildHandWeapon } from './mineArt';
 import { zielPlan, zielTakt, zielLage, zielBild } from './zielblick';
 import { makeLyraGun, driveLyraGun, LYRA_SPEC, LYRA_HALT, type LyraGun, type LyraKind } from './lyraGuns';
 import { GRIFFE } from '../data/griffe';
-import { ICH, ichKann, ichMuendung, ichSetzen, ichTakt, ichZurueck } from './ichsicht';
+import { ICH, ichClip, ichKann, ichMuendung, ichSetzen, ichTakt, ichZurueck } from './ichsicht';
 import { HW } from '../data/handwaffen';
 import { Figur, halterTiefe, traegtRucksack, type Tracht } from './figur';
 
@@ -351,7 +351,7 @@ export function driveManny(holder: THREE.Object3D, soldier: THREE.Object3D, dt: 
   gun.shown = hand && !!gun.g && (gun.id === wp!.id || gun.id === 'lyra:' + wp!.lyra) && (anim.weapon?.ready && anim.weapon.holder ? anim.weapon.inHand : true);
   // Lyras Waffe bewegt sich selbst: Verschluss bei jedem Schuss, Magazin beim Nachladen (im Takt der Nachladebewegung der Figur)
   const LG = gun.shown ? gun.lyra : null;
-  if (LG && wp) driveLyraGun(LG, wp.shots, wp.reload, dtc);
+  if (LG && wp) driveLyraGun(LG, wp.shots, ichClip(LG, wp.reload), dtc);
   if (anim.weapon?.ready) { const tr = mannyHooks.tracht?.(), ht = halterTiefe(tr); anim.weapon.setDepth(ht[0], ht[1]); anim.weapon.setRucksack(traegtRucksack(tr)); anim.weapon.setHaut(!!tr?.teile?.handschuh); }      // Halterung: über Weste und Rüstung
   anim.fpView = st.fp;      // Ich-Sicht: die Waffe sinkt weniger tief (WeaponLayer), sonst verschwindet sie aus dem Bild
   anim.lateAdd = true;      // Rückstoß und Zucken erst nach dem Ausrichten des Laufs (unten)
