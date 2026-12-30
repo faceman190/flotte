@@ -77,6 +77,11 @@ den Handschuh. Das Ergebnis steht in `scripts/ichgriffe.json`; `node scripts/ich
 
 - **Daumen:** Er hat einen eigenen Winkel für die Drehung um seine Längsachse (letzter Wert eines Griffs). Ohne sie klappt er nur zur
   Handkante und liegt nie um den Griff. In `ichwaffen.ts` nennt `daumen` das Ziel der Kuppe und ihre Richtung.
+- **Linker Daumen gestreckt:** `gerade` hält seine drei Glieder in einer Linie, `richt` zeigt nach vorn und leicht nach oben. Die Hand ist
+  gut 20° um den Lauf gerollt (`flaeche` zeigt nach oben und rechts), so liegt der Ballen an der unteren linken Kante, der Daumen flach an
+  der Seite und die vier Finger unten herum. Seitliche Schienen meiden (Hand davor enden lassen), sonst liegt er schief.
+- **Gleicher oder anderer Vorderschaft:** `auch` nennt Ausführungen, die die Haltung von `grund` mitbenutzen. Eine eigene Lage heißt
+  `vorn_<Eintrag>` (Beispiel `vorn_ka68#k`, Kurzlauf). Ohne beides gilt `data/griffe.ts`.
 - **Suche:** Handfläche, Finger und Daumen werden gemeinsam gesucht (`I.wie`), nicht nacheinander. Sonst bleibt Luft in der Daumenbeuge.
 - **Handgelenk prüfen:** Winkel zwischen Unterarm und Mittelhand unter etwa 60° halten. Der Griff steht nur 15° zum Lauf gedreht, die
   rechte Schulter der Ich-Sicht liegt hinter der Kamera (`SCHULTER` in `ichsicht.ts`).

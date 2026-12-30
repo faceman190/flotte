@@ -6,7 +6,7 @@
 //            roll (Oberkante nach links +).
 // =====================================================================================
 /** Lage der linken Hand: Ort der Handmitte an der Waffe, Richtung der Finger, Blick der Handfläche; Winkel der Finger stehen in GRIFF_L */
-export interface HandLage { bei: [number, number, number]; finger: [number, number, number]; flaeche: [number, number, number]; rechts?: true; zeige?: { ziel: [number, number, number]; richt: [number, number, number] }; daumen?: { ziel: [number, number, number]; richt: [number, number, number]; eng?: number[]; zug?: number; glatt?: number[] } }      // daumen: Ort seiner Kuppe und Richtung des Endglieds; zeige: Zeigefinger neben dem Abzug
+export interface HandLage { bei: [number, number, number]; finger: [number, number, number]; flaeche: [number, number, number]; rechts?: true; zeige?: { ziel: [number, number, number]; richt: [number, number, number] }; daumen?: { ziel: [number, number, number]; richt: [number, number, number]; eng?: number[]; zug?: number; gerade?: number; glatt?: number[] } }      // daumen: Ort seiner Kuppe und Richtung des Endglieds; zeige: Zeigefinger neben dem Abzug
 /** Bezug einer Handlage: an der Waffe, am Magazin, am Spannhebel oder frei vor der Kamera */
 export type Bezug = 'waffe' | 'magazin' | 'hebel' | 'kamera';
 /** Zeit (Anteil 0..1), Lage, danach Bogen der Hand auf dem Weg dorthin (Kameraraum) */
@@ -27,6 +27,7 @@ export interface Bewegung {
 }
 export interface IchWaffe {
   grund: string;                    // Eintrag in data/griffe.ts, bei dem die linke Hand am nackten Vorderschaft liegt
+  auch?: string[];                  // weitere Einträge mit demselben Vorderschaft: linke Hand wie bei grund (sonst eigene Lage vorn_<Eintrag>, sonst data/griffe.ts)
   ort: [number, number, number];    // Nullpunkt der Waffe vor dem Auge
   dreh: [number, number, number];   // nick, gier, roll
   weite: number;                    // Blickwinkel für Waffe und Arme (Grad, senkrecht)
@@ -41,7 +42,7 @@ export interface IchWaffe {
 }
 
 const KA68: IchWaffe = {
-  grund: 'ka68',
+  grund: 'ka68', auch: ['ka68_p'],
   ort: [0.088, -0.172, -0.300], dreh: [0.6, 1.6, -2.5], weite: 52, zurueck: 0.075,
   lauf: { ort: [-0.035, -0.035, 0.05], dreh: [-13, 34, 16] },
   gewicht: 1,
@@ -49,7 +50,9 @@ const KA68: IchWaffe = {
   hebel: { ort: [0.135, 0.030, 0.1152], weg: 0.068 },
   lagen: {
     griff: { an: 'waffe', rechts: true, bei: [-0.036, -0.027, 0.018], finger: [0.9655, -0.258, -0.022], flaeche: [0.25, 0.951, -0.18], daumen: { ziel: [0.016, 0.012, 0.012], richt: [0.75, -0.45, -0.45], eng: [0.5, 0.8, 2.5], zug: 0.3 }, zeige: { ziel: [0.074, -0.021, 0.052], richt: [1, 0.08, 0] } },
-    vorn: { an: 'waffe', bei: [0.282, 0.005, 0.064], finger: [0.687, -0.726, -0.029], flaeche: [-0.188, -0.216, 0.958], daumen: { ziel: [0.322, 0.031, 0.100], richt: [0.88, -0.04, 0.40], eng: [2.5, 2.5, 1.2], zug: 0.12, glatt: [0.20, 0.39, 0.088, 0.112, 0.029] } },
+    vorn: { an: 'waffe', bei: [0.246, 0.009, 0.062], finger: [0.407, -0.841, -0.357], flaeche: [0, -0.391, 0.921], daumen: { ziel: [0.303, 0.039, 0.095], richt: [0.92, -0.22, 0.32], eng: [2, 2, 1.5], zug: 0.3, gerade: 2500, glatt: [0.20, 0.39, 0.088, 0.112, 0.029] } },
+    // Kurzlauf ohne Vordergriff: Die Seitenschiene sitzt unter dem Daumen, er liegt flach darauf
+    'vorn_ka68#k': { an: 'waffe', bei: [0.198, 0.010, 0.063], finger: [0.407, -0.828, -0.386], flaeche: [0, -0.423, 0.906], daumen: { ziel: [0.252, 0.047, 0.092], richt: [0.92, -0.2, 0.32], eng: [1, 2, 2], zug: 0.3, gerade: 2500, glatt: [0.215, 0.30, 0.078, 0.108, 0.035] } },
     mag: { an: 'magazin', bei: [0.128, 0.022, -0.055], finger: [0.90, -0.10, 0.42], flaeche: [0.0, -1, -0.05] },
     mag_kurz: { an: 'magazin', bei: [0.128, 0.022, -0.030], finger: [0.90, -0.10, 0.42], flaeche: [0.0, -1, -0.05] },
     mag_trommel: { an: 'magazin', bei: [0.130, 0.030, -0.100], finger: [0.55, -0.80, 0.10], flaeche: [0, -0.30, 0.95] },

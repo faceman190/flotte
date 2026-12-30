@@ -95,7 +95,7 @@ function griffeFuer(id: string, w: IchWaffe, haut: number) {
   const key = id + haut; if (key === griffKey) return griffe; griffKey = key; griffe = {};
   const G = ICH_GRIFFE[HW[id].modell] || {}, eigen = HW[id].griffe ?? id, m = magArt(id);
   // Vordergriff, Werfer oder Zweibein unter dem Lauf: dafür gibt es schon gerechnete Griffe (data/griffe.ts). Trommel und Kurzmagazin: eigene Lage, wenn es sie gibt.
-  for (const n in w.lagen) { const d = n === 'vorn' && eigen !== w.grund ? GRIFFE[eigen]?.[haut]?.[0] : ((n === 'mag' && G['mag_' + m]) || G[n])?.[haut]; griffe[n] = d ? { m: new THREE.Matrix4().compose(_p.fromArray(d, 0), _q.fromArray(d, 3).normalize(), EINS), a: [...d.slice(7, 27), d.length === 28 ? d[27] : 0], d } : { m: handMatrix((n === 'mag' && w.lagen['mag_' + m]) || w.lagen[n], new THREE.Matrix4()), a: OFFEN }; }
+  for (const n in w.lagen) { const d = n === 'vorn' && eigen !== w.grund && !w.auch?.includes(eigen) ? G['vorn_' + eigen]?.[haut] ?? GRIFFE[eigen]?.[haut]?.[0] : ((n === 'mag' && G['mag_' + m]) || G[n])?.[haut]; griffe[n] = d ? { m: new THREE.Matrix4().compose(_p.fromArray(d, 0), _q.fromArray(d, 3).normalize(), EINS), a: [...d.slice(7, 27), d.length === 28 ? d[27] : 0], d } : { m: handMatrix((n === 'mag' && w.lagen['mag_' + m]) || w.lagen[n], new THREE.Matrix4()), a: OFFEN }; }
   return griffe;
 }
 /** Art des Magazins an dieser Ausführung: '' normal, sonst kurz, lang oder trommel */
