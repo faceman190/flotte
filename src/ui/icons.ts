@@ -43,6 +43,7 @@ function gearBody(kind: GearKind, c: string) {
     case 'werkzeug': return `<path d="M15 3a5 5 0 0 0-4.8 6.4L3 16.6 6.4 20l7.2-7.2A5 5 0 0 0 20.6 7l-3 3-2.6-.9L14 6.4l3-3A5 5 0 0 0 15 3z" fill="${c}"/><path d="M5 17.5l5-5" stroke="${hi}" stroke-width="1.2"/>`;
     case 'modul': return `<path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="${c}" stroke-width="1.8"/><rect x="6" y="6" width="12" height="12" rx="2" fill="${c}"/><rect x="9" y="9" width="6" height="6" fill="${dark}"/><path d="M10.5 12h3" stroke="${hi}" stroke-width="1.2"/>`;
     case 'waffenteil': return `<path d="M3 9h11v6H3z" fill="${c}"/><path d="M14 10.2h7v3.6h-7z" fill="${c}"/><path d="M5 7h7v2H5zM5.5 15h2v3h-2zM9.5 15h2v3h-2z" fill="${c}"/><path d="M4.5 11h8M15.5 11.2h4" stroke="${hi}" stroke-width="1.1"/>`;
+    case 'magazin': return `<path d="M7 3h9l-1.6 18H5.4z" fill="${c}"/><path d="M8.6 6h6M8.3 9.5h6M8 13h6M7.7 16.5h6" stroke="${dark}" stroke-width="1.4"/><path d="M8 3.8h7" stroke="${hi}" stroke-width="1.2"/>`;
     case 'verbrauch': return `<rect x="10" y="2.5" width="4" height="4" fill="#9a9284"/><rect x="7.5" y="6.5" width="9" height="15" rx="2.5" fill="${c}"/><path d="M12 10.5v7M8.8 14h6.4" stroke="#fff" stroke-width="1.8"/>`;
     case 'fund': return `<path d="M6 4h12l4 6-10 11L2 10z" fill="${c}"/><path d="M2 10h20M9 4l-2 6 5 11 5-11-2-6" fill="none" stroke="${dark}" stroke-width="1"/><path d="M6 4h3l-2 6H2z" fill="${hi}"/>`;
   }

@@ -10,6 +10,8 @@ Alles gilt zu Fuß auf Planeten und in Minen. In Stationen, Schiffen und Städte
 
 ### Vier neue Gegenstände beim Ausrüster (jede Station führt sie)
 
+Seit Alpha 1.83 gibt es davon nur noch die Granate. SP-12, KG-30 und TF-8 sind gegen Modelle von Kolbrück getauscht (`docs/munition.md`).
+
 | Gegenstand | Kennung | Werte |
 |---|---|---|
 | Pistole SP-12 | `waffe_sp12` | 12 Schuss, Einzelfeuer alle 0,16 s, Schaden 10, ab 20 m halbe Wirkung |

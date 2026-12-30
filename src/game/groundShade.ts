@@ -12,7 +12,8 @@ import { world } from './world';
 // des Geländes, die Karte selbst wird nur neu gezeichnet, wenn sich das Modell ändert (es lädt in Stücken nach).
 // Grenzen: Nur das Gelände empfängt diesen Schatten, nur das Stationsmodell wirft ihn (kein Schiff, keine Felsen).
 // =====================================================================================
-const SIZE = 2048, LAYER = 7;
+const SIZE = 2048, LAYER = 9;
+// LAYER nicht 7: Das ist die Ebene des eigenen Körpers (engine.ts BODY_LAYER). Bis 30.12.2026 waren beide gleich, der Boden der Posten lag in der Ich-Sicht über Staub, Einschusslöchern und Mündungsfeuer.
 // gemeinsame Uniform-Objekte: Jedes Geländematerial hängt sie beim Übersetzen ein und sieht jede Änderung
 // px: x = Breite eines Bildpunkts der Karte, y = Abstand in Tiefeneinheiten, ab dem etwas als verdeckt gilt (0,6 m)
 export const groundShade = { map: { value: null as THREE.Texture | null }, mat: { value: new THREE.Matrix4() }, on: { value: 0 }, px: { value: new THREE.Vector2(1 / SIZE, 0.0003) } };

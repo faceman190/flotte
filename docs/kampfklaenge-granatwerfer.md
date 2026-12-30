@@ -25,6 +25,8 @@ Körperfall, Aufsammeln und der Granatwerfer mit Modell und allen Klängen. Spie
 
 ## Granatwerfer GW-40
 
+Seit Alpha 1.83 gibt es die GW-40 nicht mehr. Geschoss, Explosion und Klänge nutzt der Granatwerfer unter dem Lauf (Taste N, `docs/munition.md`).
+
 - Gegenstand `waffe_gw40` beim Ausrüster (4200 Credits). Vier Granaten in der Trommel, Einzelfeuer, Feuerpause 0,8 s, Nachladen 3,4 s
   (Klänge Trommel auf und Klappe zu).
 - Geschoss statt Strahl (`src/game/granatwerfer.ts`): 40 m/s, leichter Bogen (4 m/s² nach unten, auf 30 m gut 1 m), zündet beim ersten

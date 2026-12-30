@@ -8,8 +8,9 @@ import { keys, mouse, releaseAll } from '../core/input';
 import { clamp, rng, hashStr } from '../core/util';
 import { snd, sfx, shotSfx, gunShot, loopVol, type GunKind } from '../core/audio';
 import { hwSchussTon } from './hwTon';
-import { ngMuzzle, ngVmFlash } from './ngfx';
-import { shotTrail, shotPending, shotFlush, impact, vmShell, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, SHELL_PORT } from './footfx';
+import { ngVmFlash } from './ngfx';
+import { schussStil, SCHUSSBODEN, type Stil } from './schussfx';
+import { shotTrail, shotPending, shotFlush, impact, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx } from './footfx';
 import { texMat, std } from '../core/textures';
 import { P, G, settings, saveGame } from './state';
 import { world } from './world';
@@ -26,7 +27,8 @@ import { onCoop, coopSend, coopNow, pack, CoopGroup, coopNet } from './coop';
 import { bauKoerper, koerperWeg } from './koerper';
 import { zielMaus } from './zielblick';
 import { haltezoom, zoomFov } from './haltezoom';
-import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView, reloadBild, gunWert } from './footgun';
+import { muniFund } from './munition';
+import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView, reloadBild, gunWert } from './footgun';
 import { drawFootRing, drawPrompt, drawFootCross } from '../ui/footHud';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
@@ -734,18 +736,10 @@ function buildFoe(tx: number, tz: number, boss: boolean): Foe {
 
 // ---------- Waffe des Piloten ----------
 // sfx: eigene Schussaufnahme (Schnellfeuer, audio.ts shotSfx) · kind: Patronenwaffe mit den Aufnahmen des Lyra-Pakets (audio.ts gunShot);
-// die Energiewaffen (Impuls, Splitter) und der Schneidbrenner behalten den Laserton, die SMG ihre eigene Aufnahme.
+// die Energiewaffen (Impuls, Splitter) und der Schneidbrenner behalten den Laserton, sfx eine eigene Aufnahme.
 // gw: Granatwerfer (granatwerfer.ts) – verschießt ein Geschoss statt eines Strahls; dmg ist der Schaden in der Mitte der Explosion
 const WEAP: Record<string, { iv: number; n: number; spread: number; auto: boolean; col: string; snd: number; sfx?: string; kind?: GunKind; gw?: boolean }> = {
-  waffe_pistole: { iv: 0.3, n: 1, spread: 0.008, auto: false, col: '#ffd9a0', snd: 1.5, kind: 'pistol' }, waffe_karabiner: { iv: 0.13, n: 1, spread: 0.018, auto: true, col: '#ffd9a0', snd: 1.25, kind: 'rifle' },
-  waffe_smg: { iv: 0.075, n: 1, spread: 0.024, auto: true, col: '#ffd9a0', snd: 1.05, sfx: 'smg_shot' },
-  waffe_flinte: { iv: 0.85, n: 7, spread: 0.075, auto: false, col: '#ffc080', snd: 0.8, kind: 'shotgun' }, waffe_impuls: { iv: 0.2, n: 1, spread: 0.006, auto: true, col: '#b090ff', snd: 1.9 },
   waffe_splitter: { iv: 0.24, n: 2, spread: 0.03, auto: true, col: '#c070ff', snd: 2.2 },
-  // Lyra-Paket: Feuerrate und Kugelzahl aus lyra.json; die Streuung kommt aus dem Hitze-Modell (footgun.ts HEAT), spread ist nur der Ruhewert
-  waffe_sp12: { iv: 0.16, n: 1, spread: 0.022, auto: false, col: '#ffd9a0', snd: 1.5, kind: 'pistol' },
-  waffe_kg30: { iv: 0.12, n: 1, spread: 0.022, auto: true, col: '#ffd9a0', snd: 1.25, kind: 'rifle' },
-  waffe_tf8: { iv: 0.5, n: 9, spread: 0.052, auto: false, col: '#ffc080', snd: 0.8, kind: 'shotgun' },
-  waffe_gw40: { iv: 0.8, n: 1, spread: 0.006, auto: false, col: '#ffc080', snd: 0.7, gw: true },      // ShooterGame: Feuerpause 0,8 s
 };
 for (const k in HW) WEAP['waffe_' + k] = HW[k].schuss;      // Kolbrück, Voltmark (data/handwaffen.ts)
 HW_NEU.push((k, w) => { WEAP['waffe_' + k] = w.schuss; });      // an der Werkbank umgebaute Waffen
@@ -767,7 +761,7 @@ export function shotSound(w: { snd: number; sfx?: string; kind?: GunKind; gw?: b
 }
 function buildGun() {
   const g = new THREE.Group(), c1 = new THREE.MeshBasicMaterial({ color: 0x1b1d21 }), c2 = new THREE.MeshBasicMaterial({ color: 0x2c3036 }), c3 = new THREE.MeshBasicMaterial({ color: 0x0e0f11 }), c4 = new THREE.MeshBasicMaterial({ color: 0x4a4f57 });
-  const long = !!P.gear?.waffe && P.gear.waffe !== 'waffe_pistole', L = long ? 0.42 : 0.2;
+  const long = !!P.gear?.waffe && !P.gear.waffe.startsWith('waffe_kp29'), L = long ? 0.42 : 0.2;
   const add = (m: THREE.Material, geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
   add(c2, new THREE.BoxGeometry(0.036, 0.05, L), 0, 0, -L / 2);                                   // Gehäuse
   add(c1, new THREE.BoxGeometry(0.04, 0.022, L * 0.9), 0, -0.034, -L / 2);                         // Unterteil
@@ -919,7 +913,7 @@ function openCrate(c: Crate, shared = false) {
       say('Ein Mitspieler hat eine Kiste geöffnet – dein Rucksack ist voll, dein Anteil verfällt.', '#ff6b5b');
     } else {
       const cr = Math.round((c.big ? 600 : 60) * (1 + DUN.danger * 0.6) * (0.7 + R.next() * 0.6));
-      addItem(id, 1); P.credits += cr; P.earned += cr;
+      addItem(id, 1); P.credits += cr; P.earned += cr; { const m = muniFund(c.big ? 1 : 0.5); if (m) say(`Munition: ${m}`, '#cfd6e3'); }
       say(`${pre}${d.n} (${RARITY[d.rar].n})`, TIERC[d.rar]); say(`+${cr} Credits`, '#ffb347');
       if (c.big) { const f = R.next() < 0.5 ? 'fund_relikt' : 'fund_datenkern'; if (addItem(f, 1)) say(gearDef(f)!.n, TIERC[gearDef(f)!.rar]); }
     }
@@ -1249,13 +1243,17 @@ function shoot() {
       }
     }
     const bt = h.t, best = h.foe, hp = new THREE.Vector3(BASE.x + ax + d.x * bt, BASE.y + ay + d.y * bt, BASE.z + az + d.z * bt);
-    if (best && mates.size && !amHost(mates.keys())) { best.hit = 0.12; coopSend('mh', { e: DUN.e!.id, i: best.id, d: w.dmg }); impact(hp, d, 'metall'); G.hitMark = 0.12; }
-    else if (best) { if (!best.alert) droneBark('alarm', Math.hypot(best.x - DUN.x, best.z - DUN.z)); best.hp -= w.dmg * gunFalloff(bt); best.hit = 0.12; best.lh = 0; best.alert = true; impact(hp, d, 'metall'); G.hitMark = 0.12; }
-    else impact(hp, d, 'boden', w.col, undefined, mineNormal(hp, d, ax + d.x * bt, ay + d.y * bt, az + d.z * bt));
-    shotTrail(hp, w.col, w.n > 1 ? 0.04 : 0.065);                    // Leuchtspur je Kugel: beginnt an der Mündung des Bildes (dungeonCamera)
+    if (best && mates.size && !amHost(mates.keys())) { best.hit = 0.12; coopSend('mh', { e: DUN.e!.id, i: best.id, d: w.dmg }); G.hitMark = 0.12; }
+    else if (best) { if (!best.alert) droneBark('alarm', Math.hypot(best.x - DUN.x, best.z - DUN.z)); best.hp -= w.dmg; best.hit = 0.12; best.lh = 0; best.alert = true; G.hitMark = 0.12; }
+    const n = best ? null : mineNormal(hp, d, ax + d.x * bt, ay + d.y * bt, az + d.z * bt);
+    shotTrail(hp, d, best ? { kind: 'metall' } : { kind: 'boden', col: w.col, n });      // Spur und Einschlag je Kugel: beginnen an der Mündung des Bildes (dungeonCamera)
     SHOT.end.copy(hp); SHOT.n++;
   }
 }
+/** Aussehen des Schusses der angelegten Waffe (schussfx.ts) */
+export const stilJetzt = (): Stil => { const w = weapon(); return schussStil(w.gw ? 'gw' : viewModelId(P.gear?.waffe), w.col); };
+/** Helligkeit des Mündungslichts: Dämpfer fast nichts, schwere Waffen mehr */
+export const stilLicht = (S: Stil) => clamp(S.gross, 0.2, 1.8) * (S.energie ? 0.8 : 1);
 /** nur für Prüfskripte: Endpunkt der letzten Kugel und Mündung, von der ihre Leuchtspur ausging */
 export const SHOT = { end: new THREE.Vector3(), a: new THREE.Vector3(), n: 0 };
 let flashDue = false;
@@ -1325,7 +1323,7 @@ export function updateDungeon(dt: number) {
   // Schießen
   updateGrenades(dt, DUN.x, EYE() - 0.5, DUN.z, hurtPlayer);
   updateLauncher(dt, DUN.x, EYE() - 0.5, DUN.z, hurtPlayer);
-  aimUpdate(dt, !DUN.dead, { still: Math.hypot(DUN.vx, DUN.vz) < 0.4, crouch: STANCE.crouch, air: false });
+  aimUpdate(dt, !DUN.dead);
   DUN.cool -= dt; DUN.kick = Math.max(0, DUN.kick - dt * 7); DUN.flash -= dt; DUN.hurt = Math.max(0, DUN.hurt - dt * 1.6);
   const wp = weapon();
   gunUpdate(dt);
@@ -1392,7 +1390,7 @@ export function updateDungeon(dt: number) {
     if (fo.hp <= 0) {
       droneDeath(BASE.x + fo.x, BASE.y + fo.y, BASE.z + fo.z, () => BASE.y, !!fo.boss);
       // Abschussmarke und Serie nur für den, der getroffen hat (2026-11-25: Mitspieler sahen fremde Abschüsse im Fadenkreuz)
-      if (client ? fo.km : !fo.lh) noteKill();
+      if (client ? fo.km : !fo.lh) { noteKill(); const m = muniFund(fo.boss ? 1 : 0.3); if (m) say(`Munition: ${m}`, '#cfd6e3'); }
       if (!client && mates.size) coEv.push(['k', fo.id, fo.lh || coopNet.id]);
       group.remove(fo.g); DUN.foes.splice(i, 1); DUN.kills++; droneBark('tot', Math.hypot(DUN.x - fo.x, DUN.z - fo.z));
       if (fo.boss) say(AR() ? 'Wächterkern zerstört. Der Speicherkern ist frei.' : WR() ? 'Wächterkern zerstört. Die Brücke ist frei.' : 'Wächterkern zerstört. Der Tresor ist frei.', '#ffb347');
@@ -1510,10 +1508,10 @@ export function dungeonCamera() {
     head.position.copy(camera.localToWorld(_w.set(0.09, -0.11, -0.25)));
     head.target.position.copy(camera.position).add(_v.set(0, -0.04, -1).applyQuaternion(camera.quaternion).multiplyScalar(8)); head.target.updateMatrixWorld();
   }
-  if (mflash) { mflash.position.copy(camera.localToWorld(_w.set(0.1, -0.08, -0.7))); mflash.intensity = DUN.flash > 0 ? 34 : 0; }
+  if (mflash) { mflash.position.copy(camera.localToWorld(_w.set(0.1, -0.08, -0.7))); const S = DUN.flash > 0 ? stilJetzt() : null; if (S) { mflash.color.copy(S.licht); bodyFlash?.color.copy(S.licht); } mflash.intensity = S ? 27 * stilLicht(S) : 0; }
   // Licht für den eigenen Körper: über und hinter dem Auge (gleichmäßig auf Arme und Waffe), der Blitz ein Stück vor der Mündung
   if (bodyLamp) bodyLamp.position.copy(camera.localToWorld(_w.set(-0.25, 0.45, 0.35)));
-  if (bodyFlash) { bodyFlash.position.copy(camera.localToWorld(_w.set(0.12, 0.05, -1.25))); bodyFlash.intensity = DUN.flash > 0 ? 3.2 : 0; }
+  if (bodyFlash) { bodyFlash.position.copy(camera.localToWorld(_w.set(0.12, 0.05, -1.25))); bodyFlash.intensity = DUN.flash > 0 ? 3.2 * stilLicht(stilJetzt()) : 0; }
   fpOn = !VIEW.tp && !!me && fpBody(camera, aimK());      // Ich-Sicht: der eigene Körper statt der Waffe allein
   if (vm) { const want = VIEW.tp || fpOn ? null : vm.scene; if (overlay.scene !== want) { overlay.scene = want; overlay.camera = want ? vm.cam : null; } }
   if (vm && !VIEW.tp && !fpOn) {
@@ -1523,11 +1521,10 @@ export function dungeonCamera() {
     sway.x = clamp(sway.x * 0.86 + dyaw * 0.35, -0.03, 0.03); sway.y = clamp(sway.y * 0.86 - dp * 0.35, -0.03, 0.03);
     const run = Math.hypot(DUN.vx, DUN.vz) > 5 ? 1 : 0, b = DUN.bob;
     poseViewModel(vm, { walked: DUN.walked, bob: b, kick: DUN.kick, sx: sway.x, sy: sway.y, run, reload: reloadBild(), ads: aimK(), shots: shotsN });   // mineArt.ts
-    if (vm.glow) { const k = 0.82 + 0.18 * Math.sin(performance.now() * 0.004); vm.glow.color.setHex(vm.id === 'ef2' ? 0x6fc2ff : 0x8fd0ff).multiplyScalar(k); }
+    if (vm.glow) { const k = 0.82 + 0.18 * Math.sin(performance.now() * 0.004); vm.glow.color.setHex(0x8fd0ff).multiplyScalar(k); }
     vm.gun.visible = DUN.dead <= 0 && !GUN.weg;
-    const sup = vm.id === 'smg', f = DUN.flash > 0 && (!sup || shotsN % 3 === 0); vm.flash.visible = f; vm.flashLight.intensity = f ? (sup ? 0.12 : 2.6) : 0;   // SMG mit Schalldämpfer: kleines Mündungsfeuer
-    if (f) { ngVmFlash(vm.flash); (vm.flash.material as THREE.SpriteMaterial).rotation = Math.random() * 6.28; vm.flash.scale.setScalar(sup ? 0.03 + Math.random() * 0.02 : 0.11 + Math.random() * 0.08); }
-    if (shotsN !== vmShotsN) { vmShotsN = shotsN; const port = SHELL_PORT[vm.id]; if (port) vmShell(vm.scene, vm.gun, port); }   // Hülse fliegt rechts heraus
+    const f = DUN.flash > 0; vm.flash.visible = f; vm.flashLight.intensity = f ? 2.6 : 0;
+    if (f) { ngVmFlash(vm.flash); const m = vm.flash.material as THREE.SpriteMaterial, S = stilJetzt(); m.rotation = Math.random() * 6.28; m.color.copy(S.licht); vm.flashLight.color.copy(S.licht); vm.flash.scale.setScalar(0.11 + Math.random() * 0.08); }
   }
   updateFootFx();
   if (gun) {
@@ -1538,10 +1535,11 @@ export function dungeonCamera() {
   // Leuchtspuren und Mündungsfeuer des Schusses dieses Bildes: von der Mündung, wie sie jetzt steht (Figur, sonst das Waffenmodell im Bild)
   if (shotPending() || flashDue) {
     flashDue = false;
-    const w = weapon(), tpm = VIEW.tp || fpOn ? avatarMuzzle(me) : null;
+    const S = stilJetzt(), muz = () => { const p = VIEW.tp || fpOn ? avatarMuzzle(me) : null; return p && { p, d: ZIEL.d }; }, tpm = muz()?.p;
     const a = tpm || (vm ? camera.localToWorld(_w.copy(vm.muzzle).applyEuler(vm.gun.rotation).add(vm.gun.position)) : gun ? gun.localToWorld(_w.set(0, 0.008, -0.6)) : camera.localToWorld(_w.set(0.12, -0.15, -0.5)));
-    if (tpm && !ngMuzzle(tpm, ZIEL.d, 1, !!w.sfx)) flash(tpm.x, tpm.y, tpm.z, '#ffd9a0', w.sfx ? 0.18 : 0.38, 0.05);
-    SHOT.a.copy(a); shotFlush(a);
+    if (weapon().gw) a.y -= 0.07;
+    SCHUSSBODEN.fn = () => BASE.y;
+    SHOT.a.copy(a); shotFlush(a, ZIEL.d, S, !VIEW.tp, aimK(), muz);
   }
 }
 // Maus: Blick bei gefangenem Zeiger

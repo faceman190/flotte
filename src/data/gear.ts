@@ -7,8 +7,9 @@
 import { HW_GEAR } from './handwaffen';
 import { AR_GEAR } from './ausruestung';
 import { WT_GEAR, wbGear } from './werkbank';
+import { MUN_GEAR } from './munition';
 // Art des Gegenstands: alles bis 'modul' lässt sich anlegen, 'verbrauch' wird benutzt, 'fund' nur verkauft
-export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'waffenteil' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
+export type GearKind = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul' | 'verbrauch' | 'fund' | 'waffenteil' | 'magazin' | 'schiffswaffe' | 'schiffsabwehr' | 'schiffsantrieb' | 'schiffssystem';
 // Plätze am Körper (zwei Module)
 export type GearSlot = 'helm' | 'weste' | 'anzug' | 'handschuh' | 'stiefel' | 'rucksack' | 'waffe' | 'werkzeug' | 'modul1' | 'modul2';
 export const GEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 'stiefel', 'rucksack', 'waffe', 'werkzeug', 'modul1', 'modul2'];
@@ -16,7 +17,7 @@ export const GEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 's
 export const WEAR_SLOTS: GearSlot[] = ['helm', 'weste', 'anzug', 'handschuh', 'stiefel', 'rucksack'];
 export const SLOT_N: Record<GearSlot, string> = { helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul1: 'Modul 1', modul2: 'Modul 2' };
 export const KIND_N: Record<GearKind, string> = {
-  helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul: 'Modul', verbrauch: 'Verbrauchsgut', fund: 'Fundstück', waffenteil: 'Waffenteil',
+  helm: 'Helm', weste: 'Weste', anzug: 'Anzug', handschuh: 'Handschuhe', stiefel: 'Stiefel', rucksack: 'Rucksack', waffe: 'Waffe', werkzeug: 'Werkzeug', modul: 'Modul', verbrauch: 'Verbrauchsgut', fund: 'Fundstück', waffenteil: 'Waffenteil', magazin: 'Munition',
   schiffswaffe: 'Waffensystem', schiffsabwehr: 'Abwehrsystem', schiffsantrieb: 'Antrieb', schiffssystem: 'Bordsystem',
 };
 // Plätze am Schiff (zwei Bordsysteme). Module gehören zum Schiff, in das sie eingebaut sind.
@@ -115,17 +116,6 @@ export const GEAR = {
   // Rüstungen, Rucksäcke und Kleidung von Tornhagen, Halvorsund und Ostrieg (data/ausruestung.ts, docs/ausruestung.md)
   ...AR_GEAR,
   // ----- Waffen -----
-  waffe_pistole: { n: 'Dienstpistole P-7', kind: 'waffe', rar: 0, val: 200, desc: 'Zuverlässige Seitenwaffe der Flotte.', st: { schaden: 8 }, shop: 0, img: 'aus_p9' },
-  waffe_karabiner: { n: 'Sturmgewehr AR-39', kind: 'waffe', rar: 1, val: 900, desc: 'Das Standardgewehr der Flotte. Kurz genug für enge Gänge.', st: { schaden: 16 }, shop: 1, img: 'aus_ar39' },
-  waffe_smg: { n: 'Maschinenpistole SM-4', kind: 'waffe', rar: 1, val: 1300, desc: 'Kompakt, mit Schalldämpfer. Hohe Feuerrate, wenig Rückstoß, für enge Gänge.', st: { schaden: 11 }, shop: 1, img: 'aus_smg' },   // Modell und Haltung vom Spieler (SMG_Final.fbx, Cascadeur-Clip s_aim)
-  waffe_flinte: { n: 'Enterflinte', kind: 'waffe', rar: 2, val: 2100, desc: 'Auf kurze Entfernung verheerend.', st: { schaden: 24 }, shop: 2, img: 'aus_ef2' },
-  waffe_impuls: { n: 'Impulsgewehr', kind: 'waffe', rar: 2, val: 3400, desc: 'Verschießt gebündelte Energiestöße.', st: { schaden: 30 }, shop: 2, img: 'aus_ig3' },
-  // Aus dem Lyra-Paket (seit 2026-11-24, game/lyraGuns.ts): eigene Modelle in beiden Ansichten, Streuung wächst im Dauerfeuer (footgun.ts HEAT)
-  waffe_sp12: { n: 'Pistole SP-12', kind: 'waffe', rar: 0, val: 380, desc: 'Zwölf Schuss, schneller Abzug. Wer zu schnell feuert, streut; ein ruhiger Schuss aus dem Stand sitzt.', st: { schaden: 10 }, shop: 0, immer: true, img: 'aus_sp12' },
-  waffe_kg30: { n: 'Kampfgewehr KG-30', kind: 'waffe', rar: 1, val: 1500, desc: 'Vollautomatisch, dreißig Schuss. Der erste Schuss sitzt, im Dauerfeuer wandert die Garbe; im Anschlag bleibt sie enger. Ab 28 Metern halbe Wirkung.', st: { schaden: 15 }, shop: 0, immer: true, img: 'aus_kg30' },
-  waffe_tf8: { n: 'Trommelflinte TF-8', kind: 'waffe', rar: 2, val: 2800, desc: 'Acht Schuss in der Trommel, neun Kugeln je Schuss. Auf wenige Meter verheerend, danach schnell schwächer.', st: { schaden: 22 }, shop: 0, immer: true, img: 'aus_tf8' },
-  // Aus Epics ShooterGame (seit 2026-11-27, game/granatwerfer.ts): Geschoss mit Bogen, zündet beim Aufschlag; schaden = Mitte der Explosion
-  waffe_gw40: { n: 'Granatwerfer GW-40', kind: 'waffe', rar: 2, val: 4200, desc: 'Vier 40-mm-Granaten in der Trommel. Zündet beim Aufschlag, reißt im Umkreis von gut vier Metern alles mit – auch dich, wenn das Ziel zu nah steht. Langsam nachzuladen.', st: { schaden: 90 }, shop: 0, immer: true },
   waffe_splitter: { n: 'Splitterwerfer', kind: 'waffe', rar: 3, val: 9000, desc: 'Ferrox-Technik. Niemand weiß genau, wie er arbeitet.', st: { schaden: 44 }, img: 'aus_sw' },
   // Waffenlinien Kolbrück, Voltmark und Holtbrand (data/handwaffen.ts, docs/handwaffen.md)
   ...HW_GEAR,
@@ -203,12 +193,14 @@ export const GEAR = {
 export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino && !(GEAR[id] as GearDef).variante);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
 export const GEAR_VARIANTEN = (Object.keys(GEAR) as GearId[]).filter(id => (GEAR[id] as GearDef).variante);      // Ausführungen der Handwaffen
-for (const id in WT_GEAR) GEAR_IDS.push(id as GearId);      // Waffenteile: Beute und Ware, landen im Teilelager der Werkbank
-/** Beutetopf: höchstens acht zufällige Waffenteile neben der übrigen Beute, sonst fände man fast nur noch Teile */
+for (const id in WT_GEAR) GEAR_IDS.push(id as GearId);      // Waffenteile: Beute und Ware, landen im Teilelager der Werkbank; Magazine im Rucksack
+for (const id in MUN_GEAR) GEAR_IDS.push(id as GearId);
+/** Beutetopf: höchstens acht zufällige Waffenteile neben der übrigen Beute, sonst fände man fast nur noch Teile. Munition gibt es zusätzlich (game/munition.ts muniFund). */
 export function beuteTopf<T extends string>(pool: T[], zufall: () => number = Math.random): T[] {
+  pool = pool.filter(id => gearDef(id)?.kind !== 'magazin');
   const teile = pool.filter(id => id.startsWith('wt_')), rest = pool.filter(id => !id.startsWith('wt_'));
   while (teile.length > 8) teile.splice(Math.floor(zufall() * teile.length), 1);
   return rest.concat(teile);
 }
-export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id] || WT_GEAR[id] || (id && id.includes('~') ? wbGear(id) : undefined);      // mit ~: an der Werkbank umgebaut
+export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id] || WT_GEAR[id] || MUN_GEAR[id] || (id && id.includes('~') ? wbGear(id) : undefined);      // mit ~: an der Werkbank umgebaut
 export const slotKind = (s: GearSlot): GearKind => (s === 'modul1' || s === 'modul2' ? 'modul' : s);

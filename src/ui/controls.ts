@@ -16,7 +16,7 @@ import { nextHop } from './hud';
 import { SECTOR } from '../data/galaxy';
 import { FOOT } from '../game/onfoot';
 import { grenadeCount } from '../game/granate';
-import { GUN } from '../game/footgun';
+import { GUN, gunVorrat } from '../game/footgun';
 import { aufstehGrund } from '../game/bordflug';
 import { RN, inRennen, rennZone, rennPrompt, rennbuggy } from '../game/rennen';
 
@@ -52,7 +52,7 @@ function rowsFor(): { title: string; rows: Row[] } | null {
   if ((m as string) === 'dungeon') {
     const r: Row[] = [];
     if (DUN.prompt) r.push(['E', DUN.prompt, true]);
-    if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5) r.push(['R', 'Nachladen']);
+    if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5 && gunVorrat()) r.push(['R', 'Nachladen']);
     if (fresh()) r.push(['Rechtsklick halten', 'Zielen']);
     if (P.gear?.waffe && (fresh() || GUN.weg)) r.push(['H', GUN.weg ? 'Waffe ziehen' : 'Waffe wegstecken']);
     if (grenadeCount() > 0) r.push(['G', 'Granate werfen']);
@@ -63,7 +63,7 @@ function rowsFor(): { title: string; rows: Row[] } | null {
     const r: Row[] = [];
     if (FOOT.prompt) r.push(['E', FOOT.prompt, true]);
     if (FOOT.act === 'rover' && !FOOT.prompt) r.push(['F', 'In den Rover steigen', true]);   // steht die Aufforderung schon da (E), nicht doppelt
-    if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5) r.push(['R', 'Nachladen']);
+    if (GUN.max && GUN.reload <= 0 && GUN.mag < GUN.max * 0.5 && gunVorrat()) r.push(['R', 'Nachladen']);
     if (fresh()) r.push(['Rechtsklick halten', 'Zielen']);
     if (P.gear?.waffe && (fresh() || GUN.weg)) r.push(['H', GUN.weg ? 'Waffe ziehen' : 'Waffe wegstecken']);
     if (grenadeCount() > 0) r.push(['G', 'Granate werfen']);

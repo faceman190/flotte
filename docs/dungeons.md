@@ -69,6 +69,8 @@ nie in Wände und wird nicht von der Stirnlampe überstrahlt. Licht: ein ruhiges
 nächsten Grubenlampe. Pendeln bei Drehungen, Gehbewegung, Rückstoß, Mündungsfeuer (Sprite + Licht in der Waffenszene + Licht in der Welt).
 Die Stirnlampe sitzt an der Waffenlampe rechts unten.
 
+Seit Alpha 1.83 sind IG-3, EF-2 und AR-39 nicht mehr im Spiel (`docs/munition.md`), die Quellen liegen in `asset-src/alt/waffen`.
+
 **Weitere Waffen (Alpha 0.78):** `asset-src/neu/mine/waffen_build.py` baut zwei eigene Entwürfe von Hammerwerk und nutzt dafür die Hilfsfunktionen aus `waffe_build.py`:
 - **IG-3 Weitblick** (Impulsgewehr): Graphitkern mit weißer Lackschale, Fugen und Lüftungsschlitzen, integriertes Zielfernrohr mit Entfernungsmesser,
   Skelettschaft, Energiezellen-Magazin mit Ladeanzeige, Leuchtstreifen, orange Markierungen, untere Schiene. Rund 47.000 Dreiecke.

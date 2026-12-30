@@ -272,13 +272,22 @@ for (const k in WERK) {
   const s = standDer(k)!, w = wbBau(s), h = HW[k], g = (HW_GEAR as unknown as Record<string, GearDef>)['waffe_' + k], v = wbWerte(s);
   h.schuss = w.schuss; h.mag = w.mag; h.laden = w.laden; h.wert = w.wert; g.st = { schaden: v.schaden, ...(v.tempo ? { tempo: v.tempo } : {}) };
 }
-// Teile als Gegenstände: Sie kommen nicht in den Rucksack, sondern ins Teilelager (P.wteile)
+// Magazine sind Verbrauch (data/munition.ts): Preis nach Wucht und Schusszahl statt des hohen Teilepreises, stapelbar im Rucksack
+/** Preis eines vollen Magazins; rar: Seltenheit */
+export function magPreis(waffe: string, schuss: number, rar: number): number {
+  const g = (HW_GEAR as unknown as Record<string, GearDef>)['waffe_' + waffe], v = (8 + 0.025 * g.st!.schaden! * HW[waffe].schuss.n * schuss + 0.005 * g.val) * [1, 1.2, 1.4, 1.6][rar] * (schuss <= 2 ? 0.5 : 1);
+  return Math.max(5, Math.round(v / 5) * 5);
+}
+/** wie viele auf einem Platz im Rucksack liegen */
+export const magStapel = (schuss: number) => (schuss <= 2 ? 20 : schuss >= 90 ? 3 : schuss >= 50 ? 5 : 10);
+for (const k in WB) for (const t of WB[k].teile.magazin) t.val = magPreis(k, t.w.mag!, t.rar);
+// Teile als Gegenstände: Sie kommen nicht in den Rucksack, sondern ins Teilelager (P.wteile). Ausnahme: Magazine
 export const WT_GEAR: Record<string, GearDef> = {};
 /** Steckplatz und Waffen eines Teils (für Laden und Bilder): platz, dazu je Waffe die Nummer in ihrer Liste */
 export const WT_INFO: Record<string, { platz: WbPlatzId; waffen: Record<string, number> }> = {};
 for (const k in WB) for (const p of WB_PLAETZE) WB[k].teile[p.id].forEach((t, i) => {
   const id = 'wt_' + t.id, eigenes = t.id.startsWith(k + '_');
-  WT_GEAR[id] ||= { n: eigenes ? `${t.n} · ${HW[k].name}` : t.n, kind: 'waffenteil', rar: t.rar, val: t.val, desc: `${p.n}: ${t.desc}`, stack: 99, shop: 0, img: 'wt_' + t.id };
+  WT_GEAR[id] ||= { n: eigenes ? `${t.n} · ${HW[k].name}` : t.n, kind: p.id === 'magazin' ? 'magazin' : 'waffenteil', rar: t.rar, val: t.val, desc: p.id === 'magazin' ? t.desc : `${p.n}: ${t.desc}`, stack: p.id === 'magazin' ? magStapel(t.w.mag!) : 99, shop: 0, img: 'wt_' + t.id };
   (WT_INFO[id] ||= { platz: p.id, waffen: {} }).waffen[k] = i;
 });
 /** Wirkung eines Teils in Worten: „Magazin 30“, „Rückstoß −20 %“ */

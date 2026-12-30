@@ -3,6 +3,7 @@ import { UPG_IDS, type UpgId } from '../data/upgrades';
 import { SHIPS, RETIRED, computeStats, type ShipId, type Up , STARTER } from '../data/ships';
 import type { GearSlot, ShipSlot } from '../data/gear';
 import { sanitizeWerk, sanitizeInv, shipMods, type InvItem } from './inventory';
+import { waffenUmzug, munOrdnen } from './munition';
 
 // ---------------- Einstellungen ----------------
 const SETTINGS_KEY = 'lf_settings_v1';
@@ -65,6 +66,9 @@ export interface Player {
   gear: Partial<Record<GearSlot, string>>;      // angelegte Ausrüstung
   locker: InvItem[];                            // Spind, von jeder Station aus erreichbar
   wteile?: Record<string, number>;              // Teilelager der Waffenwerkbank: Kennung → Zahl (werkbankLager.ts)
+  geladen?: Record<string, number>;             // Schuss in der Waffe je Waffe (munition.ts); fehlt: voll
+  munRest?: Record<string, number>;             // lose Schuss je Magazinart aus halbvoll gewechselten Magazinen
+  muniStart?: boolean;                          // Anfangsvorrat an Munition ausgegeben (ältere Spielstände, loadGame)
   wnamen?: Record<string, string>;              // eigene Namen umgebauter Waffen: Modellkennung → Name
   shipGear: Partial<Record<ShipSlot, string>>;  // Module des aktiven Schiffs
   legends?: string[];                                       // gefundene legendäre Stücke (feste Fundorte, src/game/salvage.ts): jedes gibt es je Spielstand einmal
@@ -112,7 +116,7 @@ export function newPlayer(name: string): Player {
     tool: 'guns', mined: 0, market: {}, contracts: [], cctr: {},
     // Startschiff: Milan (seit 2026-11-25; vorher die Venom)
     cls: 'milan', shipName: 'Milan', uid: 1, charges: 0, dronesOn: true, paint: 'Orange', fleet: [], storage: {}, nextUid: 2, rep: {}, missions: [], story: { prolog: 'done' },
-    inv: [], gear: { waffe: 'waffe_smg' }, locker: [], shipGear: {}, look: { kopf: 6, farbe: 0 }, figur: 1,   // Startwaffe: SMG (seit 2026-11-19); Kleidung: keine, nur der Körper im Unteranzug (seit 2026-11-24)
+    inv: [{ id: 'wt_km24_magazin', n: 6 }], muniStart: true, gear: { waffe: 'waffe_km24' }, locker: [], shipGear: {}, look: { kopf: 6, farbe: 0 }, figur: 1,   // Startwaffe: KM-24 mit sechs Magazinen (seit 2026-12-30); Kleidung: keine, nur der Körper im Unteranzug (seit 2026-11-24)
   };
 }
 export function setPlayer(p: Player) {
@@ -144,11 +148,11 @@ export function rawSave(): any { try { return JSON.parse(localStorage.getItem(sa
 export function writeRawSave(d: any) { try { localStorage.setItem(saveKey, JSON.stringify(d)); } catch (e) { /* ignorieren */ } }
 // Spielstand des lokalen Platzes (für „von diesem Gerät übernehmen“)
 export function localSave(): any { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } }
-// Ältere Spielstände ohne Handwaffe: die SMG einmal in den Waffenplatz legen (vorher zeigte die Ich-Sicht ein Gewehr, der Platz im Inventar war leer)
+// Ältere Spielstände ohne Handwaffe: die Startwaffe einmal in den Waffenplatz legen (vorher zeigte die Ich-Sicht ein Gewehr, der Platz im Inventar war leer)
 export function startWeapon(p: Player) {
   if (p.smgStart) return;
   p.smgStart = true; p.gear = p.gear || {};
-  if (!p.gear.waffe) p.gear.waffe = 'waffe_smg';
+  if (!p.gear.waffe) p.gear.waffe = 'waffe_km24';
 }
 export function loadGame(): Player | null {
   try {
@@ -157,8 +161,9 @@ export function loadGame(): Player | null {
     const base = newPlayer(d.name || 'Falke');
     const p: Player = { ...base, ...d, cargo: { ...base.cargo, ...d.cargo }, up: { ...base.up, ...d.up } };
     if (!Array.isArray(p.missions)) p.missions = [];
-    sanitizeInv(p); sanitizeWerk(p);
     startWeapon(p);
+    waffenNote = waffenUmzug(p, !d.muniStart); p.muniStart = true;
+    sanitizeInv(p); sanitizeWerk(p); munOrdnen(p);
     p.fleet = (p.fleet || []).map(r => ({ ...r, cargo: { ...emptyCargo(), ...r.cargo }, up: { ...emptyUp(), ...r.up } }));
     retireShips(p);
     return p;
@@ -168,6 +173,8 @@ export function loadGame(): Player | null {
 // Entfernte Schiffsklassen (data/ships.ts RETIRED): Das Schiff wird zum Startschiff (Milan), der Kaufpreis kommt aufs Konto. Ausbaustufen und Module bleiben,
 // Ladung über dem neuen Frachtraum geht ins Lager der Station (aktives Schiff: Heimatstation). Hinweis für den Funk in retireNote.
 export let retireNote = '';
+/** getauschte Waffen und Munition (munition.ts waffenUmzug) */
+export let waffenNote = '';
 function retireShips(p: Player) {
   const out: string[] = [];
   let refund = 0, moved = false;

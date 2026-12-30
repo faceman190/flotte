@@ -3,7 +3,8 @@ import { ux, view } from '../core/engine';
 import { clamp } from '../core/util';
 import { settings, G } from '../game/state';
 import { weapon } from '../game/dungeon';
-import { GUN, gunWert, gunSync, gunMode, aimK, gunSpread, KILL } from '../game/footgun';
+import { GUN, gunWert, gunSync, gunMode, gunLeer, aimK, gunSpread, KILL } from '../game/footgun';
+import { munZahl, munRest } from '../game/munition';
 import { ZB } from '../game/zielblick';
 import { LYRA_ITEM, LYRA_HALT } from '../game/lyraGuns';
 import { P } from '../game/state';
@@ -130,20 +131,36 @@ export function drawFootRing(hp: number, max: number, hurt = 0) {
   ux.textAlign = 'right';
   ux.font = FONT(500, 12); ux.fillStyle = DIM; ux.fillText(w.name, x, -26);
   // Umriss der Waffe links daneben (die drei Waffen aus dem Lyra-Paket)
-  const ly = LYRA_ITEM[P.gear?.waffe || '']; if (ly) drawIcon('hud_ly_' + (HW[ly] ? LYRA_HALT[ly] : ly), x - 92, -40, 30, 0.8);
+  const ly = LYRA_ITEM[P.gear?.waffe || '']; if (ly) drawIcon('hud_ly_' + LYRA_HALT[ly], x - 112, -21, 28, 0.8);
+  const vor = GUN.mun ? munZahl(GUN.mun) : -1, rest = GUN.mun ? munRest(GUN.mun) : 0, einzeln = GUN.max <= 2;      // einzeln: jede Patrone für sich, kein „Magazin“
   if (GUN.reload > 0) {
     ux.font = FONT(600, 17); ux.fillStyle = AMBER; ux.fillText('Nachladen', x, -9);
     const p = 1 - GUN.reload / GUN.reloadT; ux.fillStyle = TRACK; ux.fillRect(x - 60, -4, 60, 2); ux.fillStyle = AMBER; ux.fillRect(x - 60, -4, 60 * clamp(p, 0, 1), 2);
+  } else if (gunLeer()) {
+    const seit = (performance.now() - GUN.leer) / 1000; ux.globalAlpha = seit < 0.7 ? 0.55 + 0.45 * Math.cos(seit * 27) : 1;
+    ux.font = FONT(600, 17); ux.fillStyle = RED; ux.fillText('Keine Munition', x, -8); ux.globalAlpha = 1;
   } else if (GUN.max) {
     const low = GUN.mag <= Math.ceil(GUN.max * 0.25);
     ux.font = FONT(500, 14); ux.fillStyle = DIM; const tail = ' / ' + GUN.max, sw = ux.measureText(tail).width; ux.fillText(tail, x, -7);
     ux.font = FONT(600, 22); ux.fillStyle = low ? RED : TXT; ux.fillText(String(GUN.mag), x - sw, -7);
     if (w.kind) drawIcon('hud_ly_ammo_' + w.kind, x - sw - ux.measureText(String(GUN.mag)).width - 7, -22, 15, low ? 0.95 : 0.6);
   } else { ux.font = FONT(600, 17); ux.fillStyle = TXT; ux.fillText('Energie', x, -9); }
+  // Vorrat im Rucksack: ein Strich je Magazin (höchstens acht), daneben die Zahl; halbvoll gewechselte Magazine als „+ n Schuss“
+  if (vor >= 0) {
+    const col = vor > 2 ? TXT : vor > 0 ? AMBER : RED, t = String(vor), n = Math.min(8, vor);
+    ux.font = FONT(600, 15); ux.fillStyle = col; ux.fillText(t, x, 14);
+    const x1 = x - ux.measureText(t).width - 5;
+    for (let i = 0; i < Math.max(1, n); i++) {
+      const bx = x1 - 5 - i * 6.5, by = 3;
+      ux.beginPath(); if (einzeln) { ux.moveTo(bx, by + 11); ux.lineTo(bx, by + 4); ux.quadraticCurveTo(bx, by, bx + 2, by - 0.5); ux.quadraticCurveTo(bx + 4, by, bx + 4, by + 4); ux.lineTo(bx + 4, by + 11); } else { ux.moveTo(bx + 1.2, by); ux.lineTo(bx + 5, by); ux.lineTo(bx + 4, by + 11); ux.lineTo(bx, by + 11); }
+      ux.closePath(); if (n) { ux.globalAlpha = 0.9; ux.fill(); } else { ux.globalAlpha = 0.8; ux.strokeStyle = RED; ux.lineWidth = 1; ux.stroke(); }
+    }
+    ux.globalAlpha = 1;
+    if (!vor && rest) { ux.font = FONT(500, 12); ux.fillStyle = AMBER; ux.fillText(`+ ${rest} Schuss`, x1 - 12, 14); }
+  }
   // Granaten: Symbol und Zahl links unter der Waffe
-  { const n = grenadeCount(); if (n > 0) { drawIcon('hud_ly_grenade', x - 122, 12, 22, 0.8); ux.textAlign = 'left'; ux.font = FONT(600, 15); ux.fillStyle = TXT; ux.fillText('× ' + n, x - 118, 30); ux.textAlign = 'right'; } }
-  ux.font = FONT(500, 12); ux.fillStyle = DIM; ux.fillText(gunWert()?.werfer ? '[N] ' + (GUN.werfer ? 'Gewehr' : 'Granatwerfer') : 'Modus', x, 16);
-  ux.font = FONT(600, 15); ux.fillStyle = TXT; ux.fillText(gunMode(w), x, 32);
+  { const n = grenadeCount(); if (n > 0) { drawIcon('hud_ly_grenade', x - 122, 14, 20, 0.8); ux.textAlign = 'left'; ux.font = FONT(600, 15); ux.fillStyle = TXT; ux.fillText('× ' + n, x - 118, 31); ux.textAlign = 'right'; } }
+  ux.font = FONT(500, 13); ux.fillStyle = DIM; ux.fillText(gunWert()?.werfer ? `[N] ${GUN.werfer ? 'Gewehr' : 'Granatwerfer'}` : gunMode(w), x, 32);
   ux.restore();
 }
 

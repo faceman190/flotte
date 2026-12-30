@@ -38,6 +38,8 @@ Die Normalen-Bilder sind nicht übernommen (doppelte Größe; die Verschattung i
 - Solange die Bilder laden, geben die Funktionen `false` zurück, und der alte Effekt erscheint (Lyra-Flipbooks, Leuchtflecken).
 - Vorgeladen mit den Lyra-Bildern beim Anlegen einer Waffe (`warmFlips` → `warmNg`).
 
+Mündungsfeuer und Einschläge der Handwaffen kommen seit Alpha 1.83 aus `schussfx.ts` (`docs/schusseffekte.md`).
+
 | Effekt | Funktion | Wo |
 |---|---|---|
 | Mündungsfeuer: Stern von vorn, Flamme entlang des Laufs, manchmal Schmauch; gedämpft nur kleiner Stern | `ngMuzzle` | Außensicht (`fieldfight.ts`, `dungeon.ts`), Plünderer (`ki/pluenderer.ts`) |

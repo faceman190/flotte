@@ -91,9 +91,7 @@ export function readNetFlags(n: NetAct, s?: string | null) {
 }
 // Linke Hand am Vorderschaft: Anteil der Strecke Griff → Mündung, dann oben (−: darunter) und zur linken Seite, in Metern
 const GRIP: Record<string, [number, number, number]> = {
-  ar39: [0.42, -0.058, 0.05], k12: [0.58, -0.045, 0.03], ig3: [0.55, -0.045, 0.03], ef2: [0.6, -0.045, 0.03], sw: [0.5, -0.045, 0.035],
-  p9: [0.05, -0.07, 0.06],                                     // Pistole: die linke Hand stützt die rechte von unten
-  smg: [0.493, 0.022, -0.072],                                  // SMG: gemessen im Cascadeur-Clip s_aim (soldat_clip_neu.py, grip_left in soldat_tp.json)
+  k12: [0.58, -0.045, 0.03], sw: [0.5, -0.045, 0.035],
 };
 
 const UPPER = /^(spine_02|spine_03|neck_01|head|clavicle_|upperarm_|lowerarm_|hand_|thumb_|index_|middle_|ring_|pinky_)/;

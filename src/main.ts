@@ -14,7 +14,7 @@ import { perfFrameStart, perfFrameEnd, perfHooks } from './core/perf';
 import { onKey, centerMouse, releaseAll, keys, look, steer } from './core/input';
 import { ambience, imKasino, preloadSfx, outside, snd, laserSound, boosterSound, duckMusic, audioDebug, setMusicMode, sfx, sfxHeld, loopVol, powerUp } from './core/audio';
 import { rand, clamp, $ } from './core/util';
-import { P, G, settings, loadSettings, saveSettings, newPlayer, setPlayer, loadGame, saveGame, saveHooks, stats, retireNote, type Player, type PlayerAt, type Tool } from './game/state';
+import { P, G, settings, loadSettings, saveSettings, newPlayer, setPlayer, loadGame, saveGame, saveHooks, stats, retireNote, waffenNote, type Player, type PlayerAt, type Tool } from './game/state';
 import { world, buildSector, stationById, gateTo, updateAsteroids } from './game/world';
 import { initFerrox, updateSpawning, updateEnemies, updateProjectiles, updateStationDefense } from './game/combat';
 import { initTraffic, updateTraffic, initAllies, updateAllies } from './game/npc';
@@ -349,6 +349,7 @@ function startGame(p: Player, fresh: boolean) {
     try { inside = resumeAt(pendingAt); } finally { pendingAt = null; }
     if (!START.on) setTimeout(() => radio('SYSTEM', `Willkommen zurück, ${P.name}.`), 1000);      // sonst steht es im Systemstart
     if (retireNote) setTimeout(() => radio('SYSTEM', retireNote), 5500);
+    if (waffenNote) setTimeout(() => radio('SYSTEM', waffenNote), retireNote ? 14000 : 6500);
     resumePrologue();
   }
   if (!inside) $('hud').classList.remove('hidden');      // in der Station bleibt die Fluganzeige aus (wie nach dem Andocken)

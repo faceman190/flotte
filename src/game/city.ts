@@ -12,7 +12,6 @@ import { SHIPS, type ShipId } from '../data/ships';
 import { makeAvatar, driveAvatar, freeAvatar, type Avatar } from './avatar';
 import { FremdFigur } from './fremdFigur';
 import type { Tracht } from './figur';
-import { viewModelId } from './mineArt';
 import { staffBark } from './barks';
 import { world, type Station } from './world';
 import { IN, hangarDisplay } from './interior';
@@ -272,7 +271,7 @@ export function updateCity(dt: number) {
       // ab 45 m das einfache Netz (ein Viertel der Dreiecke; aus der Entfernung ist der Unterschied nicht zu sehen), mit 5 m Spielraum gegen Flackern
       const d2 = (pl.x - g.x) * (pl.x - g.x) + pl.y * pl.y + (pl.z - g.z) * (pl.z - g.z);
       if (d2 > 50 * 50) g.a.s.lod?.(true); else if (d2 < 45 * 45) g.a.s.lod?.(false);
-      driveAvatar(g.a, dt, { x: g.x, y: 0.18, z: g.z, yaw: g.yaw, pitch: 0, vx: 0, vz: 0, wid: viewModelId(), combat: false, armed: true });
+      driveAvatar(g.a, dt, { x: g.x, y: 0.18, z: g.z, yaw: g.yaw, pitch: 0, vx: 0, vz: 0, wid: 'ka68', combat: false, armed: true });
     }
   }
   // Verkehr: alle 25–45 s ein Schiff, abwechselnd hinein und hinaus

@@ -44,7 +44,8 @@ function huelle(g: THREE.Object3D, s: THREE.Sphere) {
   return b.getBoundingSphere(s);
 }
 
-export const itemHasModel = (id: string) => { const d = gearDef(id); return !!d && (d.kind === 'waffe' || d.kind === 'waffenteil' || !!(d.teil && TEIL_PLATZ[d.teil])); };
+const istWt = (id: string) => id.startsWith('wt_');      // Teile und Magazine haben ein Modell, lose Munition (mun_…) nur ein Bild
+export const itemHasModel = (id: string) => { const d = gearDef(id); return !!d && (d.kind === 'waffe' || istWt(id) || !!(d.teil && TEIL_PLATZ[d.teil])); };
 
 // Zwei Puppen: eine in Ruhehaltung für das Teil allein (dessen Maße gelten in dieser Haltung), eine stehend für die Anprobe
 interface Puppe { root: THREE.Object3D; fig: Figur; mixer: THREE.AnimationMixer | null }
@@ -93,13 +94,13 @@ function draw() {
   _c.set(0, 0, 0);
   for (const k of ['teil', 'probe'] as const) if (pp[k]) pp[k]!.root.visible = false;
   if (gun) gun.visible = false;
-  if (d.kind === 'waffe' || d.kind === 'waffenteil') {
+  if (d.kind === 'waffe' || istWt(cur)) {
     if (gunFor !== cur) {
-      const wt = d.kind === 'waffenteil', ly = wt || LYRA_ITEM[cur], g = wt ? teilModell(cur) : ly ? makeLyraGun(ly as string)?.g : buildHandWeapon(viewModelId(cur))?.g;
+      const wt = istWt(cur), ly = wt || LYRA_ITEM[cur], g = wt ? teilModell(cur) : ly ? makeLyraGun(ly as string)?.g : buildHandWeapon(viewModelId(cur))?.g;
       if (g) { if (gun) gun.removeFromParent(); gun = g; gunFor = cur; pivot.add(g); g.position.set(0, 0, 0); g.rotation.set(ly ? -Math.PI / 2 : 0, 0, 0); pivot.position.set(0, 0, 0); pivot.rotation.set(0, 0, 0); pivot.updateMatrixWorld(true); huelle(g, _s);      // ohne die laufende Drehung messen, sonst sitzt die Mitte daneben
         g.userData.c = _s.center.clone(); g.userData.r = _s.radius; g.userData.ly = !!ly; }
     }
-    if (gun && gunFor === cur) { gun.visible = true; ready = true; _c.copy(gun.userData.c); r = gun.userData.r * (d.kind === 'waffenteil' ? 1 : 0.86); }
+    if (gun && gunFor === cur) { gun.visible = true; ready = true; _c.copy(gun.userData.c); r = gun.userData.r * (istWt(cur) ? 1 : 0.86); }
   } else if (probe) {
     puppe('probe');
     const p = pp.probe;

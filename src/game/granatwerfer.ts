@@ -7,13 +7,13 @@ import { camShake } from './footgun';
 import type { NadeEnv } from './granate';
 
 // =====================================================================================
-// Granatwerfer GW-40 (seit 27.11.2026, aus Epics ShooterGame: Modell, Abschuss, Flug, Explosion, Nachladen; docs/kampfklaenge-granatwerfer.md).
-// Waffe waffe_gw40 beim Ausrüster. Statt eines Strahls fliegt ein Geschoss: schnell, mit leichtem Bogen, und zündet beim ersten Kontakt
+// Granatwerfer unter dem Lauf (Werkbank: Unterlauf, Taste N; Munition mun_40mm). Abschuss, Flug und Explosion aus Epics ShooterGame, docs/kampfklaenge-granatwerfer.md.
+// Statt eines Strahls fliegt ein Geschoss: schnell, mit leichtem Bogen, und zündet beim ersten Kontakt
 // mit Boden, Wand oder Gegner (sonst nach LIFE Sekunden in der Luft). Wirkung im Umkreis R, zur Mitte hin voll; trifft auch den Schützen.
 // Planet: fieldfight.ts, Mine: dungeon.ts. Die Umgebung gibt der Aufrufer mit wie bei der Granate (granate.ts NadeEnv) und dazu
 // hit(x, y, z): steht dort ein Gegner? In der Mine rechnet alles in deren Koordinaten, ox/oy/oz ist der Versatz zur Welt.
 // =====================================================================================
-export const GW = { id: 'waffe_gw40', v: 40, g: 4, r: 4.5, self: 50, life: 4 };
+export const GW = { v: 40, g: 4, r: 4.5, self: 50, life: 4 };
 export interface GwEnv extends NadeEnv { hit?: (x: number, y: number, z: number) => boolean }
 interface Shell { m: THREE.Object3D; p: THREE.Vector3; v: THREE.Vector3; t: number; env: GwEnv; dmg: number; smoke: number }
 const shells: Shell[] = [];

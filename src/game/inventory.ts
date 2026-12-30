@@ -53,8 +53,11 @@ function fits(list: InvItem[], cap: number, id: string, n: number): boolean {
   return room >= n;
 }
 export const canAdd = (id: string, n = 1) => !!gearDef(id) && gearDef(id)!.kind === 'waffenteil' || !!gearDef(id) && fits(P.inv, invCap(), id, n);
+/** Waffe kommt neu dazu: Sie ist voll geladen (P.geladen kennt nur, was man schon hatte) */
+const neueWaffe = (id: string) => { if (P.geladen && P.gear?.waffe !== id && !P.inv.some(i => i.id === id) && !P.locker.some(i => i.id === id)) { delete P.geladen[id]; delete P.geladen[id + '#40']; } };
 export function addItem(id: string, n = 1): number {
   if (!gearDef(id)) return 0;
+  if (gearDef(id)!.kind === 'waffe') neueWaffe(id);
   if (gearDef(id)!.kind === 'waffenteil') { const t = (P.wteile ||= {}); t[id] = Math.min(99, (t[id] || 0) + n); invHooks.changed(); return n; }      // Waffenteile: ins Teilelager der Werkbank, kein Platz im Rucksack
   const m = put(P.inv, invCap(), id, n);
   if (m) invHooks.changed();
@@ -73,6 +76,7 @@ export function dropAt(i: number, n = 9999) { const m = take(P.inv, i, n); if (m
 export function equip(i: number): string {
   const it = P.inv[i], d = it && gearDef(it.id);
   if (!it || !d) return 'Gegenstand fehlt.';
+  if (d.kind === 'magazin') return 'Munition gehört in den Rucksack: Die Waffe lädt sie von dort nach.';
   if (d.kind === 'verbrauch' || d.kind === 'fund' || d.kind === 'waffenteil') return 'Das lässt sich nicht anlegen.';
   if (isShipKind(d.kind)) return equipShip(i);
   const slot: GearSlot = d.kind === 'modul' ? (!P.gear.modul1 ? 'modul1' : !P.gear.modul2 ? 'modul2' : 'modul1') : d.kind as GearSlot;
@@ -160,7 +164,7 @@ export function gearStock(stationId: string, danger: number): string[] {
   return GEAR_IDS.filter(id => {
     const d = gearDef(id)!;
     if (d.shop === undefined) return false;
-    if (d.kind === 'waffenteil') return true;      // Waffenteile führt jeder Ausrüster, so wie die Werkbank daneben
+    if (d.kind === 'waffenteil' || d.kind === 'magazin') return true;      // Waffenteile und Munition führt jeder Ausrüster
     if (d.immer || (stationId === 'bastion' && (SCHAUWAND_BASTION.has(id) || d.linie))) return true;
     if (d.linie) return hashStr(stationId + ':' + id) % 100 < 28;      // andere Läden: eine Auswahl der Rüstungen und Kleider
     if (d.shop === 2 && danger < 3) return false;
@@ -171,15 +175,15 @@ export function gearStock(stationId: string, danger: number): string[] {
 export const gearBuyPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * serviceFactor());
 export const gearSellPrice = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);
 export const canStore = (id: string, n = 1) => !!gearDef(id) && fits(P.locker, LOCKER_SLOTS, id, n);
-/** kaufen; ziel: in den Rucksack oder gleich in den Spind */
-export function buyGear(id: string, ziel: 'rucksack' | 'spind' = 'rucksack'): string {
-  const pr = gearBuyPrice(id);
+/** kaufen; ziel: in den Rucksack oder gleich in den Spind; n: Stück (Munition) */
+export function buyGear(id: string, ziel: 'rucksack' | 'spind' = 'rucksack', n = 1): string {
+  const pr = gearBuyPrice(id) * n;
   if (!gearDef(id)) return 'Gegenstand fehlt.';
   if (P.credits < pr) return 'Zu wenig Credits.';
-  if (ziel === 'spind' && gearDef(id)!.kind !== 'waffenteil') { if (!canStore(id)) return 'Der Spind ist voll.'; P.credits -= pr; put(P.locker, LOCKER_SLOTS, id, 1); invHooks.changed(); return ''; }
+  if (ziel === 'spind' && gearDef(id)!.kind !== 'waffenteil') { if (!canStore(id, n)) return 'Der Spind ist voll.'; P.credits -= pr; if (gearDef(id)!.kind === 'waffe') neueWaffe(id); put(P.locker, LOCKER_SLOTS, id, n); invHooks.changed(); return ''; }
   if (gearDef(id)!.kind === 'waffenteil' && (P.wteile?.[id] || 0) >= 99) return 'Davon liegen schon 99 im Teilelager.';
-  if (!canAdd(id)) return 'Kein Platz im Rucksack.';
-  P.credits -= pr; addItem(id, 1);
+  if (!canAdd(id, n)) return 'Kein Platz im Rucksack.';
+  P.credits -= pr; addItem(id, n);
   return '';
 }
 export function sellGear(i: number, n = 1): number {

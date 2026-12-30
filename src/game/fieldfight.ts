@@ -3,17 +3,20 @@ import { scene, camera, view, ux, overlay } from '../core/engine';
 import { mouse } from '../core/input';
 import { rng, hashStr, clamp } from '../core/util';
 import { sfx, snd, shotSfx, gunShot } from '../core/audio';
-import { ngMuzzle, ngVmFlash } from './ngfx';
-import { tracer as fremdSpur, shotTrail, shotPending, shotFlush, impact, vmShell, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, SHELL_PORT, type ImpStoff } from './footfx';
+import { ngVmFlash } from './ngfx';
+import { baseStrahl, surfaceAt } from './basewalk';
+import { schussStil, SCHUSSBODEN } from './schussfx';
+import { fremdSchuss, shotTrail, shotPending, shotFlush, makeBolt, orientBolt, droneFire, boltHit, droneDeath, updateFootFx, clearFootFx, type ImpStoff } from './footfx';
 import { P, G, saveGame } from './state';
 import { world } from './world';
 import { terrainAt, liquidAt } from './surface';
 import { buildDrone, buildViewModel, viewModelId, poseViewModel, type DroneVis, type ViewModel } from './mineArt';
-import { weapon, shotSound } from './dungeon';
+import { weapon, stilJetzt, shotSound } from './dungeon';
 import { hwFremd, hwSchussName } from './hwTon';
 import { throwGrenade, updateGrenades } from './granate';
 import { fireLauncher, updateLauncher, launcherShot, type GwEnv } from './granatwerfer';
-import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, reloadBild, gunWert } from './footgun';
+import { muniFund } from './munition';
+import { gunReady, gunFired, gunUpdate, GUN, aimK, gunSpread, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, reloadBild, gunWert } from './footgun';
 import { drawFootRing } from '../ui/footHud';
 import { flinch, noteShot } from './avatar';
 import { droneBark } from './barks';
@@ -121,6 +124,8 @@ export const feldKoop = () => ({ mates, client: isClient() });
 onCoop('ffull', m => { if (m.s === P.sector && isFinite(+m.since)) grp.since.set(+m.from, +m.since); });
 const sameField = (m: any) => !!world.surface && m.s === P.sector && sector === P.sector;
 const byId = (id: number) => FIGHT.foes.find(f => f.id === id && id >= 0);
+/** Boden für Funken und Hülsen: Gelände oder die Platte des Außenpostens knapp unter der Höhe y */
+const boden = (x: number, z: number, y: number) => surfaceAt(x, z, y - 1.6);
 // Schüsse der Mitspieler am Boden (seit 2026-12-01; vorher sah man nur die Schussbewegung der Figur): Leuchtspur, Einschlag und Ton bei allen, die
 // auf demselben Planeten zu Fuß oder im Fahrzeug unterwegs sind. Schaden rechnet weiter nur der Schütze (bzw. der Gastgeber über 'fh').
 onCoop('fs', (m: any) => {
@@ -136,14 +141,16 @@ onCoop('fs', (m: any) => {
   }
   const e = m.e as number[]; if (!Array.isArray(e)) return;
   const col = /^#[0-9a-fA-F]{3,8}$/.test(String(m.c)) ? String(m.c) : '#ffd9a0';
+  // wf: Waffe des Schützen, damit sein Schuss hier genauso aussieht wie bei ihm (schussfx.ts)
+  const wf = typeof m.wf === 'string' && /^waffe_[\w~.,:-]{1,120}$/.test(m.wf) ? m.wf : '', S = schussStil(viewModelId(wf), col), kugeln: Parameters<typeof fremdSchuss>[2] = [];
   for (let i = 0; i + 3 < e.length && i < 48; i += 4) {
     const b = new THREE.Vector3(+e[i], +e[i + 1], +e[i + 2]), d = b.clone().sub(a), L = d.length(); if (!(L > 0.5) || L > 200) continue;
     d.divideScalar(L);
-    fremdSpur(a.clone().addScaledVector(d, 0.7), b, col, e.length > 4 ? 0.04 : 0.065);
-    const k = +e[i + 3];
-    if (k === 1) impact(b, d, 'metall'); else if (k === 3) impact(b, d, 'boden', '#a03020', 'fleisch');
-    else if (k === 2) { const st = FELD_EXTRA.stoff(b.x, b.y, b.z); impact(b, d, st === 'metall' ? 'metall' : 'boden', col, st, hitNormal(b, d)); }
+    const k = +e[i + 3], fl = k === 2 ? feldFlaeche(b, d) : null;
+    kugeln.push({ end: b, d, h: k === 1 ? { kind: 'metall' } : k === 3 ? { kind: 'boden', col: '#a03020', stoff: 'fleisch' } : fl ? { kind: fl.st === 'metall' ? 'metall' : 'boden', col, stoff: fl.st, n: fl.n } : null });
   }
+  SCHUSSBODEN.fn = boden;
+  if (kugeln.length) fremdSchuss(S, a.addScaledVector(kugeln[0].d, 0.7), kugeln);
   if (laut > 0.03) {
     const laser = () => sfx('gun', 0.32 * laut, +m.n || 1, () => snd(900, 0.06, 'square', 0.04 * laut, -500));
     if (hwFremd(m.h, laut)) { /* neue Waffen: eigener Schuss */ }
@@ -201,7 +208,7 @@ function hurt(d: number) {
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _d2 = new THREE.Vector3();
 // Was trifft ein Strahl von o in Richtung d bis zur Entfernung max? Gelände (step: Schrittweite, die Stelle danach durch Halbieren genau),
 // Deckungen und Gegner der Plünderer (FELD_EXTRA), Drohnen (Kugel 0,62 m).
-interface Hit { t: number; foe: Foe | null; ex: { t: number; treffer: (d: number) => void } | null; wall: boolean }
+interface Hit { t: number; foe: Foe | null; ex: { t: number; treffer: (d: number) => void } | null; wall: boolean; n?: THREE.Vector3 }      // n: Fläche am Außenposten (Metall)
 function strahl(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, step = 0.5): Hit {
   let tw = max, wall = false;
   for (let t = step; t < max; t += step) {
@@ -213,6 +220,7 @@ function strahl(ox: number, oy: number, oz: number, dx: number, dy: number, dz: 
   }
   const t2 = FELD_EXTRA.wand(ox, oy, oz, dx, dy, dz, tw);              // Hindernisse weiterer Gegner (Deckungen der Plünderer)
   if (t2 < tw) { tw = t2; wall = true; }
+  const bs = baseStrahl(ox, oy, oz, dx, dy, dz, tw), n = bs ? new THREE.Vector3(...bs.n) : undefined; if (bs) { tw = bs.t; wall = true; }      // Landeplatte, Wände und Dächer des Außenpostens (seit 30.12.2026; vorher flogen Kugeln hindurch)
   let best: Foe | null = null, bt = tw;
   for (const f of FIGHT.foes) {
     if (f.dead) continue;
@@ -223,7 +231,7 @@ function strahl(ox: number, oy: number, oz: number, dx: number, dy: number, dz: 
   }
   const ex = FELD_EXTRA.ziel(ox, oy, oz, dx, dy, dz, bt);
   if (ex) return { t: ex.t, foe: null, ex, wall: false };
-  return { t: bt, foe: best, ex: null, wall: wall && !best };
+  return { t: bt, foe: best, ex: null, wall: wall && !best, n };
 }
 /** in jedem Bild vor dem Schießen: Zielstrahl durch das Fadenkreuz und Zielpunkt für die Haltung der Figur (footgun.ts ZIEL) */
 function zielen(dt: number, me: { x: number; y: number; z: number; yaw: number; pitch: number; eye: number; tp: boolean }) {
@@ -262,17 +270,18 @@ function shoot() {
       }
     }
     const bt = h.t, best = h.foe, end = new THREE.Vector3(ax + d.x * bt, ay + d.y * bt, az + d.z * bt);
-    if (h.ex) { h.ex.treffer(w.dmg * gunFalloff(bt)); impact(end, d, 'boden', '#a03020', 'fleisch'); }
-    else if (best && best.id >= 0 && isClient()) { best.hit = 0.12; coopSend('fh', { s: P.sector, i: best.id, d: w.dmg }); impact(end, d, 'metall'); }
+    let tr: Parameters<typeof shotTrail>[2] = null;
+    if (h.ex) { h.ex.treffer(w.dmg); tr = { kind: 'boden', col: '#a03020', stoff: 'fleisch' }; }
+    else if (best && best.id >= 0 && isClient()) { best.hit = 0.12; coopSend('fh', { s: P.sector, i: best.id, d: w.dmg }); tr = { kind: 'metall' }; }
     else if (best) {
-      if (!best.alert) droneBark('alarm', Math.hypot(best.x - E.x, best.z - E.z)); best.hp -= w.dmg * gunFalloff(bt); best.hit = 0.12; best.alert = true; impact(end, d, 'metall'); G.hitMark = 0.12;
+      if (!best.alert) droneBark('alarm', Math.hypot(best.x - E.x, best.z - E.z)); best.hp -= w.dmg; best.hit = 0.12; best.alert = true; tr = { kind: 'metall' }; G.hitMark = 0.12;
       if (best.hp <= 0) kill(best, coopNet.id);
-    } else if (h.wall) { const st = FELD_EXTRA.stoff(end.x, end.y, end.z); impact(end, d, st === 'metall' ? 'metall' : 'boden', w.col, st, hitNormal(end, d)); }
-    shotTrail(end, w.col, w.n > 1 ? 0.04 : 0.065);                    // Leuchtspur je Kugel: beginnt an der Mündung des Bildes (fieldShotFx)
+    } else if (h.wall) { const st = h.n ? 'metall' : FELD_EXTRA.stoff(end.x, end.y, end.z); tr = { kind: st === 'metall' ? 'metall' : 'boden', col: w.col, stoff: st, n: h.n || hitNormal(end, d) }; }
+    shotTrail(end, d, tr);                    // Spur und Einschlag je Kugel: beginnen an der Mündung des Bildes (fieldShotFx)
     SHOT.end.copy(end); SHOT.n++;
     netz.push(...pack(end.x, end.y, end.z), h.ex ? 3 : best ? 1 : h.wall ? 2 : 0);
   }
-  coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd, h: hwSchussName(P.gear?.waffe || '') });      // kein Feld k oder t: Die tragen die Art der Meldung
+  coopSend('fs', { s: P.sector, a: pack(E.x, E.y - 0.12, E.z), e: netz, c: w.col, wk: w.kind || '', x: w.sfx || '', n: w.snd, h: hwSchussName(P.gear?.waffe || ''), wf: P.gear?.waffe || '' });      // kein Feld k oder t: Die tragen die Art der Meldung
   FELD_EXTRA.laerm(E.x, E.y, E.z, 70 * (gunWert()?.laerm ?? 1));
 }
 /** nur für Prüfskripte: Endpunkt der letzten Kugel und Mündung, von der ihre Leuchtspur ausging */
@@ -282,13 +291,19 @@ export const SHOT = { end: new THREE.Vector3(), a: new THREE.Vector3(), n: 0 };
  * mz: Mündung der eigenen Figur (Außensicht und Ich-Sicht mit Körper), sonst die des Waffenmodells im Bild.
  */
 let flashDue = false;
-export function fieldShotFx(mz: THREE.Vector3 | null) {
+export function fieldShotFx(muendung: () => THREE.Vector3 | null) {
   if (!shotPending() && !flashDue) return;
   flashDue = false;
   camera.updateMatrixWorld();
-  const w = weapon(), a = mz || (vm ? camera.localToWorld(_w.copy(vm.muzzle).applyEuler(vm.gun.rotation).add(vm.gun.position)) : camera.localToWorld(_w.set(0.12, -0.15, -0.5)));
-  if (mz && !ngMuzzle(mz, ZIEL.d, 1, !!w.sfx)) flash(mz.x, mz.y, mz.z, '#ffd9a0', w.sfx ? 0.18 : 0.38, 0.05);   // Figur: Mündungsfeuer (SMG gedämpft)
-  SHOT.a.copy(a); shotFlush(a);
+  const mz = muendung(), muz = () => { const p = muendung(); return p && { p, d: ZIEL.d }; }, a = mz || (vm ? camera.localToWorld(_w.copy(vm.muzzle).applyEuler(vm.gun.rotation).add(vm.gun.position)) : camera.localToWorld(_w.set(0.12, -0.15, -0.5)));
+  if (weapon().gw) a.y -= 0.07;
+  SCHUSSBODEN.fn = boden;
+  SHOT.a.copy(a); shotFlush(a, ZIEL.d, stilJetzt(), !ZIEL.tp, aimK(), muz);
+}
+/** Material und Fläche an einer Einschlagstelle, die ein anderer gemeldet hat (Mitspieler, Plünderer) */
+export function feldFlaeche(p: THREE.Vector3, d: THREE.Vector3): { st: ImpStoff; n: THREE.Vector3 } {
+  const b = baseStrahl(p.x - d.x * 0.4, p.y - d.y * 0.4, p.z - d.z * 0.4, d.x, d.y, d.z, 0.8);
+  return b ? { st: 'metall', n: new THREE.Vector3(...b.n) } : { st: FELD_EXTRA.stoff(p.x, p.y, p.z), n: hitNormal(p, d) };
 }
 // Flächennormale am Einschlag für das Einschussloch: am Gelände aus dessen Steigung, sonst (Deckung, Container) eine senkrechte Wand
 // gegen die Schussrichtung. Hebt p auf die Geländeoberfläche, falls es darunter liegt.
@@ -329,6 +344,7 @@ function kill(f: Foe, by = coopNet.id) {
   const cr = Math.round((40 + Math.random() * 50) * (1 + 0.4 * (danger() - 1)));
   P.credits += cr; P.earned += cr; P.kills = (P.kills || 0) + 1;
   say(`Drohne zerstört · +${cr} Credits`, '#ffb347');
+  { const m = muniFund(0.3); if (m) say(`Munition: ${m}`, '#cfd6e3'); }
   if (Math.random() < 0.15) {
     const pool = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && !['sw_lanze', 'sy_orakel', 'waffe_splitter', 'helm_kristall'].includes(id); }));
     const id = pool[Math.floor(Math.random() * pool.length)];
@@ -444,12 +460,10 @@ export function fieldViewModel(show: boolean, bob: number, walked: number) {
   vm.cam.aspect = view.W / view.H; vm.cam.updateProjectionMatrix();
   poseViewModel(vm, { walked, bob, kick: FIGHT.kick, reload: reloadBild(), ads: aimK(), shots: FIGHT.shots });   // mineArt.ts
   vm.gun.visible = FIGHT.down <= 0 && !GUN.weg;
-  const sup = vm.id === 'smg', f = FIGHT.flash > 0 && (!sup || FIGHT.shots % 3 === 0); vm.flash.visible = f; vm.flashLight.intensity = f ? (sup ? 0.12 : 2.6) : 0;   // SMG mit Schalldämpfer: kleines Mündungsfeuer
-  if (f) { ngVmFlash(vm.flash); (vm.flash.material as THREE.SpriteMaterial).rotation = Math.random() * 6.28; vm.flash.scale.setScalar(sup ? 0.03 + Math.random() * 0.02 : 0.11 + Math.random() * 0.08); }
-  if (FIGHT.shots !== vmShots) { vmShots = FIGHT.shots; const port = SHELL_PORT[vm.id]; if (port) vmShell(vm.scene, vm.gun, port); }   // Hülse fliegt rechts heraus
+  const f = FIGHT.flash > 0; vm.flash.visible = f; vm.flashLight.intensity = f ? 2.6 : 0;
+  if (f) { ngVmFlash(vm.flash); const m = vm.flash.material as THREE.SpriteMaterial, S = stilJetzt(); m.rotation = Math.random() * 6.28; m.color.copy(S.licht); vm.flashLight.color.copy(S.licht); vm.flash.scale.setScalar(0.11 + Math.random() * 0.08); }
   return vm;
 }
-let vmShots = 0;
 export function hideFieldViewModel() { if (vm && overlay.scene === vm.scene) { overlay.scene = null; overlay.camera = null; } }
 export const fieldVM = () => vm;   // für Tests (Lage der Waffe einstellen)
 

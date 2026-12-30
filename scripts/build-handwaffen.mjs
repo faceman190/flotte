@@ -28,7 +28,7 @@ const liste = (dir, re) => fs.existsSync(path.join(SRC, dir)) ? fs.readdirSync(p
 if (!nurBilder) for (const [n, b] of liste('glb/lazy', /^(Kolbrueck|Voltmark|Holtbrand)_.*\.glb$/)) { const p = await packLazy(b, lazyOpts(n)); put('lazy/' + n, 'glb', p, 'lazy', 'Modelle'); console.log(`${n}: ${(p.length / 1048576).toFixed(2)} MB`); }
 if (!nurBilder) for (const [n, b] of liste('lazy', /\.webp$/)) put('lazy/' + n, 'webp', b, 'lazy', 'Farben');
 for (const [n, b] of liste('tex-world', /^aus_(k[pmafsge]|v[lmafsgb]|h[rmuflg])\d+(_\w+)?\.png$/)) if (n !== 'aus_kg30') put('tex/' + n, 'webp', await sharp(b).webp({ quality: 90, effort: 5 }).toBuffer(), 'world', 'Bilder');
-for (const [n, b] of liste('tex-world', /^wt_\w+\.png$/)) put('tex/' + n, 'webp', await sharp(b).webp({ quality: 88, effort: 5 }).toBuffer(), 'world', 'Waffenteile');
+for (const [n, b] of liste('tex-world', /^(wt|mun)_\w+\.png$/)) put('tex/' + n, 'webp', await sharp(b).webp({ quality: 88, effort: 5 }).toBuffer(), 'world', 'Waffenteile');
 const packs = {};
 for (const f of Object.values(m.files)) { const p = (packs[f.pack] = packs[f.pack] || { files: 0, size: 0 }); p.files++; p.size += f.size; }
 m.packs = packs; m.v = hash(Buffer.from(JSON.stringify(m.files)));

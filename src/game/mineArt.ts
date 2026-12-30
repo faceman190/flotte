@@ -14,7 +14,6 @@ import { applyKit } from '../models/kit';
 //                   korb, wagen, kiste(+_deckel), tresorkiste(+_deckel), sanikiste(+_deckel), portal, deko
 //  Mine_Drohne.glb  Wachdrohne mit Animationen (idle, attack, …), Quelle MilitaryDroneCG
 //  Mine_Waffe.glb   Karabiner K-12 für die Ich-Sicht (asset-src/neu/mine/waffe_build.py), Bilder tex/waffe_col/_nrm/_orm
-//  Mine_W_ar39.glb  Sturmgewehr AR-39, die Standardwaffe (Tripo-Modell des Nutzers, aufbereitet in asset-src/neu/mine/ar39/AR39.blend), Bilder tex/waffe_ar39_*
 // Achsen: Blender (x, y, z) → Spiel (x, z, −y). Module zeigen mit der Vorderseite nach +Z, Gänge laufen entlang X.
 // =====================================================================================
 
@@ -122,24 +121,14 @@ export interface ViewModel {
 // muzzle: Mündung im Spiel-Raum (Blender x, z, −y); pos: Lage vor der Kamera (rechts, unten, vorn).
 interface WDef { tpl: string; body: string; glas: string; absehen: string; licht: string; tex: string; muzzle: [number, number, number]; pos: [number, number, number]; col: number; env?: number; tone?: number; plain?: number; raw?: boolean; glasEnv?: number }   // plain: Farbe, solange die Texturen fehlen; raw: siehe soldierWeapon   // env: Spiegelung der Umgebung (viel Metall → weniger); tone: Farbe abdunkeln (heller Lack überstrahlt sonst)
 const WDEFS: Record<string, WDef> = {
-  // AR-39: ein Netz ohne eigene Glas- und Leuchtteile (die drei Knoten fehlen und werden übersprungen). Der Lauf liegt 10,75 cm über dem Nullpunkt,
-  // weil der Nullpunkt wie bei den anderen Waffen am Griff sitzt und das Gehäuse hoch baut. Lage tiefer und weiter rechts, sonst verdeckt das Visier das Bild.
-  ar39: { tpl: 'Mine_W_ar39', body: 'ar39', glas: 'ar39_glas', absehen: 'ar39_absehen', licht: 'ar39_licht', tex: 'waffe_ar39', muzzle: [0, 0.1075, -0.4408], pos: [0.17, -0.34, -0.40], col: 0xfff2dc, env: 0.16, tone: 0.72 },
   k12: { tpl: 'Mine_Waffe', body: 'waffe', glas: 'glas', absehen: 'absehen', licht: 'lampenglas', tex: 'waffe', muzzle: [0, 0.04, -0.5585], pos: [0.118, -0.178, -0.30], col: 0xfff2dc },
-  ig3: { tpl: 'Mine_W_ig3', body: 'ig3', glas: 'ig3_glas', absehen: 'ig3_absehen', licht: 'ig3_licht', tex: 'waffe_ig3', muzzle: [0, 0.046, -0.724], pos: [0.128, -0.228, -0.42], col: 0x8fd0ff },
-  ef2: { tpl: 'Mine_W_ef2', body: 'ef2', glas: 'ef2_glas', absehen: 'ef2_absehen', licht: 'ef2_licht', tex: 'waffe_ef2', muzzle: [0, 0.046, -0.330], pos: [0.112, -0.168, -0.29], col: 0x6fc2ff, env: 0.07 },
-  p9: { tpl: 'Mine_W_p9', body: 'p9', glas: 'p9_glas', absehen: 'p9_absehen', licht: 'p9_licht', tex: 'waffe_p9', muzzle: [0, 0.030, -0.112], pos: [0.12, -0.13, -0.36], col: 0xffe2b0 },   // seit Alpha 1.55 weiter weg (vorher zu groß und zu nah)
-  // SMG des Spielers (asset-src/neu/soldier/smg_glb.py, Nullpunkt am Griff wie die anderen). Texturen fehlen noch: bis dahin schlichtes Grau (plain).
-  smg: { tpl: 'Mine_W_smg', body: 'smg', glas: 'smg_glas', absehen: 'smg_absehen', licht: 'smg_licht', tex: 'waffe_smg', muzzle: [0, 0.0616, -0.5068], pos: [0.12, -0.235, -0.40], col: 0xfff2dc, plain: 0x2c2f33, raw: true, glasEnv: 0.2 },
   sw: { tpl: 'Mine_W_sw', body: 'sw', glas: 'sw_glas', absehen: 'sw_absehen', licht: 'sw_licht', tex: 'waffe_sw', muzzle: [0, 0.038, -0.232], pos: [0.12, -0.10, -0.34], col: 0xc070ff, env: 0.12 },   // seit Alpha 1.55 höher (lag fast ganz unter dem Bildrand)
 };
-// Welches Modell zur angelegten Waffe gehört. Standard ist das AR-39 (Gewehr der Flotte, auch ohne angelegte Waffe und für Wachen);
-// fehlt eine Datei, nimmt das Spiel den K-12.
+// Welches Modell zur angelegten Waffe gehört. Ohne Waffe und wenn eine Datei fehlt: der K-12 (Schneidbrenner).
 export function viewModelId(gear?: string) {
   if (gear?.includes('~')) gearDef(gear);      // an der Werkbank umgebaut: in die Waffentabellen eintragen
   const ly = LYRA_ITEM[gear || '']; if (ly) return LYRA_VM[ly];      // Waffen aus dem Lyra-Paket: eigene Modelle (lyraGuns.ts)
-  const id = gear === 'waffe_impuls' ? 'ig3' : gear === 'waffe_flinte' ? 'ef2' : gear === 'waffe_pistole' ? 'p9' : gear === 'waffe_splitter' ? 'sw' : gear === 'waffe_smg' ? 'smg' : 'ar39';
-  return stationTemplate(WDEFS[id].tpl) ? id : 'k12';
+  return gear === 'waffe_splitter' && stationTemplate(WDEFS.sw.tpl) ? 'sw' : 'k12';
 }
 // Material einer Waffe: die Bilder waffe_<id>_col/_nrm/_orm; fehlen sie (plain), Metall in einer schlichten Farbe
 function wMat(W: WDef) {

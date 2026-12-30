@@ -29,14 +29,13 @@ const tmp = fs.mkdtempSync(path.join(process.env.TEMP || '/tmp', 'itembild-'));
 
 // Waffen des Spiels (src/game/mineArt.ts WDEFS): Knoten für Glas und Lampe, das Absehen fällt weg. plain: ohne eigene Bilder (linear)
 const WAFFEN = [
-  { id: 'ar39', ton: 0.72 }, { id: 'p9' }, { id: 'ef2' }, { id: 'ig3' }, { id: 'sw' },
-  { id: 'smg', plain: [0.075, 0.08, 0.09] },
+  { id: 'sw' },      // die alten Waffen ohne Hersteller liegen seit 30.12.2026 in asset-src/alt/waffen
 ];
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const jobs = [];
 for (const n of fs.readdirSync(LAZY).filter(x => /^Teil_.*\.glb$/.test(x))) jobs.push({ name: 'aus_' + n.slice(5, -4), file: path.join(LAZY, n), art: 'teil', paar: /^Teil_(pa|lr|og)\w+_(handschuh|stiefel)\./.test(n), hinten: /^Teil_(rs|lg|tr)\d|^Teil_(pa|lr)\w+_rucksack/.test(n) });
-for (const [name, file, art] of [['aus_kg30', 'LyraGewehr', 'lyra'], ['aus_sp12', 'LyraPistole', 'lyra'], ['aus_tf8', 'LyraFlinte', 'lyra'], ['aus_granate', 'LyraGranate', 'granate']]) jobs.push({ name, file: path.join(LAZY, file + '.glb'), art });
+for (const [name, file, art] of [['aus_granate', 'LyraGranate', 'granate']]) jobs.push({ name, file: path.join(LAZY, file + '.glb'), art });
 for (const w of WAFFEN) {
   const f = m.files['station/Mine_W_' + w.id]; if (!f) { console.warn('Modell fehlt: Mine_W_' + w.id); continue; }
   // die gepackte Datei entpacken (Blender liest keine Meshopt-Verdichtung)

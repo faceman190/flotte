@@ -1,3 +1,4 @@
+import { muniFund } from './munition';
 import * as THREE from 'three';
 import { KEEP } from './keep';
 import { onCoop, coopSend } from './coop';
@@ -141,7 +142,7 @@ export function openCrate(c: Crate, shared = false) {
   if (!canAdd(id)) say('Ein Mitspieler hat eine Kiste geöffnet – dein Rucksack ist voll, dein Anteil verfällt.', '#ff6b5b');
   else {
     const cr = Math.round((c.big ? 450 : 50) * (wreck ? 1.4 : 1) * (0.7 + R.next() * 0.6));
-    addItem(id, 1); P.credits += cr; P.earned += cr;
+    addItem(id, 1); P.credits += cr; P.earned += cr; { const m = muniFund(c.big ? 1 : 0.35); if (m) say(`Munition: ${m}`, '#cfd6e3'); }
     say(`${shared ? 'Geteilte Beute: ' : ''}${d.n} (${RARITY[d.rar].n})`, TIERC[Math.min(3, d.rar)]); say(`+${cr} Credits`, '#ffb347');
     if (legend) { (P.legends = P.legends || []).push(id); radio('SYSTEM', `Legendärer Fund im ${S.wrecks[0].name}: ${d.n}. Dieses Stück gibt es nur einmal.`); }
     if (c.big && R.next() < 0.5) { const f = R.next() < 0.5 ? 'fund_relikt' : 'fund_datenkern'; if (addItem(f, 1)) say(gearDef(f)!.n, TIERC[Math.min(3, gearDef(f)!.rar)]); }

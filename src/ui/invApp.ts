@@ -5,6 +5,9 @@ import { SHIPS } from '../data/ships';
 import { shipSlotKind, GEAR_SLOTS, SLOT_N, SHIP_SLOTS, SHIP_SLOT_N, KIND_N, RARITY, STAT_N, STAT_IDS, PILOT_STATS, SHIP_STATS, HANDEL_MAX, gearDef, isShipKind, type GearSlot, type ShipSlot, type GearDef, type StatId } from '../data/gear';
 import { invCap, gearStat, shipStat, equip, equipShipAt, unequip, unequipShip, useItem, dropAt, gearSellPrice } from '../game/inventory';
 import { gearIcon } from './icons';
+import { HW } from '../data/handwaffen';
+import { MUN_INFO, muniFuer } from '../data/munition';
+import { geladen, munZahl } from '../game/munition';
 import { BOLTS, type BoltId } from '../game/bolts';
 import { openGarderobe, garderobeHere } from './lookUi';
 
@@ -31,6 +34,13 @@ export function statRows(d: GearDef, cmp?: GearDef) {
 }
 export const statLine = (d: GearDef) => [...STAT_IDS.filter(k => d.st?.[k]).map(k => `${STAT_N[k].n} ${statText(k, d.st![k]!)}`), ...(d.bolt && BOLTS[d.bolt as BoltId] ? [`Geschoss: ${BOLTS[d.bolt as BoltId].n}`] : [])].join(' · ');
 
+/** Magazin: wozu es passt; Waffe: was sie geladen hat und wie viel Vorrat dabei ist */
+function munZeilen(id: string): string {
+  const I = MUN_INFO[id]; if (I) return `<div class="row"><span>Inhalt</span><b>${I.schuss} Schuss</b></div><div class="row"><span>Passt zu</span><b>${I.waffen.map(w => HW[w].name).join(', ')}</b></div>`;
+  const m = muniFuer(id); if (!m) return '';
+  const max = HW[id.slice(6)].mag, n = munZahl(m);
+  return `<div class="row"><span>Geladen</span><b>${geladen(id, max)} / ${max}</b></div><div class="row"><span>${esc(gearDef(m)!.n)}</span><b class="${n ? '' : 'bad'}">${n} im Rucksack</b></div>`;
+}
 export function invApp(): string {
   const cap = invCap();
   if (sel?.w === 'i' && !P.inv[+sel.k]) sel = null;
@@ -59,16 +69,16 @@ export function invApp(): string {
   let info = '<p class="hint">Wähle einen Gegenstand im Rucksack oder an deiner Ausrüstung.</p>';
   if (sel) {
     const inInv = sel.w === 'i', it = inInv ? P.inv[+sel.k] : null, id = inInv ? it!.id : equippedId(sel)!, d = gearDef(id)!;
-    const wear = d.kind !== 'verbrauch' && d.kind !== 'fund', ship = isShipKind(d.kind);
+    const wear = d.kind !== 'verbrauch' && d.kind !== 'fund' && d.kind !== 'magazin', ship = isShipKind(d.kind);
     // Vergleich mit dem, was auf dem passenden Platz liegt (bei Modulen: mit Modul 1, wenn beide Plätze belegt sind)
     const cmpId = !inInv || !wear ? '' : ship
       ? (d.kind === 'schiffssystem' ? (P.shipGear.system1 && P.shipGear.system2 ? P.shipGear.system1 : '') : P.shipGear[d.kind === 'schiffswaffe' ? 'waffe' : d.kind === 'schiffsabwehr' ? 'abwehr' : 'antrieb'])
       : d.kind === 'modul' ? (P.gear.modul1 && P.gear.modul2 ? P.gear.modul1 : '') : P.gear[d.kind as GearSlot];
     const cmp = cmpId ? gearDef(cmpId) : undefined;
     info = `<div class="ihead" style="--rc:${RARITY[d.rar].c}">${gearIcon(id, 84)}<div><div class="iname">${esc(d.n)}</div><div class="isub">${KIND_N[d.kind]} · ${RARITY[d.rar].n}${it && it.n > 1 ? ` · ${it.n} Stück` : ''}</div></div></div>
-      <p style="margin:10px 0">${esc(d.desc)}</p>${statRows(d, cmp)}
+      <p style="margin:10px 0">${esc(d.desc)}</p>${munZeilen(id)}${statRows(d, cmp)}
       ${cmp ? `<div class="hint" style="margin-top:4px">Verglichen mit: ${esc(cmp.n)}</div>` : ''}
-      ${d.st?.schutz || d.st?.schaden ? '<div class="hint" style="margin-top:6px">Schutz und Schaden zählen in Kämpfen zu Fuß. Die kommen mit den Dungeons.</div>' : ''}
+      ${d.st?.schutz || d.st?.schaden ? '<div class="hint" style="margin-top:6px">Schutz und Schaden zählen in Kämpfen zu Fuß.</div>' : ''}
       <div class="row" style="margin-top:10px"><span>Verkaufswert</span><b class="amb">${fmtN(gearSellPrice(id))} Cr</b></div>
       <div class="btnRow" style="justify-content:flex-start;margin-top:12px">
         ${inInv && wear ? `<button class="pri" data-a="inv:equip">${ship ? `Einbauen (${esc(P.shipName)})` : 'Anlegen'}</button>` : ''}

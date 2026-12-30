@@ -96,8 +96,7 @@ type Kind = 'rifle' | 'pistol' | 'shotgun';
 export type MannyKind = Kind;
 // griff: Mitte der Handfläche x, Unterkante des Vorderschafts z, halbe Breite (m im Rahmen des Waffenknochens; Haltung: manny/ForeGrip.js)
 const HOLD: Record<string, { kind: Kind; griff?: number[] }> = {
-  ar39: { kind: 'rifle', griff: [0.235, 0.02, 0.026] }, k12: { kind: 'rifle', griff: [0.25, 0.04, 0.024] }, ig3: { kind: 'rifle', griff: [0.27, 0.053, 0.023] },
-  smg: { kind: 'rifle', griff: [0.235, 0.056, 0.024] }, ef2: { kind: 'shotgun', griff: [0.215, 0.066, 0.02] }, p9: { kind: 'pistol' }, sw: { kind: 'pistol' },
+  k12: { kind: 'rifle', griff: [0.25, 0.04, 0.024] }, sw: { kind: 'pistol' },
 };
 const BORE: Record<Kind, number> = { rifle: 0.0893, pistol: 0.0837, shotgun: 0.0995 };      // Höhe der Mündung über dem Waffenknochen (lyra.json, sockets.Muzzle)
 // Lyras Waffen (lyraGuns.ts): Modell im Rahmen des Waffenknochens, mit eigenen Clips für Verschluss und Magazin. Eine Kopie je Art für die Hand der Figur.

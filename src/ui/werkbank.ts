@@ -127,7 +127,7 @@ function rechts() {
         const t = T[i], s = kopie(W.neu); s.teile[p] = i; const g = wbPasst(s, p, i), id = t ? 'wt_' + t.id : '', da = t ? teilZahl(id) : 0, drin = W.alt.teile[p] === i, an = W.neu.teile[p] === i, sp = t && !da && !drin && W.kauf ? teilSperre(id) : null;
         return `<button class="wkT${an ? ' on' : ''}${g ? ' nein' : ''}" data-a="teil" data-k="${i}" data-v="t${i}" ${g ? 'disabled' : ''} style="--rc:${t ? RARITY[t.rar].c : '#5a6872'}">
           <span class="wkP" data-bild="${id}">${t ? gearIcon(id, 74) : ''}</span><span class="wkI"><b>${t ? esc(t.n) : fest || 'Ohne'}</b><small>${t ? esc(t.desc) : fest ? 'Die eingebaute Visierung der Waffe.' : 'Steckplatz frei lassen.'}</small>${g ? `<small class="dn">${esc(g)}</small>` : `<span class="wkM">${an ? (drin ? '' : '<em class="hi">Vorgemerkt</em>') : marken(s)}</span>${sp ? `<small class="dn">🔒 ${esc(sp)}</small>` : ''}`}</span>
-          <span class="wkC">${drin ? '<b class="up">Angebaut</b>' : !t ? '' : da ? `<b class="up">${da} im Lager</b>` : `<b>${fmtN(teilPreis(id))}</b><small>Cr</small>`}</span></button>${t && da && !drin && W.kauf ? `<button class="wkV" data-a="verkauf" data-k="${id}">Eins verkaufen · ${fmtN(teilErloes(id))} Cr</button>` : ''}`;
+          <span class="wkC">${drin ? '<b class="up">Angebaut</b>' : !t ? '' : da ? `<b class="up">${da} im ${p === 'magazin' ? 'Rucksack' : 'Lager'}</b>` : `<b>${fmtN(teilPreis(id))}</b><small>Cr</small>`}</span></button>${t && da && !drin && W.kauf ? `<button class="wkV" data-a="verkauf" data-k="${id}">Eins verkaufen · ${fmtN(teilErloes(id))} Cr</button>` : ''}`;
       }).join('');
     }
   } else if (!wbLackierbar(W.neu.waffe)) {

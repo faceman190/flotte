@@ -163,6 +163,26 @@ export function surfaceAt(x: number, z: number, fy: number) {
   for (const t of b) { const d = hitTri(t, x, top, z, 0, -1, 0); if (d >= 0 && d < 40) best = Math.max(best, top - d); }
   return Math.max(g, best);
 }
+// Strahl gegen das Modell des Außenpostens (Kugeln der Handwaffen, fieldfight.ts): erste getroffene Fläche bis max und ihre Normale, sonst null
+let marke = 0, gesehen = new Uint32Array(0);
+export function baseStrahl(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): { t: number; n: [number, number, number] } | null {
+  if (!world.stations[0] || !(nearBase(ox, oz) || nearBase(ox + dx * max, oz + dz * max) || nearBase(ox + dx * max / 2, oz + dz * max / 2))) return null;
+  ensureGrid(world.stations[0]);
+  if (gesehen.length < TRI.length / 9) gesehen = new Uint32Array(Math.ceil(TRI.length / 9));
+  marke++; let best = max, bt = -1; const h = Math.hypot(dx, dz), schritt = CELL * 0.5 / Math.max(h, 0.02);
+  for (let s = 0; s <= best + schritt; s += schritt) {
+    const cx = (ox + dx * s) / CELL, cz = (oz + dz * s) / CELL, x0 = Math.floor(cx), z0 = Math.floor(cz);
+    // auch die Nachbarzelle, an deren Rand der Strahl gerade vorbeiläuft (schräge Schritte überspringen sonst Ecken)
+    for (const [ix, iz] of [[x0, z0], [cx - x0 < 0.5 ? x0 - 1 : x0 + 1, z0], [x0, cz - z0 < 0.5 ? z0 - 1 : z0 + 1]]) {
+      const b = GRID.get(ck(ix, iz)); if (!b) continue;
+      for (const t of b) { if (gesehen[t] === marke) continue; gesehen[t] = marke; const d = hitTri(t, ox, oy, oz, dx, dy, dz); if (d > 0.02 && d < best) { best = d; bt = t; } }
+    }
+  }
+  if (bt < 0) return null;
+  const o = bt * 9, ax = TRI[o + 3] - TRI[o], ay = TRI[o + 4] - TRI[o + 1], az = TRI[o + 5] - TRI[o + 2], bx = TRI[o + 6] - TRI[o], by = TRI[o + 7] - TRI[o + 1], bz = TRI[o + 8] - TRI[o + 2];
+  let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1, v = nx * dx + ny * dy + nz * dz > 0 ? -1 : 1;
+  return { t: best, n: [nx / l * v, ny / l * v, nz / l * v] };
+}
 // Wand zwischen zwei Punkten (über Stufenhöhe: Niedrigeres bis 1,7 m wird erstiegen)?
 export function wallBetween(ox: number, oz: number, nx: number, nz: number, fy: number) {
   if (!nearBase(nx, nz)) return false;

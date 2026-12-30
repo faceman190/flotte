@@ -224,7 +224,7 @@ export function updateFoot(dt: number) {
   }, !FOOT.act);
   const lk = lehnKopf(FOOT.yaw);
   // eigene Figur
-  aimUpdate(dt, FIGHT.down <= 0, { still: Math.hypot(FOOT.vx, FOOT.vz) < 0.4, crouch: STANCE.crouch, air: FOOT.jy > 0.05 });
+  aimUpdate(dt, FIGHT.down <= 0);
   // Kampf: Schießen (Klick), Drohnen, Geschosse. Vor der Figur: Der Schuss dieses Bildes hebt die Waffe schon in diesem Bild, und der
   // Zielpunkt (footgun.ts ZIEL), auf den die Figur den Lauf richtet, ist der dieses Bildes. Die Leuchtspur setzt footCamera an die Mündung.
   updateFieldFight(dt, { x: FOOT.x + lk.x, y: FOOT.y + FOOT.jy, z: FOOT.z + lk.z, yaw: FOOT.yaw, pitch: FOOT.pitch, eye: eyeH() + lk.y, active: true, tp: VIEW.tp, geduckt: STANCE.crouch, vx: FOOT.vx, vz: FOOT.vz, lehnt: Math.abs(LEHN.v) > 0.4 });      // gelehnt: Schüsse und Sichtlinien der Gegner vom Kopf aus
@@ -249,7 +249,7 @@ export function footCamera(dt: number) {
   if (FIGHT.down > 0 && !VIEW.tp) camera.position.y -= (3 - FIGHT.down) * 0.4;
   const fpb = FOOT.active && !VIEW.tp && !!me && fpBody(camera, aimK());      // Ich-Sicht: der eigene Körper statt der Waffe allein
   fieldViewModel(FOOT.active && !VIEW.tp && !fpb, FOOT.bob, FOOT.walked);
-  fieldShotFx(FOOT.active && me && (VIEW.tp || fpb) ? avatarMuzzle(me) : null);      // Leuchtspur des Schusses: von der Mündung, wie sie in diesem Bild steht
+  fieldShotFx(() => (FOOT.active && me && (VIEW.tp || fpb) ? avatarMuzzle(me) : null));      // Leuchtspur des Schusses: von der Mündung, wie sie in diesem Bild steht
   { const f = zoomFov(aimFov(72)); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
 }
 

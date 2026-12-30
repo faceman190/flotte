@@ -35,7 +35,7 @@ Ein Buchstabe hinter dem Namen (KA-68 G, VA-60 P …) ist eine Ausführung: ande
 - `src/data/handwaffen.ts`: Tabelle aller Ausführungen (Teile, Aufsätze, Mündung, Visier, Griff, Farbe, Schusswerte, Magazin) und die Gegenstände `HW_GEAR`.
 - `src/game/handwaffen.ts`: lädt Modell, Aufsätze und Farbbild und setzt daraus die Waffe zusammen; Aussparung für den Durchblick.
 - `src/game/zielblick.ts`: Zielen in der Ich-Sicht (Abstand des Auges, Linse, Strichbilder, Leuchtpunkte).
-- `src/game/lyraGuns.ts`: meldet jede Ausführung als eigene Art an. Figur, Mitspieler, Vorschau und Anzeige laufen darüber wie bei KG-30 und SP-12.
+- `src/game/lyraGuns.ts`: meldet jede Ausführung als eigene Art an. Figur, Mitspieler, Vorschau und Anzeige laufen darüber.
 - `asset-src/glb/lazy/Kolbrueck_*.glb`, `Voltmark_*.glb`, `Holtbrand_*.glb`: je Modell eine Datei mit allen Wechselteilen, je Firma eine mit allen Aufsätzen.
 - `asset-src/lazy/<Satz>_<Farbe>.webp`: Farbwelten. Die erste Farbwelt je Firma steckt in der GLB.
 - `asset-src/tex-world/aus_<ausführung>.png`: Bilder für Laden und Rucksack.
@@ -107,7 +107,7 @@ eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `W
 
 ## Gut zu wissen
 
-- Licht, Laser und die Werfer unter dem Lauf sind Zierde: Sie leuchten und schießen nicht.
+- Licht und Laser sind Zierde. Der Granatwerfer unter dem Lauf schießt (Taste N).
 - Energiewaffen haben kein `kind` und klingen deshalb wie das Impulsgewehr.
 
 ## Werkbank
@@ -119,4 +119,5 @@ Alle 20 Modelle lassen sich im Spiel aus Einzelteilen umbauen, siehe `docs/werkb
 - Der Ausrüster der Bastion führt immer alle 20 Grundmodelle (`SCHAUWAND_BASTION` in `src/game/inventory.ts`). Für die starken Modelle gilt weiterhin der Rang. Die anderen Stationen verkaufen wie bisher ihre eigene Auswahl.
 - Die Waffen an der Wand sind leichte Fassungen aus denselben Modellen. Ändert sich ein Modell oder die Grundfarbe, muss die Wand neu gebaut werden (`docs/deck3.md`, Abschnitt „Waffenwand“).
 - Holtbrand liegt auf einem eigenen Waffenstand vor dem Tresen (`lazy/Waffenstand`, `docs/deck3.md`).
-- Die alten Waffen (AR-39, KG-30, SP-12, TF-8, GW-40, P-7, SM-4 und andere) sind noch im Spiel und im Laden.
+- Die alten Waffen ohne Hersteller sind seit Alpha 1.83 aus dem Spiel, Tauschliste in `docs/munition.md`. Geblieben ist nur der Splitterwerfer.
+- Schuss und Magazine: `docs/munition.md`. Mündungsfeuer, Strahlen und Einschläge: `docs/schusseffekte.md`.

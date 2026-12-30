@@ -3,13 +3,13 @@ import { scene, camera, GLOW } from '../core/engine';
 import { rand } from '../core/util';
 import { sfx, sfxAny } from '../core/audio';
 import { sparks, flash } from './fx';
+import { updateSchuss, clearSchuss, warmSchuss, muendungsfeuer, schussSpur, schussEinschlag, huelse, laufHitze, laufHeiss, laufRauch, type Stil } from './schussfx';
 import { ngImpact, ngExplosion, ngAirBlast, bulletHole, warmNg, updateNg, clearNg } from './ngfx';
 
 // =====================================================================================
 // Effekte im Kampf zu Fuß (seit 2026-11-19), gemeinsam für Planetenboden (fieldfight.ts) und Minen (dungeon.ts). Maßstab Meter, nicht All.
-//  · Leuchtspuren: kurze helle Striche, die mit ~420 m/s vom Lauf zum Einschlag fliegen (statt einer Linie, die 50 ms stehen blieb)
-//  · Einschläge: Funken (fx.sparks), kleiner Blitz, Staubwölkchen (Boden/Fels) bzw. mehr Funken (Metall)
-//  · Hülsen in der Ich-Sicht: fliegen rechts aus der Waffe und fallen aus dem Bild (Szene der Waffe, nicht der Welt)
+//  · Schüsse (seit 30.12.2026): Mündungsfeuer, Geschoss, Strahl, Hülsen je Waffe in schussfx.ts; hier laufen sie zusammen (shotTrail, shotFlush)
+//  · Einschläge: Staubwölkchen, Loch und Klang je Untergrund; Funken und Glut je Waffe aus schussfx.ts
 //  · Drohnen: Energiebolzen mit Kern, Leuchten und Schweif; Mündungsblitz; Einschlagblitz; Explosion mit Rauch und Trümmern
 //  · Flipbooks aus dem Lyra-Paket (seit 2026-11-23): Staubwolke am Einschlag, Feuerball mit Rauch, wenn eine Drohne zerbricht
 // Alles aus Pools ohne Lichtquellen (jedes neue Licht zwingt alle Materialien zu neuen Shadern, siehe fieldfight.ts).
@@ -39,54 +39,32 @@ function streakTex() {
 let STREAK: THREE.Texture | null = null;
 const streak = () => (STREAK ||= streakTex());
 
-// ---------- Leuchtspuren ----------
-const TMAX = 48;
-interface Tr { on: boolean; a: THREE.Vector3; d: THREE.Vector3; dist: number; t: number; len: number; w: number }
-let trMesh: THREE.InstancedMesh | null = null;
-const trs: Tr[] = Array.from({ length: TMAX }, () => ({ on: false, a: new THREE.Vector3(), d: new THREE.Vector3(), dist: 0, t: 0, len: 2, w: 0.03 }));
-function trInit() {
-  if (trMesh) return trMesh;
-  const m = new THREE.MeshBasicMaterial({ map: streak(), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
-  trMesh = new THREE.InstancedMesh(crossGeo(), m, TMAX);
-  trMesh.frustumCulled = false; trMesh.count = TMAX;
-  for (let i = 0; i < TMAX; i++) { trMesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); trMesh.setColorAt(i, _c.set(0xffffff)); }
-  scene.add(trMesh);
-  return trMesh;
-}
-let trI = 0;
-export function tracer(a: THREE.Vector3, b: THREE.Vector3, col: string, w = 0.06) {
-  const m = trInit(), t = trs[trI = (trI + 1) % TMAX];
-  t.on = true; t.a.copy(a); t.d.copy(b).sub(a); t.dist = t.d.length(); if (t.dist < 0.5) { t.on = false; return; }
-  t.d.divideScalar(t.dist); t.t = 0; t.len = Math.min(2.4, t.dist * 0.5); t.w = w;
-  m.setColorAt(trI, _c.set(col).lerp(_c.clone().set(0xffffff), 0.35)); if (m.instanceColor) m.instanceColor.needsUpdate = true;
-}
-
-// Leuchtspuren des eigenen Schusses: Der Schuss fällt in der Spiellogik, die Mündung steht aber erst fest, wenn Figur und Kamera dieses
-// Bildes stehen (Ich-Sicht: die Figur wird nach der Kamera verschoben). Bis dahin warten die Endpunkte hier; die Kamerafunktion ruft
-// shotFlush mit der Mündung des gezeigten Bildes. Vorher kam die Spur von der Mündung des vorigen Bildes – neben dem Lauf.
-const trail: { end: THREE.Vector3; col: string; w: number }[] = [];
-export function shotTrail(end: THREE.Vector3, col: string, w: number) { trail.push({ end: end.clone(), col, w }); }
+// ---------- Schüsse ----------
+// Der Schuss fällt in der Spiellogik, die Mündung steht aber erst fest, wenn Figur und Kamera dieses Bildes stehen (Ich-Sicht: die Figur wird
+// nach der Kamera verschoben). Bis dahin warten die Endpunkte hier; die Kamerafunktion ruft shotFlush mit der Mündung des gezeigten Bildes.
+/** was die Kugel trifft: kind und stoff wie bei impact, n: ruhende Fläche; null = nichts (Himmel) */
+export interface Treffer { kind: 'boden' | 'metall'; col?: string; stoff?: ImpStoff; n?: THREE.Vector3 | null }
+interface Kugel { end: THREE.Vector3; d: THREE.Vector3; h: Treffer | null }
+const trail: Kugel[] = [];
+export function shotTrail(end: THREE.Vector3, d: THREE.Vector3, h: Treffer | null) { trail.push({ end: end.clone(), d: d.clone(), h }); }
 export const shotPending = () => trail.length;
-export function shotFlush(a: THREE.Vector3) {
-  for (const t of trail) {
-    // Einschlag dicht vor der Mündung (die Figur steht an der Wand): keine Spur. Auf unter 1,5 m kann der Lauf nicht mehr dorthin zeigen,
-    // die Spur läge quer zur Waffe.
-    if (a.distanceToSquared(t.end) < 2.25) continue;
-    tracer(a, t.end, t.col, t.w);
-    // schon in diesem Bild zeichnen (updateFootFx ist für dieses Bild gelaufen): das erste Stück ab der Mündung
-    const r = trs[trI]; if (r.on && trMesh) { r.t = 0.008; trDraw(trI, r); trMesh.instanceMatrix.needsUpdate = true; }
-  }
-  trail.length = 0;
+// Einschläge, deren Geschoss noch fliegt
+const spaet: { t: number; k: Kugel; S: Stil; n: number }[] = [];
+const einschlag = (k: Kugel, S: Stil, n: number) => { if (k.h) impact(k.end, k.d, k.h.kind, k.h.col, k.h.stoff, k.h.n, S, n); };
+type Muendung = () => { p: THREE.Vector3; d: THREE.Vector3 } | null;
+let lauf: Muendung | null = null;
+/** Mündungsfeuer, Spuren und Einschläge des Schusses dieses Bildes. nah: Ich-Sicht, ziel: Anteil des Zielens, muz: Mündung in späteren Bildern (Hülsen, Rauch) */
+export function shotFlush(a: THREE.Vector3, dir: THREE.Vector3, S: Stil, nah: boolean, ziel: number, muz: Muendung) {
+  muendungsfeuer(S, a, dir, nah, ziel); huelse(S, muz); laufHitze(S); lauf = muz;
+  const n = trail.length;
+  trail.forEach((k, i) => { const t = schussSpur(S, a, k.end, i, n); if (t > 0.012) spaet.push({ t, k, S, n }); else einschlag(k, S, n); });
+  trail.length = 0; updateSchuss(0);
 }
-// Lage einer Leuchtspur zur Zeit t.t; false, wenn sie im Ziel verschwunden ist
-function trDraw(i: number, t: Tr): boolean {
-  // sichtbares Tempo (echt wären ~400 m/s: auf 15 m nur ein Bild). Der Kopf bleibt am Einschlag stehen, das Ende läuft weiter nach,
-  // bis die Spur ganz im Ziel verschwunden ist (bis 2026-11-19 abends lief das Ende mit dem stehenden Kopf mit und die Spur verschwand nie)
-  const run = t.t * 240, head = Math.min(t.dist, run), tail = Math.max(0, run - t.len);
-  if (tail >= t.dist - 0.01 || t.t > 3) { t.on = false; trMesh!.setMatrixAt(i, _m.makeScale(0, 0, 0)); return false; }
-  _v.copy(t.a).addScaledVector(t.d, tail); _q.setFromUnitVectors(_z, t.d); _s.set(t.w, t.w, Math.max(0.05, head - tail));
-  trMesh!.setMatrixAt(i, _m.compose(_v, _q, _s));
-  return true;
+/** Schuss eines anderen (Mitspieler, Plünderer): Mündungsfeuer bei a, Spuren zu den Endpunkten */
+export function fremdSchuss(S: Stil, a: THREE.Vector3, kugeln: Kugel[]) {
+  if (!kugeln.length) return;
+  const d = _v.copy(kugeln[0].end).sub(a).normalize().clone(); muendungsfeuer(S, a, d); huelse(S, () => ({ p: a, d }));
+  kugeln.forEach((k, i) => { const t = schussSpur(S, a, k.end, i, kugeln.length); if (t > 0.012) spaet.push({ t, k, S, n: kugeln.length }); else einschlag(k, S, kugeln.length); });
 }
 
 // ---------- Staub und Rauch (weiche Flecken, normal gemischt) ----------
@@ -153,7 +131,7 @@ function flip(kind: 'puff' | 'blast', x: number, y: number, z: number, s0: numbe
   return true;
 }
 /** Bildfolgen vorab laden (zu Fuß mit Waffe), damit der erste Einschlag sie schon zeigt */
-export function warmFlips() { warmNg(); for (const k of ['puff', 'blast'] as const) { const F = FLIPS[k]; if (!F.tex && window.TEXDATA?.[F.key]) { F.tex = new THREE.TextureLoader().load(window.TEXDATA[F.key], () => { F.ok = true; }); F.tex.colorSpace = THREE.NoColorSpace; F.tex.generateMipmaps = false; F.tex.minFilter = THREE.LinearFilter; } } }
+export function warmFlips() { warmNg(); warmSchuss(); for (const k of ['puff', 'blast'] as const) { const F = FLIPS[k]; if (!F.tex && window.TEXDATA?.[F.key]) { F.tex = new THREE.TextureLoader().load(window.TEXDATA[F.key], () => { F.ok = true; }); F.tex.colorSpace = THREE.NoColorSpace; F.tex.generateMipmaps = false; F.tex.minFilter = THREE.LinearFilter; } } }
 
 // ---------- Trümmer ----------
 interface Chunk { on: boolean; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; s: number; life: number; ground: (x: number, z: number) => number }
@@ -177,12 +155,13 @@ const IMP_N: Record<ImpStoff, number> = { default: 10, metall: 10, wasser: 6, fl
 const IMP_VOL: Record<ImpStoff, number> = { default: 0.34, metall: 0.38, wasser: 0.36, fleisch: 0.42 };
 /** kind: Funken und Staub (boden) oder viele Funken (metall); stoff: Klang und Bild (Wasser spritzt, Fleisch ohne Staub). Ohne stoff: metall bzw. default */
 // n: Flächennormale an einer ruhenden Stelle (Boden, Wand): dann bleibt ein Einschussloch (ngfx.ts). Ohne n (Gegner, unbekannt) keins.
-export function impact(p: THREE.Vector3, dir: THREE.Vector3, kind: 'boden' | 'metall', col = '#ffd9a0', stoff?: ImpStoff, n?: THREE.Vector3 | null) {
+export function impact(p: THREE.Vector3, dir: THREE.Vector3, kind: 'boden' | 'metall', col = '#ffd9a0', stoff?: ImpStoff, n?: THREE.Vector3 | null, S?: Stil, kugeln = 1) {
   const st: ImpStoff = stoff || (kind === 'metall' ? 'metall' : 'default');
-  if (n && (st === 'default' || st === 'metall')) bulletHole(p, n, st === 'metall' ? 0.07 : 0.1);
+  const fertig = !!S && schussEinschlag(S, p, dir, kind === 'metall' ? 'metall' : st, n, kugeln);      // true: Energiewaffe, eigenes Bild ohne Loch und Staubwolke
+  if (fertig) { impTon(p, kind, st); return; }
+  if (n && (st === 'default' || st === 'metall')) bulletHole(p, n, (st === 'metall' ? 0.07 : 0.1) * (S && kugeln < 2 ? Math.max(0.8, Math.min(1.9, S.gross)) : 1));
   if (kind === 'metall') {
-    sparks(p.x, p.y, p.z, -dir.x, -dir.y + 0.2, -dir.z, '#ffc070', 9, 9, 0.28, 0.9, 0.018);
-    flash(p.x, p.y, p.z, '#ffb060', 0.45, 0.07);
+    if (!S) { sparks(p.x, p.y, p.z, -dir.x, -dir.y + 0.2, -dir.z, '#ffc070', 9, 9, 0.28, 0.9, 0.018); flash(p.x, p.y, p.z, '#ffb060', 0.45, 0.07); }
     ngImpact(p, dir, 'metall', n);
   } else if (st === 'wasser') {
     sparks(p.x, p.y, p.z, 0, 1, 0, '#d8ecf4', 10, 4.5, 0.45, 0.9, 0.016);
@@ -190,46 +169,18 @@ export function impact(p: THREE.Vector3, dir: THREE.Vector3, kind: 'boden' | 'me
   } else if (st === 'fleisch') {
     sparks(p.x, p.y, p.z, -dir.x, -dir.y + 0.2, -dir.z, col, 5, 3.5, 0.25, 0.85, 0.014);
   } else {
-    sparks(p.x, p.y, p.z, -dir.x, -dir.y + 0.4, -dir.z, col, 3, 6, 0.2, 0.8, 0.012);
+    if (!S) sparks(p.x, p.y, p.z, -dir.x, -dir.y + 0.4, -dir.z, col, 3, 6, 0.2, 0.8, 0.012);
     flash(p.x, p.y, p.z, '#ffe2b0', 0.18, 0.05);
     if (!ngImpact(p, dir, 'default', n) && !flip('puff', p.x - dir.x * 0.12, p.y - dir.y * 0.12 + 0.12, p.z - dir.z * 0.12, 0.35, 1.25, 0.75, '#a89c8c', 0.45)) dust(p.x, p.y + 0.05, p.z, '#8a7f70', 0.55, 0.7, 0.5, 0.5);
   }
+  impTon(p, kind, st);
+}
+function impTon(p: THREE.Vector3, kind: 'boden' | 'metall', st: ImpStoff) {
   const d = camD(p.x, p.y, p.z), now = performance.now();      // höchstens ein Einschlagsgeräusch je 70 ms (Schrot trifft siebenfach)
   if (d < 45 && now - impAt > 70) {
     impAt = now;
     const v = 1 / (1 + (d / 14) ** 2), r = 0.95 + Math.random() * 0.1;
     sfxAny('imp_' + st, IMP_N[st], IMP_VOL[st] * v, r, () => { if (kind === 'boden') sfxAny('w_x_imp', 5, 0.3 * v, r); });   // fehlt die Aufnahme noch: der alte Klang (Metall still wie bisher)
-  }
-}
-
-// ---------- Hülsen in der Ich-Sicht ----------
-// Auswurf je Waffe in deren Raum (Nullpunkt am Griff; x rechts, y oben, −z vorn). Energiewaffen (Impuls, Splitter) werfen nichts aus.
-export const SHELL_PORT: Record<string, [number, number, number]> = {
-  smg: [0.045, 0.06, -0.1], ar39: [0.045, 0.1, 0.07], k12: [0.03, 0.05, -0.06], ef2: [0.03, 0.05, -0.08], p9: [0.018, 0.035, -0.04],
-  lyg: [0.035, 0.082, -0.12], lyp: [0.019, 0.095, -0.09], lyf: [0.024, 0.096, -0.123],      // Lyra-Waffen: lyra.json, sockets.ShellEject
-};
-interface Shell { m: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number }
-const shells = new Map<THREE.Scene, Shell[]>();
-let SHELL_GEO: THREE.BufferGeometry | null = null, SHELL_MAT: THREE.Material | null = null;
-// gun: Waffengruppe der Ich-Sicht; port: Auswurf in der Waffe (Spielachsen: x rechts, y oben, −z vorn)
-export function vmShell(sceneV: THREE.Scene, gun: THREE.Object3D, port: [number, number, number]) {
-  SHELL_GEO ||= new THREE.CylinderGeometry(0.0045, 0.0045, 0.019, 8).rotateZ(Math.PI / 2);   // echte Größe (größer wirkten sie am Bildrand wie Patronen)
-  SHELL_MAT ||= new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.9, roughness: 0.32 });
-  let L = shells.get(sceneV); if (!L) { L = []; shells.set(sceneV, L); }
-  let s = L.find(q => q.life <= 0);
-  if (!s) { if (L.length >= 14) s = L[0]; else { const m = new THREE.Mesh(SHELL_GEO, SHELL_MAT); m.frustumCulled = false; sceneV.add(m); s = { m, v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; L.push(s); } }
-  gun.updateMatrixWorld(true);
-  s.m.position.copy(gun.localToWorld(_v.set(...port))); s.m.visible = true; s.life = 0.45;
-  s.m.quaternion.copy(gun.getWorldQuaternion(_q));
-  s.v.set(rand(1.6, 2.3), rand(1.1, 1.7), rand(0.1, 0.4)).applyQuaternion(_q);
-  s.w.set(rand(-30, 30), rand(-30, 30), rand(-30, 30));
-}
-function updShells(dt: number) {
-  for (const L of shells.values()) for (const s of L) {
-    if (s.life <= 0) continue;
-    s.life -= dt; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt);
-    s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; s.m.rotation.z += s.w.z * dt;
-    if (s.life <= 0) s.m.visible = false;
   }
 }
 
@@ -298,14 +249,11 @@ export function onClearFootFx(fn: () => void) { clearHooks.push(fn); }
 // Alles ausblenden (Mine verlassen, Menü, Sektorwechsel)
 export function clearFootFx() {
   for (const fn of clearHooks) fn();
-  for (const t of trs) t.on = false;
-  trail.length = 0;
-  if (trMesh) { for (let i = 0; i < TMAX; i++) trMesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); trMesh.instanceMatrix.needsUpdate = true; }
+  trail.length = 0; spaet.length = 0; lauf = null; clearSchuss();
   for (const c of chunks) c.on = false;
   if (chMesh) { for (let i = 0; i < CMAX; i++) chMesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); chMesh.instanceMatrix.needsUpdate = true; }
   for (const d of dusts) { d.life = 0; d.sp.visible = false; }
   for (const F of Object.values(FLIPS)) for (const f of F.pool) { f.life = 0; f.m.visible = false; }
-  for (const L of shells.values()) for (const s of L) { s.life = 0; s.m.visible = false; }
   clearNg();
 }
 // ---------- je Bild ----------
@@ -322,18 +270,10 @@ export function updateFootFx(dt?: number) {
     f.m.position.y += f.vy * dt; f.m.scale.setScalar(s); f.m.quaternion.copy(camera.quaternion);
     f.op.value = u > 0.8 ? (1 - u) / 0.2 : 1;
   }
-  // Leuchtspuren
-  if (trMesh) {
-    let any = false;
-    for (let i = 0; i < TMAX; i++) {
-      const t = trs[i];
-      if (!t.on) { continue; }
-      any = true;
-      t.t += dt;
-      trDraw(i, t);
-    }
-    if (any) trMesh.instanceMatrix.needsUpdate = true;
-  }
+  // Schüsse: Einschläge, wenn das Geschoss ankommt; Bänder, Funken, Hülsen; Rauch aus dem heißen Lauf
+  for (let i = spaet.length - 1; i >= 0; i--) { const s = spaet[i]; if ((s.t -= dt) <= 0) { spaet.splice(i, 1); einschlag(s.k, s.S, s.n); } }
+  if (lauf && laufHeiss()) { const o = lauf(); if (o) laufRauch(o.p); }
+  updateSchuss(dt);
   // Staub
   for (const d of dusts) {
     if (d.life <= 0) continue;
@@ -357,6 +297,5 @@ export function updateFootFx(dt?: number) {
     }
     if (any) chMesh.instanceMatrix.needsUpdate = true;
   }
-  updShells(dt);
   updateNg(dt);
 }

@@ -1,3 +1,4 @@
+import { muniFund } from '../munition';
 import * as THREE from 'three';
 import { scene, camera, ux, view, teilVorwaermen } from '../../core/engine';
 import { gunShot, sfxAny } from '../../core/audio';
@@ -8,11 +9,11 @@ import { terrainAt, liquidAt } from '../surface';
 import { SALV } from '../salvage';
 import { makeAvatar, driveAvatar, freeAvatar, avatarMuzzle, type Avatar } from '../avatar';
 import type { Tracht } from '../figur';
-import { tracer as fxTracer, impact, type ImpStoff } from '../footfx';
-import { ngMuzzle } from '../ngfx';
+import { fremdSchuss, type ImpStoff } from '../footfx';
+import { schussStil } from '../schussfx';
 import { flash } from '../fx';
 import { whiz, noteKill } from '../footgun';
-import { FELD_EXTRA, feldHurt, feldSay, feldKoop } from '../fieldfight';
+import { FELD_EXTRA, feldHurt, feldSay, feldKoop, feldFlaeche } from '../fieldfight';
 import { granatenListe } from '../granate';
 import { onCoop, coopSend, coopNet, pack } from '../coop';
 import { bauKoerper, koerper, koerperWeg } from '../koerper';
@@ -31,7 +32,7 @@ import { type LagerPlan, planLager, bauModelle, navQuelle } from './lager';
 //
 // Ablauf je Gegner:  Wahrnehmung (wahrnehmung.ts, alle 0,15 s)  →  Entscheiden (gehirn.ts, alle 0,4 s)  →  Ausführen (hier, je Bild)
 // Bewegung über das Navmesh des Lagers (navi.ts), Deckung aus den Quadern des Lagers (deckung.ts), Körper und Bewegungen wie die
-// Mitspieler (Manny-Skelett, Lyra-Gewehr; avatar.ts → fremdFigur.ts).
+// Mitspieler (Manny-Skelett, Holtbrand HM-32; avatar.ts → fremdFigur.ts).
 //
 // Mehrspieler wie bei den Drohnen (coop.ts): Der Gastgeber des Planeten rechnet alle Plünderer und schickt 10× je Sekunde ihren Stand
 // samt Schüssen; die anderen zeigen ihn an und melden ihre Treffer. Wer ein Lager aufstellt, meldet es allen (Startwert und Ort).
@@ -40,7 +41,7 @@ import { type LagerPlan, planLager, bauModelle, navQuelle } from './lager';
 export const KI = { debug: false };
 
 // ---------- Werte ----------
-const WAFFE = { schaden: 6, kopf: 1.6, mag: 30, nachladen: 2.4, salve: [3, 6] as [number, number], takt: 0.13, pause: [0.45, 1.1] as [number, number], ideal: [10, 32] as [number, number] };
+const WAFFE = { modell: 'hm32', schaden: 6, kopf: 1.6, mag: 30, nachladen: 2.4, salve: [3, 6] as [number, number], takt: 0.13, pause: [0.45, 1.1] as [number, number], ideal: [10, 32] as [number, number] };
 const TEMPO = { gehen: 1.5, laufen: 4.4, vorsichtig: 2.6 };
 const LEBEN = 85;
 
@@ -219,11 +220,11 @@ function muendung(p: Pl): THREE.Vector3 {
 }
 function schussBild(p: Pl, ex: number, ey: number, ez: number, traf: boolean) {
   const a = muendung(p); _b.set(ex, ey, ez);
-  fxTracer(a, _b, '#ffcf8a', 0.05);
-  if (!ngMuzzle(a, _d.copy(_b).sub(a).normalize(), 0.9)) flash(a.x, a.y, a.z, '#ffd9a0', 0.32, 0.05);
+  _d.copy(_b).sub(a).normalize();
+  const fl = traf ? null : feldFlaeche(_b, _d);
+  fremdSchuss(schussStil(WAFFE.modell), a.clone(), [{ end: _b.clone(), d: _d.clone(), h: fl && { kind: fl.st === 'metall' ? 'metall' : 'boden', stoff: fl.st, n: fl.n } }]);
   const dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z);
   gunShot('rifle', 0.5 * Math.max(0.05, 1 - dist / 140), 0.93 + Math.random() * 0.08);
-  if (!traf) { const st = stoffBei(ex, ey, ez); impact(_b, _d.copy(_b).sub(a).normalize(), st === 'metall' ? 'metall' : 'boden', undefined, st); }
   // knapp am Spieler vorbei: Pfeifen
   if (ME.ok) {
     const dx = ex - a.x, dy = ey - a.y, dz = ez - a.z, l = Math.hypot(dx, dy, dz) || 1;
@@ -320,6 +321,7 @@ function toeten(p: Pl, von: number) {
   const cr = Math.round((70 + Math.random() * 60) * (1 + 0.4 * (danger() - 1)));
   P.credits += cr; P.earned += cr; P.kills = (P.kills || 0) + 1;
   feldSay(`Plünderer ausgeschaltet · +${cr} Credits`, '#ffb347');
+  { const m = muniFund(0.45); if (m) feldSay(`Munition: ${m}`, '#cfd6e3'); }
   if (Math.random() < 0.2) {
     const pool = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && /^waffe_|^helm_|^weste_|^wt_/.test(id); }));
     const id = pool[Math.floor(Math.random() * pool.length)];
@@ -524,7 +526,7 @@ function zeichnen(p: Pl, dt: number) {
   if (!a.s.g.visible) return;
   if (d2 > 50 * 50) a.s.lod?.(true); else if (d2 < 45 * 45) a.s.lod?.(false);
   const reload = p.aktion === 'nachladen' && p.ladeT > 0 ? 1 - p.ladeT / WAFFE.nachladen : -1;
-  driveAvatar(a, dt, { x: p.x, y: p.y, z: p.z, yaw: p.blick + Math.PI, pitch: p.pitch, vx: p.vx, vz: p.vz, wid: 'lyg', armed: true, combat: p.zielen, ads: p.zielen && (p.aktion === 'schiessen' || p.aktion === 'stuermen'), crouch: p.geduckt && !p.tot, dead: p.tot, hit: p.treffer, shots: p.schuesse, reload, ground: terrainAt });
+  driveAvatar(a, dt, { x: p.x, y: p.y, z: p.z, yaw: p.blick + Math.PI, pitch: p.pitch, vx: p.vx, vz: p.vz, wid: WAFFE.modell, armed: true, combat: p.zielen, ads: p.zielen && (p.aktion === 'schiessen' || p.aktion === 'stuermen'), crouch: p.geduckt && !p.tot, dead: p.tot, hit: p.treffer, shots: p.schuesse, reload, ground: terrainAt });
   void _hold;
 }
 
