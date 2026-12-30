@@ -1,13 +1,16 @@
 // Waffenwerkbank: Steckplätze, Teile, Lacke und die Kennung einer selbst zusammengestellten Waffe, siehe docs/werkbank.md
+// Die KA-68 steht hier, die übrigen 19 Modelle in werkbankWaffen.ts.
 // Eine umgebaute Waffe beschreibt sich selbst: Gegenstand „waffe_ka68~<Code>“, Modell „ka68~<Code>“. Der Code nennt Teile und Lack, deshalb
 // laufen Spielstand, Rucksack, Spind und die Anzeige bei Mitspielern ohne eigenen Weg. Er wird beim ersten Lesen in die Waffentabelle eingetragen.
+import { GRIFFE } from './griffe';
 import { HW, HW_FARBEN, HW_GEAR, HW_MODELLE, HW_NEU, type HwWaffe } from './handwaffen';
 import type { GearDef } from './gear';
+import { WB_WEITERE, WERK_WEITERE } from './werkbankWaffen';
 
 export type WbPlatzId = 'lauf' | 'muendung' | 'visier' | 'magazin' | 'unten' | 'seite' | 'schaft';
 export const WB_PLAETZE: { id: WbPlatzId; n: string }[] = [
   { id: 'lauf', n: 'Lauf' }, { id: 'muendung', n: 'Mündung' }, { id: 'visier', n: 'Visier' }, { id: 'magazin', n: 'Magazin' },
-  { id: 'unten', n: 'Unterlauf' }, { id: 'seite', n: 'Seite' }, { id: 'schaft', n: 'Schaft' },
+  { id: 'unten', n: 'Unterlauf' }, { id: 'seite', n: 'Licht/Laser' }, { id: 'schaft', n: 'Schaft' },
 ];
 /** Lackzonen in der Reihenfolge des Codes */
 export const WB_ZONEN = ['Gehäuse', 'Vorderschaft', 'Schaft', 'Magazin', 'Aufsätze'];
@@ -20,14 +23,18 @@ export interface WbTeil {
   netz?: string;                 // Name des Wechselteils oder Aufsatzes in der Modelldatei
   x0?: number; xm?: number; ring?: string; hand?: number[];                    // Lauf: Vorderkante des Handschutzes, Mündung (cm), Ring ohne Aufsatz, linke Hand ohne Vordergriff
   lang?: number;                 // Mündungsaufsatz: so weit verlängert er den Lauf (m)
-  sicht?: { visier: number; auge: number; okular?: number[] };                 // Visier: Höhe der Visierlinie, Ort des Auges, Linse (m)
+  sicht?: { visier: number; auge: number; okular?: number[]; scheibe?: number };                 // Visier: Höhe der Visierlinie, Ort des Auges, Linse (m)
   bei?: number; griff?: number[]; zahl?: string;                               // Unterlauf: Lage (cm), linke Hand; Kennbuchstabe des berechneten Griffs
+  // Waffen aus werkbankWaffen.ts
+  bei3?: number[]; quer?: boolean;             // Lage am Modell (cm); quer: an der linken Seite statt unten
+  griffe?: string; mx?: number;                // Griff aus GRIFFE; Lauf: Mündung ohne Aufsatz im Rahmen des Waffenknochens (m)
 }
 export interface WbWaffe {
   modell: string; basis: string; dazu: string;                  // dazu: Datei mit weiteren Schäften
   teile: Record<WbPlatzId, WbTeil[]>;
   std: Record<WbPlatzId, number>;                               // Werkszustand, −1 = leer
   griffe: Record<string, string>;                               // „Lauf.Unterlauf“ → Eintrag in GRIFFE (data/griffe.ts), mit + eigener Griff neben Laser oder Licht
+  neu?: { ux: number; mx?: number; optik?: [number, number]; ring?: string; kimme?: string; offen?: { teil: string; bei: number[] }[]; fest?: string; eine?: boolean; eng?: [string, string] };      // Angaben für wbBauNeu (werkbankWaffen.ts); ohne: KA-68
 }
 const K = 'k_', A = 'ka68_';
 export const WB: Record<string, WbWaffe> = {
@@ -80,6 +87,9 @@ export const WB: Record<string, WbWaffe> = {
     griffe: { '0.0+': 'ka68#dl', '0.-1': 'ka68', '2.-1': 'ka68', '1.-1': 'ka68#k', '0.0': 'ka68_d', '2.0': 'ka68_d', '1.0': 'ka68#ks', '0.1': 'ka68#w', '2.1': 'ka68#w', '1.1': 'ka68_k', '2.2': 'ka68_p', '0.2': 'ka68_p', '0.3': 'ka68_g', '2.3': 'ka68_g' },
   },
 };
+Object.assign(WB, WB_WEITERE);
+/** Nur die KA-68 hat Farbmasken und lässt sich frei lackieren, die übrigen wechseln den Werkslack */
+export const wbLackierbar = (waffe: string) => !WB[waffe].neu;
 /** Kurzlauf: Handschutz 12 cm. Dort sitzen die Griffe weiter hinten. */
 const KURZ_BEI: Record<string, [number, number[]]> = { griff_senkrecht: [-19.75, [0.2625, 0.022, 0.017, 1]], griff_winkel: [-16.75, [0.245, 0.026, 0.022]] };
 
@@ -107,7 +117,18 @@ export const codeVon = (s: WbStand) => P7.map(p => zu(s.teile[p])).join('') + zu
 /** Passt das Teil zu den übrigen? Rückgabe: Grund oder '' */
 export function wbPasst(s: WbStand, platz: WbPlatzId, i: number): string {
   if (i < 0) return '';
-  const W = WB[s.waffe], lauf = platz === 'lauf' ? i : s.teile.lauf, unten = platz === 'unten' ? i : s.teile.unten;
+  const W = WB[s.waffe];
+  if (W.neu) {
+    const E = W.neu.eng;
+    if (E && (platz === 'magazin' || platz === 'unten')) {
+      const m = W.teile.magazin[platz === 'magazin' ? i : s.teile.magazin], u = W.teile.unten[platz === 'unten' ? i : s.teile.unten];
+      if (m?.netz === E[0] && u?.netz === E[1]) return `Erst ${(platz === 'unten' ? m : u).n} abbauen: Zusammen bleibt für die Hand kein Platz.`;
+    }
+    if (!W.neu.eine || (platz !== 'unten' && platz !== 'seite')) return '';
+    const p = platz === 'unten' ? 'seite' : 'unten', j = s.teile[p];
+    return j >= 0 ? `Erst ${W.teile[p][j].n} abbauen: Unter dem Lauf ist nur eine Schiene.` : '';
+  }
+  const lauf = platz === 'lauf' ? i : s.teile.lauf, unten = platz === 'unten' ? i : s.teile.unten;
   return unten >= 0 && !(`${lauf}.${unten}` in W.griffe) ? `${W.teile.unten[unten].n} braucht einen längeren Handschutz.` : '';
 }
 /** Code lesen und prüfen; null, wenn er nicht stimmt */
@@ -118,9 +139,10 @@ export function standVon(vm: string): WbStand | null {
   const s = werkStand(waffe);
   for (let k = 0; k < 7; k++) { const p = P7[k], n = ab(c[k]); if (c[k] !== '-' && (n < 0 || n >= W.teile[p].length)) return null; if (n < 0 && W.std[p] >= 0) return null; s.teile[p] = n; }
   s.farbe = ab(c[7]); s.abnutzung = ab(c[8]);
-  if (s.farbe < 0 || s.farbe >= HW_FARBEN[HW_MODELLE[W.modell].satz].length || s.abnutzung < 0 || s.abnutzung > 9 || wbPasst(s, 'lauf', s.teile.lauf)) return null;
+  if (s.farbe < 0 || s.farbe >= HW_FARBEN[HW_MODELLE[W.modell].satz].length || s.abnutzung < 0 || s.abnutzung > 9 || (W.neu && s.abnutzung !== ABNUTZUNG) || wbPasst(s, W.neu ? 'unten' : 'lauf', W.neu ? s.teile.unten : s.teile.lauf)) return null;
   for (let k = 0; k < WB_ZONEN.length; k++) {
     const t = c.slice(9 + k * 3, 12 + k * 3); if (t === '---') continue;
+    if (W.neu) return null;
     const f1 = ab(t[0]), f2 = ab(t[1]), am = ab(t[2]);
     if ((t[0] !== '-' && (f1 < 0 || f1 >= WB_FARBEN.length)) || (t[1] !== '-' && (f2 < 0 || f2 >= WB_FARBEN.length)) || am < 0 || am >= WB_ARTEN.length * 10) return null;
     s.lack[k] = { f1, f2, art: Math.floor(am / 10), muster: am % 10 };
@@ -135,14 +157,19 @@ const WERK: Record<string, [string, Partial<Record<WbPlatzId, number>>, number]>
   ka68_g: ['ka68', { muendung: 1, visier: 3, magazin: 2, unten: 3, seite: 0 }, 3],
   ka68_d: ['ka68', { muendung: 2, visier: 5, magazin: 3, unten: 0 }, 0],
 };
+for (const k in WERK_WEITERE) {
+  const [w, netze] = WERK_WEITERE[k], t: Partial<Record<WbPlatzId, number>> = {};
+  for (const n of netze.split(' ')) for (const p of P7) { const i = n ? WB[w].teile[p].findIndex(x => x.netz === n) : -1; if (i >= 0) t[p] = i; }
+  WERK[k] = [w, t, HW_FARBEN[HW_MODELLE[WB[w].modell].satz].indexOf(HW[k].farbe)];
+}
 const werkCode: Record<string, string> = {};
 export function standDer(vm: string): WbStand | null {
   const w = WERK[vm]; if (!w) return standVon(vm);
   const s = werkStand(w[0]); Object.assign(s.teile, w[1]); s.farbe = w[2]; return s;
 }
-for (const k in WERK) werkCode[codeVon(standDer(k)!)] = k;
+for (const k in WERK) werkCode[WERK[k][0] + '~' + codeVon(standDer(k)!)] = k;
 /** Modellkennung zu einem Stand; gleicht er einer Werksausführung, dann deren Kennung */
-export function vmVon(s: WbStand): string { const c = codeVon(s); return werkCode[c] && WERK[werkCode[c]][0] === s.waffe ? werkCode[c] : s.waffe + '~' + c; }
+export function vmVon(s: WbStand): string { const c = s.waffe + '~' + codeVon(s); return werkCode[c] || c; }
 /** lässt sich dieser Gegenstand an der Werkbank umbauen? */
 export const wbStandItem = (id: string | undefined): WbStand | null => (id?.startsWith('waffe_') ? standDer(id.slice(6)) : null);
 
@@ -173,6 +200,7 @@ export function wbWert(s: WbStand): number {
 // ---------- Eintrag in die Waffentabelle ----------
 /** Bauanleitung der Waffe für game/handwaffen.ts aus einem Stand */
 export function wbBau(s: WbStand): HwWaffe {
+  if (WB[s.waffe].neu) return wbBauNeu(s);
   const W = WB[s.waffe], B = HW[W.basis], v = wbWerte(s), t = (p: WbPlatzId) => W.teile[p][s.teile[p]] as WbTeil | undefined;
   const lauf = t('lauf')!, md = t('muendung'), vis = t('visier')!, mag = t('magazin')!, un = t('unten'), se = t('seite'), sch = t('schaft')!, kurz = s.teile.lauf === 1 && un ? KURZ_BEI[un.netz!] : null;
   const alle = [...W.teile.lauf.flatMap(x => [x.netz!, x.ring!]), ...W.teile.magazin.map(x => x.netz!), 'schaft'], da = [lauf.netz, md ? '' : lauf.ring, mag.netz, sch.netz], auf: HwWaffe['aufsaetze'] = [];
@@ -190,6 +218,32 @@ export function wbBau(s: WbStand): HwWaffe {
     schuss: { ...B.schuss, spread: v.hueft / grad }, mag: v.mag, laden: v.laden, ads: B.ads, dreiecke: 0,
     wert: { ziel: v.ziel / (v.hueft * 0.65), rueck: v.rueck, zeit: v.zeit, laerm: v.laerm / g.laerm, licht: se?.netz === 'licht' ? 1.7 : 1, werfer: un?.netz === 'granatwerfer', leise: md?.netz === 'schalldaempfer' },
     lack: s.lack.some(l => !lackFrei(l)) || s.abnutzung !== ABNUTZUNG ? { zonen: s.lack, abnutzung: s.abnutzung } : undefined,
+  };
+}
+const wertVon = (s: WbStand, v: WbWerte, netze: (string | undefined)[]): HwWaffe['wert'] => ({
+  ziel: v.ziel / (v.hueft * 0.65), rueck: v.rueck, zeit: v.zeit, laerm: v.laerm / GRUND[s.waffe].laerm,
+  licht: netze.some(n => n === 'licht' || n === 'laterne') ? 1.7 : 1, werfer: netze.some(n => n === 'granatwerfer' || n === 'werfer'), leise: netze.some(n => n === 'schalldaempfer' || n === 'daempfer'),
+});
+/** Name des eigenen Griffs einer Kombination, die es ab Werk nicht gibt: nur Teile, an die die Hände stoßen können (docs/haende.md) */
+export const wbGriffName = (s: WbStand): string => { const W = WB[s.waffe]; return s.waffe + '#' + (['lauf', 'unten', 'seite', 'magazin'] as const).filter(p => s.teile[p] >= 0 && (p === 'unten' || p === 'seite' || s.teile[p] !== W.std[p])).map(p => W.teile[p][s.teile[p]].netz).join('_'); };
+/** Bauanleitung der Waffen aus werkbankWaffen.ts: Was kein Teil bestimmt, kommt von der Grundwaffe */
+function wbBauNeu(s: WbStand): HwWaffe {
+  const W = WB[s.waffe], N = W.neu!, B = HW[W.basis], v = wbWerte(s), t = (p: WbPlatzId) => W.teile[p][s.teile[p]] as WbTeil | undefined;
+  const lauf = t('lauf'), md = t('muendung'), vis = t('visier'), un = t('unten'), se = t('seite'), hand = [un, se, lauf].find(x => x?.griff), haltung = [un, se, lauf, t('magazin')].find(x => x?.griffe), kombi = [wbGriffName(s), wbGriffName({ ...s, teile: { ...s.teile, magazin: -1 } })].find(k => k in GRIFFE);
+  const ohne: string[] = [], auf: HwWaffe['aufsaetze'] = [];
+  for (const p of ['lauf', 'magazin', 'schaft'] as const) W.teile[p].forEach((x, i) => { if (i !== s.teile[p]) ohne.push(x.netz!); });
+  if (md && N.ring) ohne.push(N.ring); if (vis && N.kimme) ohne.push(N.kimme);
+  const xm = lauf?.xm ?? N.mx!; if (md) auf.push({ teil: md.netz!, bei: [xm, 0, 0] });
+  if (vis) { if (vis.netz === 'visier_offen') auf.push(...N.offen!); else auf.push({ teil: vis.netz!, bei: vis.bei3! }); }
+  if (un) auf.push({ teil: un.netz!, bei: un.bei3! });
+  if (se) auf.push(se.quer ? { teil: se.netz!, bei: se.bei3!, seite: 1 } : { teil: se.netz!, bei: se.bei3! });
+  const sicht = vis?.sicht;
+  return {
+    modell: W.modell, name: B.name, halt: B.halt, farbe: HW_FARBEN[HW_MODELLE[W.modell].satz][s.farbe], ohne, aufsaetze: auf,
+    muendung: [md?.lang ? Math.round((N.ux - xm / 100 + md.lang) * 1e4) / 1e4 : lauf?.mx ?? B.muendung[0], 0, B.muendung[2]],
+    visier: sicht?.visier ?? B.visier, auge: sicht?.auge ?? B.auge, ...(sicht?.okular ? { okular: sicht.okular } : {}), ...(sicht?.scheibe ? { scheibe: sicht.scheibe } : {}), ...(B.loch && !vis ? { loch: B.loch } : {}),
+    griff: hand?.griff ?? B.griff, griffe: kombi || haltung?.griffe || W.basis, schuss: { ...B.schuss, spread: v.hueft / grad }, mag: v.mag, laden: v.laden, ads: B.ads, dreiecke: 0,
+    wert: wertVon(s, v, [md?.netz, un?.netz, se?.netz]),
   };
 }
 /** eigene Namen (Spielstand, game/werkbankLager.ts) */
@@ -220,4 +274,19 @@ for (const k in WERK) {
 }
 // Teile als Gegenstände: Sie kommen nicht in den Rucksack, sondern ins Teilelager (P.wteile)
 export const WT_GEAR: Record<string, GearDef> = {};
-for (const k in WB) for (const p of WB_PLAETZE) for (const t of WB[k].teile[p.id]) WT_GEAR['wt_' + t.id] ||= { n: t.n, kind: 'waffenteil', rar: t.rar, val: t.val, desc: `${p.n}: ${t.desc}`, stack: 99, img: 'wt_' + t.id };
+/** Steckplatz und Waffen eines Teils (für Laden und Bilder): platz, dazu je Waffe die Nummer in ihrer Liste */
+export const WT_INFO: Record<string, { platz: WbPlatzId; waffen: Record<string, number> }> = {};
+for (const k in WB) for (const p of WB_PLAETZE) WB[k].teile[p.id].forEach((t, i) => {
+  const id = 'wt_' + t.id, eigenes = t.id.startsWith(k + '_');
+  WT_GEAR[id] ||= { n: eigenes ? `${t.n} · ${HW[k].name}` : t.n, kind: 'waffenteil', rar: t.rar, val: t.val, desc: `${p.n}: ${t.desc}`, stack: 99, shop: 0, img: 'wt_' + t.id };
+  (WT_INFO[id] ||= { platz: p.id, waffen: {} }).waffen[k] = i;
+});
+/** Wirkung eines Teils in Worten: „Magazin 30“, „Rückstoß −20 %“ */
+export function teilWirkung(id: string): string[] {
+  const I = WT_INFO[id]; if (!I) return []; const k = Object.keys(I.waffen)[0], w = WB[k].teile[I.platz][I.waffen[k]].w, l: string[] = [];
+  const pz = (n: string, v?: number) => { if (v && Math.abs(v - 1) > 0.004) l.push(`${n} ${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)} %`); };
+  if (w.mag) l.push(`Magazin ${w.mag} Schuss`);
+  pz('Schaden', w.schaden); pz('Streuung beim Zielen', w.ziel); pz('Streuung aus der Hüfte', w.hueft); pz('Rückstoß', w.rueck); pz('Zielzeit', w.zeit); pz('Nachladezeit', w.laden); pz('Lärm', w.laerm);
+  if (w.tempo) l.push(`Lauftempo ${w.tempo > 0 ? '+' : '−'}${Math.abs(w.tempo)} %`);
+  return l;
+}

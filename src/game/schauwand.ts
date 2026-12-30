@@ -6,9 +6,10 @@ import { teilVorwaermen } from '../core/engine';
 import { ladenlicht } from './schaupuppe';
 
 // =====================================================================================
-// Ausrüster auf Deck 3 der Bastion (docs/deck3.md): zwei Dateien aus Blender mit gebackenem Licht.
+// Ausrüster auf Deck 3 der Bastion (docs/deck3.md): drei Dateien aus Blender mit gebackenem Licht.
 //  - lazy/Schauwand: Waffenwand hinter dem Tresen, links Kolbrück, rechts Voltmark (scripts/build-schauwand.mjs)
 //  - lazy/Ausruester: Bühnen der Schaupuppen, Regale mit Aufsätzen, Helmen und Rucksäcken, zwei Vitrinentische, Schaufenster, Boden (scripts/build-ausruester.mjs)
+//  - lazy/Waffenstand: Insel der Firma Holtbrand vor dem Tresen, vorn sechs Waffen und Patronen, hinten die Aufsätze (scripts/build-ausruester.mjs, Name Waffenstand)
 // Möbel, Boden und Schrift bringen ihr Licht mit und leuchten unabhängig von den Strahlern des Decks; die Ware sind echte Oberflächen mit dem
 // festen Ladenlicht der Schaupuppen. Geladen wird, wenn der Pilot dem Laden nahe kommt; beim Verlassen des Innenraums wird alles freigegeben.
 // =====================================================================================
@@ -18,6 +19,7 @@ const ST: Stueck[] = [
   { datei: 'lazy/Schauwand', x: 21.889, y: 1.15, z: -98.25, sicht: [[21.489, -98.25]], hell: 0.8, halter: null, laedt: false, warm: false },
   // Mitte des Eingangs; der Laden reicht 13 m nach +x
   { datei: 'lazy/Ausruester', x: 9, y: 0, z: -98.25, sicht: [[10, -98.25], [15.5, -98.25], [21, -98.25]], hell: 1, halter: null, laedt: false, warm: false },
+  { datei: 'lazy/Waffenstand', x: 9, y: 0, z: -98.25, sicht: [[15, -98.25], [16.5, -98.25]], hell: 1, halter: null, laedt: false, warm: false },
 ];
 const NAH = 46, FERN = 62;
 let gen = 0;

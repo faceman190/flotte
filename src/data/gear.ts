@@ -68,7 +68,7 @@ export interface GearDef {
   bolt?: string;                                   // Waffenmodul: eigenes Geschoss der Bordkanonen (game/bolts.ts, BOLTS)
   immer?: boolean;                                 // im Laden jeder Station (sonst entscheidet ein Würfel je Station)
   img?: string;                                    // eigenes Bild statt des Bildbogens (Schlüssel in den Texturen: aus_…, gerendert aus dem echten Modell von scripts/build-itembilder.mjs)
-  variante?: boolean;                              // Ausführung einer Handwaffe (Kolbrück, Voltmark): nicht in der Beute, im Laden je Station nur eine Handvoll
+  variante?: boolean;                              // Ausführung einer Handwaffe (Kolbrück, Voltmark, Holtbrand): nicht in der Beute, im Laden je Station nur eine Handvoll
   ton?: [number, number, number];                  // Farbton des Teils an der Figur: Faktoren auf sein Bild (Kleidung der „Feierabend“)
   linie?: string;                                  // Hersteller (tornhagen, halvorsund, ostrieg): der Ausrüster der Bastion führt alles davon (inventory.ts)
   kasino?: boolean;                                // nur am Preisschalter der „Feierabend“ (docs/kasino.md)
@@ -127,7 +127,7 @@ export const GEAR = {
   // Aus Epics ShooterGame (seit 2026-11-27, game/granatwerfer.ts): Geschoss mit Bogen, zündet beim Aufschlag; schaden = Mitte der Explosion
   waffe_gw40: { n: 'Granatwerfer GW-40', kind: 'waffe', rar: 2, val: 4200, desc: 'Vier 40-mm-Granaten in der Trommel. Zündet beim Aufschlag, reißt im Umkreis von gut vier Metern alles mit – auch dich, wenn das Ziel zu nah steht. Langsam nachzuladen.', st: { schaden: 90 }, shop: 0, immer: true },
   waffe_splitter: { n: 'Splitterwerfer', kind: 'waffe', rar: 3, val: 9000, desc: 'Ferrox-Technik. Niemand weiß genau, wie er arbeitet.', st: { schaden: 44 }, img: 'aus_sw' },
-  // Waffenlinien Kolbrück und Voltmark (data/handwaffen.ts, docs/handwaffen.md)
+  // Waffenlinien Kolbrück, Voltmark und Holtbrand (data/handwaffen.ts, docs/handwaffen.md)
   ...HW_GEAR,
   // ----- Werkzeuge -----
   // Bergbau mit der Hand (seit 2026-11-24, dungeon.ts): Kristalladern in den Minen; ohne Handbohrer geht es nicht
@@ -203,6 +203,12 @@ export const GEAR = {
 export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = (Object.keys(GEAR) as GearId[]).filter(id => !(GEAR[id] as GearDef).kasino && !(GEAR[id] as GearDef).variante);      // Schaustücke der „Feierabend“ sind weder Beute noch Ware
 export const GEAR_VARIANTEN = (Object.keys(GEAR) as GearId[]).filter(id => (GEAR[id] as GearDef).variante);      // Ausführungen der Handwaffen
-for (const id in WT_GEAR) GEAR_IDS.push(id as GearId);      // Waffenteile: Beute, im Laden nur an der Werkbank
+for (const id in WT_GEAR) GEAR_IDS.push(id as GearId);      // Waffenteile: Beute und Ware, landen im Teilelager der Werkbank
+/** Beutetopf: höchstens acht zufällige Waffenteile neben der übrigen Beute, sonst fände man fast nur noch Teile */
+export function beuteTopf<T extends string>(pool: T[], zufall: () => number = Math.random): T[] {
+  const teile = pool.filter(id => id.startsWith('wt_')), rest = pool.filter(id => !id.startsWith('wt_'));
+  while (teile.length > 8) teile.splice(Math.floor(zufall() * teile.length), 1);
+  return rest.concat(teile);
+}
 export const gearDef = (id: string): GearDef | undefined => (GEAR as Record<string, GearDef>)[id] || WT_GEAR[id] || (id && id.includes('~') ? wbGear(id) : undefined);      // mit ~: an der Werkbank umgebaut
 export const slotKind = (s: GearSlot): GearKind => (s === 'modul1' || s === 'modul2' ? 'modul' : s);

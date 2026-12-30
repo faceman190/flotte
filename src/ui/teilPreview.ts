@@ -5,11 +5,13 @@ import { mannyAnim } from '../game/mannyAvatar';
 import { gearDef } from '../data/gear';
 import { buildHandWeapon, viewModelId } from '../game/mineArt';
 import { LYRA_ITEM, makeLyraGun } from '../game/lyraGuns';
+import { teilModell } from './werkbankBild';
 
 // =====================================================================================
 // Ansicht eines Gegenstands im Ausrüster-Terminal (seit 2026-11-24): Das Modell dreht sich langsam vor dunklem Grund.
 //  - Ausrüstungsteile (Helm, Weste, Anzug, Handschuhe, Stiefel): das Teil allein, oder – „Anprobe“ – an der eigenen Figur
 //  - Waffen: das Modell der Waffe
+//  - Waffenteile: Magazin, Visier, Lauf … allein, aus dem Modell der ersten Waffe, zu der sie passen
 // Alles andere hat kein Modell: itemHasModel() sagt dem Terminal, ob es eine Zeichenfläche anlegen soll.
 // Gezeichnet wie die Schiffsansicht der Werft (shipPreview.ts): mit dem Renderer des Spiels vor dem eigentlichen Bild (prePass).
 // =====================================================================================
@@ -22,8 +24,27 @@ const fill = new THREE.DirectionalLight(0x8fb4d0, 1.4); fill.position.set(5, 1.5
 const back = new THREE.DirectionalLight(0x4fd6c4, 1.6); back.position.set(0, 3, -6); sc.add(back);
 sc.add(new THREE.AmbientLight(0x5a6470, 1.0));
 const pivot = new THREE.Group(); sc.add(pivot);
+// Waffen: weiche Lichtflächen wie auf der Werkbank (werkbankBild.ts). Vor dem dunklen Himmel bliebe blanker Stahl schwarz.
+let studio: THREE.Texture | null = null;
+function studioLicht() {
+  if (studio) return studio;
+  const st = new THREE.Scene(); st.background = new THREE.Color(0x23292e);
+  for (const [x, y, z, w, h, f, k] of [[0, 5, 1.5, 7, 1.8, 0xfff4e6, 9], [-3.2, 2.6, 4, 2.6, 2.2, 0xf4f7ff, 5], [4.5, 1.5, 3, 1, 4, 0xffe2bd, 5], [0, 1.6, -5, 9, 0.4, 0xcfeef0, 4], [0, -4, 0, 12, 12, 0x24211d, 1]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(f).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); st.add(m);
+  }
+  const pm = new THREE.PMREMGenerator(renderer); studio = pm.fromScene(st, 0.03).texture; pm.dispose();
+  st.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+  return studio;
+}
+/** Hülle der sichtbaren Teile (Mündungsfeuer und abgelegte Teile zählen nicht mit) */
+function huelle(g: THREE.Object3D, s: THREE.Sphere) {
+  const b = new THREE.Box3(), t = new THREE.Box3();
+  g.traverseVisible(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(t.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld)); });
+  if (b.isEmpty()) b.setFromObject(g);
+  return b.getBoundingSphere(s);
+}
 
-export const itemHasModel = (id: string) => { const d = gearDef(id); return !!d && (d.kind === 'waffe' || !!(d.teil && TEIL_PLATZ[d.teil])); };
+export const itemHasModel = (id: string) => { const d = gearDef(id); return !!d && (d.kind === 'waffe' || d.kind === 'waffenteil' || !!(d.teil && TEIL_PLATZ[d.teil])); };
 
 // Zwei Puppen: eine in Ruhehaltung für das Teil allein (dessen Maße gelten in dieser Haltung), eine stehend für die Anprobe
 interface Puppe { root: THREE.Object3D; fig: Figur; mixer: THREE.AnimationMixer | null }
@@ -72,12 +93,13 @@ function draw() {
   _c.set(0, 0, 0);
   for (const k of ['teil', 'probe'] as const) if (pp[k]) pp[k]!.root.visible = false;
   if (gun) gun.visible = false;
-  if (d.kind === 'waffe') {
+  if (d.kind === 'waffe' || d.kind === 'waffenteil') {
     if (gunFor !== cur) {
-      const ly = LYRA_ITEM[cur], g = ly ? makeLyraGun(ly)?.g : buildHandWeapon(viewModelId(cur))?.g;
-      if (g) { if (gun) gun.removeFromParent(); gun = g; gunFor = cur; pivot.add(g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); new THREE.Box3().setFromObject(g).getBoundingSphere(_s); g.userData.c = _s.center.clone(); g.userData.r = _s.radius; g.userData.ly = !!ly; }
+      const wt = d.kind === 'waffenteil', ly = wt || LYRA_ITEM[cur], g = wt ? teilModell(cur) : ly ? makeLyraGun(ly as string)?.g : buildHandWeapon(viewModelId(cur))?.g;
+      if (g) { if (gun) gun.removeFromParent(); gun = g; gunFor = cur; pivot.add(g); g.position.set(0, 0, 0); g.rotation.set(ly ? -Math.PI / 2 : 0, 0, 0); pivot.position.set(0, 0, 0); pivot.rotation.set(0, 0, 0); pivot.updateMatrixWorld(true); huelle(g, _s);      // ohne die laufende Drehung messen, sonst sitzt die Mitte daneben
+        g.userData.c = _s.center.clone(); g.userData.r = _s.radius; g.userData.ly = !!ly; }
     }
-    if (gun && gunFor === cur) { gun.visible = true; ready = true; _c.copy(gun.userData.c); r = gun.userData.r * 0.86; }
+    if (gun && gunFor === cur) { gun.visible = true; ready = true; _c.copy(gun.userData.c); r = gun.userData.r * (d.kind === 'waffenteil' ? 1 : 0.86); }
   } else if (probe) {
     puppe('probe');
     const p = pp.probe;
@@ -112,6 +134,7 @@ function draw() {
   const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * (ch / H)), halfW = Math.atan(Math.tan(half) * a);
   const dist = r / Math.sin(Math.min(half, halfW));
   cam.position.set(0, dist * 0.12, dist); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  sc.environment = gun?.visible ? studioLicht() : DEFAULT_ENV as any;
   const rt = renderer.getRenderTarget();
   renderer.setRenderTarget(null);
   renderer.render(sc, cam);

@@ -17,7 +17,7 @@ import { drawFootRing } from '../ui/footHud';
 import { flinch, noteShot } from './avatar';
 import { droneBark } from './barks';
 import { gearStat, addItem, canAdd } from './inventory';
-import { GEAR_IDS, gearDef } from '../data/gear';
+import { GEAR_IDS, beuteTopf, gearDef } from '../data/gear';
 import { SECTOR } from '../data/galaxy';
 import { burst, flash } from './fx';
 import { radio } from '../ui/radio';
@@ -328,7 +328,7 @@ function kill(f: Foe, by = coopNet.id) {
   P.credits += cr; P.earned += cr; P.kills = (P.kills || 0) + 1;
   say(`Drohne zerstört · +${cr} Credits`, '#ffb347');
   if (Math.random() < 0.15) {
-    const pool = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && !['sw_lanze', 'sy_orakel', 'waffe_splitter', 'helm_kristall'].includes(id); });
+    const pool = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar <= 1 && !['sw_lanze', 'sy_orakel', 'waffe_splitter', 'helm_kristall'].includes(id); }));
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (id && canAdd(id) && addItem(id, 1)) say(`Fund im Wrack der Drohne: ${gearDef(id)!.n}`, '#5fd0ff');
   }

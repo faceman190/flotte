@@ -13,7 +13,7 @@ import { texMat, std } from '../core/textures';
 import { P, G, settings, saveGame } from './state';
 import { world } from './world';
 import { burst, flash, clearParticles, particleSize } from './fx';
-import { GEAR_IDS, RARITY, gearDef } from '../data/gear';
+import { GEAR_IDS, RARITY, beuteTopf, gearDef } from '../data/gear';
 import { addItem, canAdd, gearStat, gearFactor } from './inventory';
 import { SECTOR } from '../data/galaxy';
 import { PLANETS, PTYPE } from '../data/planets';
@@ -818,7 +818,7 @@ function lootId(R: () => number, big: boolean): string {
   let tier = r < 0.5 - dg * 0.06 ? 0 : r < 0.86 - dg * 0.05 ? 1 : 2;
   if (big) tier = Math.min(3, tier + 1 + (R() < 0.08 + dg * 0.03 ? 1 : 0));
   tier = Math.min(tier, big ? 3 : 2);
-  const poolIds = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && !['sw_lanze', 'sy_orakel', 'waffe_splitter', 'helm_kristall'].includes(id); });
+  const poolIds = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && !['sw_lanze', 'sy_orakel', 'waffe_splitter', 'helm_kristall'].includes(id); }), R);
   return poolIds[Math.floor(R() * poolIds.length)] || 'fund_datenkern';
 }
 // ---------- Bergbau mit der Hand (seit 2026-11-24, Konzept docs/konzept-welt-und-leben.md Punkt 8) ----------

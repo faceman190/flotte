@@ -11,7 +11,7 @@ import { radio } from '../ui/radio';
 import { buildModelStation } from '../models/stationModels';
 import { buildOutpost } from '../models/structures';
 import { buildShipModel } from '../models/playerShips';
-import { GEAR_IDS, gearDef, RARITY } from '../data/gear';
+import { GEAR_IDS, beuteTopf, gearDef, RARITY } from '../data/gear';
 import { addItem, canAdd } from './inventory';
 import { mergeGeos } from './akademie';
 import type { ShipId } from '../data/ships';
@@ -223,7 +223,7 @@ function reward(g: Gut) {
   if (x < 0.02 && canAdd('fund_siegel')) { addItem('fund_siegel', 1); say(`${gearDef('fund_siegel')!.n} (${RARITY[3].n})`, '#ffb347'); radio('BASTION', 'Ein altes Flottensiegel aus der Werft? Das gehörte einem der ersten Schiffe. Gut aufheben.'); }
   else if (x < 0.24) {
     const tier = R.next() < 0.75 ? 0 : 1;
-    const pool = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && d.kind !== 'fund'; });
+    const pool = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && d.kind !== 'fund'; }), () => R.next());
     const id = pool[Math.floor(R.next() * pool.length)];
     if (id && canAdd(id)) { addItem(id, 1); const d = gearDef(id)!; say(`${d.n} (${RARITY[d.rar].n})`, tier ? '#5fd0ff' : '#aab4c0'); }
   }

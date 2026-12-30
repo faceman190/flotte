@@ -20,6 +20,9 @@ import { missionOffers, acceptMission, abandonMission, MAX_MISSIONS, missionType
 import { RARITY, KIND_N, GEAR_SLOTS, WEAR_SLOTS, gearDef, isShipKind, type GearKind, type GearSlot } from '../data/gear';
 import { shipMods, gearStock, gearBuyPrice, gearSellPrice, buyGear, sellGear, toLocker, fromLocker, invCap, invCount, canAdd, canStore, LOCKER_SLOTS } from '../game/inventory';
 import { gearIcon } from './icons';
+import { teilVerkaufen, teilZahl, wbWaffen } from '../game/werkbankLager';
+import { WB, WB_PLAETZE, WT_INFO, teilWirkung, wbStandItem } from '../data/werkbank';
+import { HW } from '../data/handwaffen';
 import { statRows } from './invApp';
 import { showItem, hideItem, itemHasModel } from './teilPreview';
 import { trachtOf } from '../game/avatar';
@@ -51,7 +54,7 @@ const cart = { sell: {} as Partial<Record<ItemId, number>>, buy: {} as Partial<R
 let refSel: Partial<Record<ItemId, number>> = {};      // Raffinerie: gewählte Chargen je Rohstoff
 let wkShip = 0;      // Werkstatt: gewähltes Schiff (uid eines abgestellten Schiffs dieser Station, 0 = das aktive)
 let selShip: ShipId | null = null, selUp: UpgId | null = null, selFz: FzId | null = null;      // selFz: in der Werft ein Bodenfahrzeug gewählt (statt eines Schiffs)
-const resetSel = () => { cart.sell = {}; cart.buy = {}; refSel = {}; selShip = null; selUp = null; selFz = null; wkShip = 0; shop.mode = 'kauf'; shop.cat = 'alle'; shop.sub = ''; shop.q = ''; shop.sel = ''; shop.probe = false; shop.nurSpind = false; };
+const resetSel = () => { cart.sell = {}; cart.buy = {}; refSel = {}; selShip = null; selUp = null; selFz = null; wkShip = 0; shop.mode = 'kauf'; shop.cat = 'alle'; shop.sub = ''; shop.q = ''; shop.passt = ''; shop.sel = ''; shop.probe = false; shop.nurSpind = false; };
 
 const CHARGE_COST = 40, PAINT_COST = 250;
 // Servicepreise (Flottenrat-Rang gibt Rabatt, Misstrauen kostet Aufschlag)
@@ -417,49 +420,63 @@ const SHOP_CATS: { k: string; n: string; kinds: GearKind[] }[] = [
   { k: 'waffen', n: 'Waffen', kinds: ['waffe'] },
   { k: 'technik', n: 'Werkzeug und Module', kinds: ['werkzeug', 'modul'] },
   { k: 'verbrauch', n: 'Verbrauch und Fundstücke', kinds: ['verbrauch', 'fund'] },
+  { k: 'teile', n: 'Waffenteile', kinds: ['waffenteil'] },
   { k: 'schiff', n: 'Schiffsmodule', kinds: ['schiffswaffe', 'schiffsabwehr', 'schiffsantrieb', 'schiffssystem'] },
 ];
-const KIND_ORDER = SHOP_CATS.flatMap(c => c.kinds);
-const shop = { mode: 'kauf' as ShopMode, cat: 'alle', sub: '', q: '', sel: '', ziel: 'rucksack' as 'rucksack' | 'spind', probe: false, nurSpind: false };      // nurSpind: Spind im Quartier (nur einlagern und herausnehmen, kein Handel)
+const KIND_ORDER = SHOP_CATS.flatMap(c => c.kinds), TEIL_ORDER = ['magazin', 'visier', 'muendung', 'unten', 'seite', 'lauf', 'schaft'];
+const TEIL_N: Record<string, string> = { ...Object.fromEntries(WB_PLAETZE.map(p => [p.id, p.n])), magazin: 'Magazine', visier: 'Visiere', unten: 'Griffe und Zweibeine', lauf: 'Läufe', schaft: 'Schäfte' };
+/** Verkauf: Waffenteile kommen aus dem Teilelager, ihr Schlüssel ist die Kennung statt der Platznummer */
+const istTeil = (id: string) => id.startsWith('wt_');
+const eigeneModelle = () => new Set(wbWaffen().map(w => wbStandItem(w.id)!.waffe));
+const shop = { mode: 'kauf' as ShopMode, cat: 'alle', sub: '', q: '', passt: '', sel: '', ziel: 'rucksack' as 'rucksack' | 'spind', probe: false, nurSpind: false };      // nurSpind: Spind im Quartier (nur einlagern und herausnehmen, kein Handel)
 interface ShopRow { key: string; id: string; n: number }
 function shopRows(): ShopRow[] {
   const rows: ShopRow[] = shop.mode === 'kauf'
     ? gearStock(st().id, world.def!.danger).map(id => ({ key: id, id, n: 1 }))
-      .sort((a, b) => KIND_ORDER.indexOf(gearDef(a.id)!.kind) - KIND_ORDER.indexOf(gearDef(b.id)!.kind) || gearDef(a.id)!.val - gearDef(b.id)!.val)
+      .sort((a, b) => KIND_ORDER.indexOf(gearDef(a.id)!.kind) - KIND_ORDER.indexOf(gearDef(b.id)!.kind) || (istTeil(a.id) && istTeil(b.id) ? TEIL_ORDER.indexOf(WT_INFO[a.id].platz) - TEIL_ORDER.indexOf(WT_INFO[b.id].platz) : 0) || gearDef(a.id)!.val - gearDef(b.id)!.val)
     : (shop.mode === 'verkauf' ? P.inv : P.locker).map((it, i) => ({ key: String(i), id: it.id, n: it.n }));
+  if (shop.mode === 'verkauf' && !shop.nurSpind) for (const id in P.wteile || {}) if (WT_INFO[id]) rows.push({ key: id, id, n: P.wteile![id] });
+  if (shop.cat === 'teile') {
+    const mein = shop.passt === 'meine' ? eigeneModelle() : null;
+    return rows.filter(r => istTeil(r.id) && (!shop.sub || WT_INFO[r.id].platz === shop.sub) && (!shop.passt || Object.keys(WT_INFO[r.id].waffen).some(w => (mein ? mein.has(w) : w === shop.passt))));
+  }
   const kinds = shop.sub ? [shop.sub as GearKind] : SHOP_CATS.find(c => c.k === shop.cat)?.kinds;
   return kinds ? rows.filter(r => kinds.includes(gearDef(r.id)!.kind)) : rows;
 }
+/** „KA-68“ oder „7 Waffen von Kolbrück“ */
+const FIRMA_N: Record<string, string> = { k: 'Kolbrück', v: 'Voltmark', h: 'Holtbrand' };
+const passtKurz = (id: string) => { const l = Object.keys(WT_INFO[id].waffen); return l.length === 1 ? HW[l[0]].name : `${l.length} Waffen von ${FIRMA_N[l[0][0]]}`; };
 const shortCr = (v: number) => (v >= 10000 ? (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace('.', ',') + 'k' : fmtN(v));
 function vAusruester(): View {
   const rows = shopRows(), buy = shop.mode === 'kauf';
   if (!rows.some(r => r.key === shop.sel)) shop.sel = rows[0]?.key || '';
   const sel = rows.find(r => r.key === shop.sel) || null;
   const cat = SHOP_CATS.find(c => c.k === shop.cat);
-  const opt = (v: string, n: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`;
+  const opt = (v: string, n: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`, teile = shop.cat === 'teile';
   // ----- Raster -----
   const card = (r: ShopRow) => {
-    const d = gearDef(r.id)!, pr = buy ? gearBuyPrice(r.id) : gearSellPrice(r.id) * r.n;
+    const d = gearDef(r.id)!, pr = buy ? gearBuyPrice(r.id) : gearSellPrice(r.id) * r.n, wt = istTeil(r.id), da = wt && buy ? teilZahl(r.id) : 0;
     const lock = buy ? gearLock(d, st().id, secId()) : null;
-    const ok = buy ? !lock && P.credits >= pr && (shop.ziel === 'spind' ? canStore(r.id) : canAdd(r.id)) : true;
+    const ok = buy ? !lock && P.credits >= pr && (wt ? da < 99 : shop.ziel === 'spind' ? canStore(r.id) : canAdd(r.id)) : true;
     const quick = buy ? `<button class="shQ" data-a="gbuy" data-k="${r.id}" ${ok ? '' : 'disabled'}>${lock ? '🔒 Rang nötig' : 'Sofort kaufen'}</button>`
       : shop.mode === 'verkauf' && shop.nurSpind ? `<button class="shQ" data-a="gstore" data-n="${r.key}" ${canStore(r.id) ? '' : 'disabled'}>Einlagern</button>`
       : shop.mode === 'verkauf' ? `<button class="shQ" data-a="${r.n > 1 ? 'gsellall' : 'gsell'}" data-n="${r.key}">Verkaufen</button>`
       : `<button class="shQ" data-a="gtake" data-n="${r.key}">Nehmen</button>`;
     return `<div class="shCard${r.key === shop.sel ? ' on' : ''}" data-n="${esc(d.n.toLowerCase())}" style="--rc:${RARITY[d.rar].c}">
-      <button class="shPic" data-a="shsel" data-k="${r.key}" aria-label="${esc(d.n)}">${gearIcon(r.id, 98)}${r.n > 1 ? `<em>${r.n}</em>` : ''}</button>
-      <button class="shInfo" data-a="shsel" data-k="${r.key}"><b>${esc(d.n)}</b><small>${KIND_N[d.kind]} · ${RARITY[d.rar].n}</small>
+      <button class="shPic" data-a="shsel" data-k="${r.key}" aria-label="${esc(d.n)}">${gearIcon(r.id, 98)}${r.n > 1 ? `<em>${r.n}</em>` : da ? `<em>${da}</em>` : ''}</button>
+      <button class="shInfo" data-a="shsel" data-k="${r.key}"><b>${esc(d.n)}</b><small>${wt ? passtKurz(r.id) : KIND_N[d.kind]} · ${RARITY[d.rar].n}</small>
         <span class="shPr${buy && P.credits < pr ? ' dn' : ''}">${shop.mode === 'spind' ? 'Im Spind' : shop.nurSpind ? 'Im Rucksack' : `¤ ${shortCr(pr)}`}</span></button>
       ${quick}</div>`;
   };
   const empty = buy ? 'In dieser Auswahl führt der Ausrüster nichts.' : shop.mode === 'verkauf' ? (shop.nurSpind ? 'Im Rucksack liegt nichts zum Einlagern. Angelegtes musst du erst ablegen.' : 'Im Rucksack liegt nichts aus dieser Auswahl.') : 'Im Spind liegt nichts aus dieser Auswahl. Er ist von jedem Ausrüster aus erreichbar.';
   let h = `<section class="pn sh">
     <div class="shTop"><div class="shTabs">${(shop.nurSpind ? ['spind', 'verkauf'] as ShopMode[] : ['kauf', 'verkauf', 'spind'] as ShopMode[]).map(m => `<button data-a="shmode" data-k="${m}" class="${m === shop.mode ? 'on' : ''}">${m === 'kauf' ? 'Kaufen' : m === 'verkauf' ? (shop.nurSpind ? 'Einlagern' : 'Verkaufen') : shop.nurSpind ? 'Im Spind' : 'Spind'}</button>`).join('')}</div>
-      <p class="hint">${shop.nurSpind ? 'Dein Spind im Quartier. Kaufen und verkaufen kannst du beim Ausrüster auf Deck 3.' : buy ? 'Angelegt wird Gekauftes im Flottenband unter „Ausrüstung“ (Taste I).' : shop.mode === 'verkauf' ? 'Händler zahlen 45 % des Werts. Angelegtes musst du erst ablegen.' : 'Der Spind ist von jedem Ausrüster aus erreichbar.'}</p>${shop.nurSpind ? '' : '<button data-a="werkbank">Waffenwerkbank</button>'}</div>
+      <p class="hint">${shop.nurSpind ? 'Dein Spind im Quartier. Kaufen und verkaufen kannst du beim Ausrüster auf Deck 3.' : teile && shop.mode !== 'spind' ? 'Teile liegen im Teilelager, nicht im Rucksack. An die Waffe kommen sie an der Waffenwerkbank.' : buy ? 'Angelegt wird Gekauftes im Flottenband unter „Ausrüstung“ (Taste I).' : shop.mode === 'verkauf' ? 'Händler zahlen 45 % des Werts. Angelegtes musst du erst ablegen.' : 'Der Spind ist von jedem Ausrüster aus erreichbar.'}</p>${shop.nurSpind ? '' : '<button data-a="werkbank">Waffenwerkbank</button>'}</div>
     <div class="shFilt">
-      ${buy ? `<label><span class="lb">Ziel</span><select data-f="ziel">${opt('rucksack', `Rucksack · ${P.inv.length}/${invCap()}`, shop.ziel)}${opt('spind', `Spind · ${P.locker.length}/${LOCKER_SLOTS}`, shop.ziel)}</select></label>` : ''}
+      ${buy && !teile ? `<label><span class="lb">Ziel</span><select data-f="ziel">${opt('rucksack', `Rucksack · ${P.inv.length}/${invCap()}`, shop.ziel)}${opt('spind', `Spind · ${P.locker.length}/${LOCKER_SLOTS}`, shop.ziel)}</select></label>` : ''}
       <label><span class="lb">Kategorie</span><select data-f="cat">${opt('alle', 'Alle Kategorien', shop.cat)}${SHOP_CATS.map(c => opt(c.k, c.n, shop.cat)).join('')}</select></label>
-      <label><span class="lb">Unterkategorie</span><select data-f="sub" ${cat && cat.kinds.length > 1 ? '' : 'disabled'}>${opt('', 'Alle', shop.sub)}${(cat?.kinds || []).map(k => opt(k, KIND_N[k], shop.sub)).join('')}</select></label>
+      <label><span class="lb">Unterkategorie</span><select data-f="sub" ${teile || cat && cat.kinds.length > 1 ? '' : 'disabled'}>${opt('', 'Alle', shop.sub)}${teile ? TEIL_ORDER.map(p => opt(p, TEIL_N[p], shop.sub)).join('') : (cat?.kinds || []).map(k => opt(k, KIND_N[k], shop.sub)).join('')}</select></label>
+      ${teile ? `<label><span class="lb">Passt zu</span><select data-f="passt">${opt('', 'Alle Waffen', shop.passt)}${opt('meine', 'Meine Waffen', shop.passt)}${Object.keys(WB).map(w => opt(w, HW[w].name, shop.passt)).join('')}</select></label>` : ''}
       <label class="grow"><span class="lb">Suche</span><input data-f="q" type="search" placeholder="Name des Gegenstands" value="${esc(shop.q)}" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="shGrid">${rows.map(card).join('') || `<p class="hint shNone">${empty}</p>`}</div></section>`;
@@ -470,18 +487,19 @@ function vAusruester(): View {
     const id = sel.id, d = gearDef(id)!, pr = gearBuyPrice(id), sp = gearSellPrice(id);
     const slot = (GEAR_SLOTS as string[]).includes(d.kind) ? d.kind as GearSlot : null, cmp = slot && P.gear[slot] && P.gear[slot] !== id ? gearDef(P.gear[slot]!) : undefined;
     const model = itemHasModel(id), wear = !!d.teil && (WEAR_SLOTS as string[]).includes(d.kind);
-    const room = shop.ziel === 'spind' ? canStore(id) : canAdd(id), have = invCount(id) + P.locker.reduce((a, it) => a + (it.id === id ? it.n : 0), 0);
+    const wt = istTeil(id), room = wt ? teilZahl(id) < 99 : shop.ziel === 'spind' ? canStore(id) : canAdd(id), have = wt ? teilZahl(id) : invCount(id) + P.locker.reduce((a, it) => a + (it.id === id ? it.n : 0), 0);
     h += `<div class="shName" style="--rc:${RARITY[d.rar].c}"><h3>${esc(d.n)}</h3><p class="lb">${KIND_N[d.kind]} · ${RARITY[d.rar].n}</p></div>
-      <div class="shFacts">${statRows(d, buy ? cmp : undefined)}${d.stack ? `<div class="row"><span>Stapel</span><b>bis ${d.stack}</b></div>` : ''}
-        <div class="row"><span>Im Besitz</span><b>${have}</b></div></div>
+      <div class="shFacts">${statRows(d, buy ? cmp : undefined)}${wt ? teilWirkung(id).map(t => { const i = t.search(/[+−\d]/); return `<div class="row"><span>${esc(t.slice(0, i))}</span><b>${esc(t.slice(i))}</b></div>`; }).join('') : ''}${d.stack && !wt ? `<div class="row"><span>Stapel</span><b>bis ${d.stack}</b></div>` : ''}
+        <div class="row"><span>${wt ? 'Im Teilelager' : 'Im Besitz'}</span><b>${have}</b></div></div>
       ${buy && cmp ? `<p class="hint">Verglichen mit dem angelegten: ${esc(cmp.n)}</p>` : ''}
-      <p class="shDesc">${esc(d.desc)}</p>
+      <p class="shDesc">${esc(d.desc)}${wt ? ` Passt zu: ${Object.keys(WT_INFO[id].waffen).map(w => HW[w].name).join(', ')}.` : ''}</p>
       <div class="shView">${model ? '<canvas id="tmItem"></canvas>' : `<div class="shBig">${gearIcon(id, 190)}</div>`}
         ${model && wear ? `<button class="sm shProbe" data-a="shprobe">${shop.probe ? 'Nur das Teil' : 'Anprobieren'}</button>` : ''}</div>`;
     const glock = buy ? gearLock(d, st().id, secId()) : null;
     if (glock) h += `<p class="dn">Gesperrt: ${glock}.</p><button class="pri big" disabled><span>Rang nötig</span><span class="mo">${fmtN(pr)} Cr</span></button>`;
-    else if (buy) h += `<button class="pri big" data-a="gbuy" data-k="${id}" ${P.credits >= pr && room ? '' : 'disabled'}><span>${P.credits < pr ? 'Zu wenig Credits' : !room ? (shop.ziel === 'spind' ? 'Spind voll' : 'Rucksack voll') : 'Kaufen'}</span><span class="mo">${fmtN(pr)} Cr</span></button>`;
+    else if (buy) h += `${wt && have ? '<button data-a="werkbank">An der Waffenwerkbank anbauen</button>' : ''}<button class="pri big" data-a="gbuy" data-k="${id}" ${P.credits >= pr && room ? '' : 'disabled'}><span>${P.credits < pr ? 'Zu wenig Credits' : !room ? (wt ? 'Lager voll' : shop.ziel === 'spind' ? 'Spind voll' : 'Rucksack voll') : 'Kaufen'}</span><span class="mo">${fmtN(pr)} Cr</span></button>`;
     else if (shop.mode === 'verkauf' && shop.nurSpind) h += `<button class="pri big" data-a="gstore" data-n="${sel.key}" ${canStore(id) ? '' : 'disabled'}><span>${canStore(id) ? 'In den Spind legen' : 'Spind voll'}</span><span class="mo">${P.locker.length}/${LOCKER_SLOTS}</span></button>`;
+    else if (wt) h += `${sel.n > 1 ? `<div class="shActs"><button data-a="gsell" data-n="${id}">Eins verkaufen · ${fmtN(sp)}</button></div>` : ''}<button class="pri big" data-a="${sel.n > 1 ? 'gsellall' : 'gsell'}" data-n="${id}"><span>${sel.n > 1 ? `Alle ${sel.n} verkaufen` : 'Verkaufen'}</span><span class="mo">+${fmtN(sp * sel.n)} Cr</span></button>`;
     else if (shop.mode === 'verkauf') h += `<div class="shActs"><button data-a="gstore" data-n="${sel.key}">In den Spind</button>${sel.n > 1 ? `<button data-a="gsell" data-n="${sel.key}">Eins verkaufen · ${fmtN(sp)}</button>` : ''}</div>
       <button class="pri big" data-a="${sel.n > 1 ? 'gsellall' : 'gsell'}" data-n="${sel.key}"><span>${sel.n > 1 ? `Alle ${sel.n} verkaufen` : 'Verkaufen'}</span><span class="mo">+${fmtN(sp * sel.n)} Cr</span></button>`;
     else h += `<button class="pri big" data-a="gtake" data-n="${sel.key}"><span>In den Rucksack</span><span class="mo">${P.inv.length}/${invCap()}</span></button>`;
@@ -769,8 +787,12 @@ $('dockCard').addEventListener('click', e => {
   if (a === 'shprobe') shop.probe = !shop.probe;
   if (a === 'werkbank') { hideItem(); dockHooks.werkbank(); return; }
   if (a === 'gbuy' && gearLock(gearDef(k), st().id, secId())) { note = 'Dafür reicht dein Ruf hier noch nicht.'; render(); return; }
-  if (a === 'gbuy') { const pr = gearBuyPrice(k), er = buyGear(k, shop.ziel); note = er || `${gearDef(k)!.n} gekauft: −${fmtN(pr)} Credits. ${shop.ziel === 'spind' ? 'Liegt im Spind.' : 'Liegt im Rucksack: anlegen im Flottenband unter „Ausrüstung“ (Taste I).'}`; if (!er) sfx('ui_confirm', 0.5, 1, () => snd(700, 0.12, 'sine', 0.05, -200)); }
-  if (a === 'gsell' || a === 'gsellall') { const nm = gearDef(P.inv[n]?.id || '')?.n || '', cr = sellGear(n, a === 'gsell' ? 1 : 9999); if (cr) { note = `${nm} verkauft: +${fmtN(cr)} Credits.`; snd(600, 0.12, 'sine', 0.05, 200); } }
+  if (a === 'gbuy') { const pr = gearBuyPrice(k), er = buyGear(k, shop.ziel); note = er || `${gearDef(k)!.n} gekauft: −${fmtN(pr)} Credits. ${istTeil(k) ? 'Liegt im Teilelager: an der Waffenwerkbank anbauen.' : shop.ziel === 'spind' ? 'Liegt im Spind.' : 'Liegt im Rucksack: anlegen im Flottenband unter „Ausrüstung“ (Taste I).'}`; if (!er) sfx('ui_confirm', 0.5, 1, () => snd(700, 0.12, 'sine', 0.05, -200)); }
+  const tk = b.dataset.n || '';
+  if ((a === 'gsell' || a === 'gsellall') && istTeil(tk)) {
+    let cr = 0; for (let i = a === 'gsell' ? 1 : teilZahl(tk); i > 0; i--) cr += teilVerkaufen(tk);
+    if (cr) { note = `${gearDef(tk)!.n} verkauft: +${fmtN(cr)} Credits.`; snd(600, 0.12, 'sine', 0.05, 200); }
+  } else if (a === 'gsell' || a === 'gsellall') { const nm = gearDef(P.inv[n]?.id || '')?.n || '', cr = sellGear(n, a === 'gsell' ? 1 : 9999); if (cr) { note = `${nm} verkauft: +${fmtN(cr)} Credits.`; snd(600, 0.12, 'sine', 0.05, 200); } }
   if (a === 'gstore') { const er = toLocker(n); note = er || 'In den Spind gelegt.'; }
   if (a === 'gtake') { const er = fromLocker(n); note = er || 'Aus dem Spind genommen.'; }
   if (a === 'accept') {
@@ -834,6 +856,7 @@ $('dockCard').addEventListener('change', e => {
   if (f === 'ziel') shop.ziel = el.value as 'rucksack' | 'spind';
   if (f === 'cat') { shop.cat = el.value; shop.sub = ''; }
   if (f === 'sub') shop.sub = el.value;
+  if (f === 'passt') shop.passt = el.value;
   snd(700, 0.04, 'sine', 0.025, 200);
   render();
 });

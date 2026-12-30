@@ -19,6 +19,8 @@ const OPTIK: Record<string, Optik> = {
   fern: { hinten: 0.014, r: [0.0199, 0.0199], auge: 0.09, zoom: 8, art: 'glas', bild: 'fern' },
   digital: { hinten: 0.0022, r: [0.015, 0.0122], auge: 0.075, zoom: 3, art: 'schirm', bild: 'digital' },
   waerme: { hinten: 0.0112, r: [0.0152, 0.0122], auge: 0.077, zoom: 3, art: 'schirm', bild: 'waerme' },
+  fernrohr: { hinten: 0.0085, r: [0.0152, 0.0152], auge: 0.088, zoom: 6, art: 'glas', bild: 'fernrohr' },
+  linsenvisier: { hinten: 0.006, r: [0.0133, 0.0133], auge: 0.075, zoom: 2, art: 'glas', bild: 'linsen' },
   spektral: { hinten: 0.0128, r: [0.0152, 0.0127], auge: 0.079, zoom: 6, art: 'schirm', bild: 'spektral' },
 };
 // Leuchtpunktvisiere: das Glas ist frei, das Zeichen steht fest auf der Bildmitte (es liegt optisch im Unendlichen). abst: Auge–Glas (m),
@@ -27,13 +29,14 @@ interface Punkt { r: [number, number]; form: number; bild: string; vor: number }
 const PUNKT: Record<string, Punkt> = {
   Kolbrueck_reflex: { r: [0.0118, 0.0121], form: 2, bild: 'punkt', vor: 0.001 },
   Kolbrueck_holo: { r: [0.0157, 0.014], form: 2, bild: 'kreis', vor: 0.001 },
+  Holtbrand_glimmvisier: { r: [0.0141, 0.0162], form: 2, bild: 'glimm', vor: 0.004 },
   Voltmark_reflex: { r: [0.013, 0.013], form: 1, bild: 'kreuz', vor: 0.004 },
   Voltmark_holo: { r: [0.0155, 0.0165], form: 2, bild: 'winkel', vor: 0.004 },
 };
 const ABSTAND = { lang: 0.125, pistol: 0.26 };
 // Lochkimme: Aus der Nähe verschwimmt das kleine Loch zu einem weiten Ring. Hier wird es weiter geschnitten, nur durch die Kimme, das Korn bleibt
 const LOCHKIMME = { abst: 0.09, r: 0.0074, tief: 0.022 };
-const ART: Record<string, number> = { zf: 0, prisma: 0, fern: 0, digital: 1, waerme: 2, spektral: 3 };
+const ART: Record<string, number> = { fernrohr: 0, linsen: 0, zf: 0, prisma: 0, fern: 0, digital: 1, waerme: 2, spektral: 3 };
 /** Blickwinkel, mit dem Waffe und Körper beim Zielen gezeichnet werden (Grad, senkrecht) */
 const WEITE = { optik: 40, offen: 42, pistol: 44 };
 interface Plan { o: Optik | null; pt: Punkt | null; loch: boolean; auge: number; fov: number; linse: number; farbe: [number, number, number] }
@@ -42,9 +45,9 @@ function plan(id: string | null): Plan | null {
   if (!id) return null;
   if (id in plaene) return plaene[id];
   const W = HW[id]; if (!W) return (plaene[id] = null);
-  const teil = W.aufsaetze.find(a => OPTIK[a.teil])?.teil, o = teil ? OPTIK[teil] : null, satz = HW_MODELLE[W.modell].satz, pt = o ? null : PUNKT[satz + '_' + W.aufsaetze.find(a => a.teil === 'reflex' || a.teil === 'holo')?.teil] || null, kurz = W.halt === 'pistol', loch = W.aufsaetze.some(a => a.teil === 'visier_h');
-  const linse = o ? W.okular![0] + o.hinten : pt ? W.auge + (kurz ? ABSTAND.pistol : ABSTAND.lang) : loch ? W.auge + LOCHKIMME.abst : 0;
-  const f = satz === 'Voltmark' ? HW_LEUCHT[W.farbe][0] : [1, 0.03, 0.02], hell = Math.max(...f);
+  const teil = W.aufsaetze.find(a => OPTIK[a.teil])?.teil, o = teil ? OPTIK[teil] : null, satz = HW_MODELLE[W.modell].satz, pt = o ? null : PUNKT[satz + '_' + W.aufsaetze.find(a => PUNKT[satz + '_' + a.teil])?.teil] || null, kurz = W.halt === 'pistol', loch = W.loch !== undefined && !o && !pt || W.aufsaetze.some(a => a.teil === 'visier_h');
+  const linse = o ? W.okular![0] + o.hinten : pt ? W.scheibe ?? W.auge + (kurz ? ABSTAND.pistol : ABSTAND.lang) : loch ? W.loch?.[0] ?? W.auge + LOCHKIMME.abst : 0;
+  const f = satz !== 'Kolbrueck' ? HW_LEUCHT[W.farbe][0] : [1, 0.03, 0.02], hell = Math.max(...f);
   return (plaene[id] = { o, pt, loch, linse, auge: o ? linse - o.auge : W.auge, fov: o ? WEITE.optik : kurz ? WEITE.pistol : WEITE.offen,
     farbe: f.map(v => 0.12 + 0.88 * Math.sqrt(v / hell)) as [number, number, number] });
 }
@@ -89,7 +92,7 @@ export function zielBild(id: string | null, g: THREE.Object3D | null | undefined
   const th = Math.tan(cam.fov * Math.PI / 360), tb = th + (Math.tan(p.fov * Math.PI / 360) - th) * aim;
   bodyPass.fov = 2 * Math.atan(tb) * 180 / Math.PI;
   if (p.pt) { leuchtpunkt(p, p.pt, HW[id!].visier, g, cam, aim, tb); return; }
-  if (p.loch && aim > 0.3) { g.updateWorldMatrix(true, false); const r = LOCHKIMME.r * Math.min(1, (aim - 0.3) / 0.6); hwDurchblick(_w.copy(g.localToWorld(_v.set(p.linse, 0, HW[id!].visier))).applyMatrix4(cam.matrixWorldInverse), r, r, 1, LOCHKIMME.tief, LOCHKIMME.tief); }
+  if (p.loch && aim > 0.3) { g.updateWorldMatrix(true, false); const r = (HW[id!].loch?.[1] ?? LOCHKIMME.r) * Math.min(1, (aim - 0.3) / 0.6); hwDurchblick(_w.copy(g.localToWorld(_v.set(p.linse, 0, HW[id!].visier))).applyMatrix4(cam.matrixWorldInverse), r, r, 1, LOCHKIMME.tief, LOCHKIMME.tief); }
   if (!p.o) return;
   const o = p.o, L = linse || baueLinse(), u = L.material.uniforms, W = HW[id!];
   g.updateWorldMatrix(true, false); g.localToWorld(_v.set(p.linse, 0, W.visier)); _w.copy(_v).applyMatrix4(cam.matrixWorldInverse);
@@ -218,7 +221,18 @@ function strichbild(art: string): THREE.CanvasTexture {
     for (let i = 1; i <= 9; i++) { const h = i % 2 ? 0.014 : 0.034; strich(-h, -i * 0.075, h, -i * 0.075, 0.005); if (i % 2 === 0) text(String(i), 0.055, -i * 0.075, 0.05); }
     for (const v of [-1, 1]) for (let j = 1; j <= 3; j++) punkt(v * j * 0.075, -0.3, 0.005, DUNKEL), punkt(v * j * 0.075, -0.45, 0.005, DUNKEL);
     punkt(0, 0, 0.0085); ring(0.045, 0.005, LICHT); hof(0.075);
-  } else if (art === 'punkt') { punkt(0, 0, 0.05); hof(0.13); }
+  } else if (art === 'fernrohr') {
+    // Holtbrand Fernrohr 6×: drei kräftige Balken, feiner Faden, glühender Mittelpunkt
+    for (const v of [-1, 1]) { strich(v * 0.05, 0, v * 0.4, 0, 0.006); strich(v * 0.4, 0, v * 0.98, 0, 0.045); }
+    strich(0, -0.05, 0, -0.4, 0.006); strich(0, -0.4, 0, -0.98, 0.045); strich(0, 0.05, 0, 0.98, 0.006);
+    for (let i = 1; i <= 3; i++) strich(-0.05 + i * 0.01, -0.09 * i, 0.05 - i * 0.01, -0.09 * i, 0.006);
+    ring(0.93, 0.008); punkt(0, 0, 0.014); hof(0.09);
+  } else if (art === 'linsen') {
+    // Holtbrand Linsenvisier 2×: Glühfaden als Kreuz mit Ring
+    for (const v of [-1, 1]) { strich(v * 0.09, 0, v * 0.66, 0, 0.016, LICHT); strich(0, v * 0.09, 0, v * 0.66, 0.016, LICHT); }
+    ring(0.35, 0.016, LICHT); punkt(0, 0, 0.022); hof(0.2);
+  } else if (art === 'glimm') { ring(0.36, 0.036, LICHT); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = Math.cos(a), y = Math.sin(a); strich(x * 0.36, y * 0.36, x * 0.6, y * 0.6, 0.036, LICHT); } punkt(0, 0, 0.045); hof(0.16); }
+  else if (art === 'punkt') { punkt(0, 0, 0.05); hof(0.13); }
   else if (art === 'kreis') { ring(0.62, 0.032, LICHT); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = Math.cos(a), y = Math.sin(a); strich(x * 0.62, y * 0.62, x * 0.76, y * 0.76, 0.032, LICHT); } punkt(0, 0, 0.04); hof(0.11); }
   else if (art === 'kreuz') { ring(0.42, 0.03, LICHT); punkt(0, 0, 0.042); for (const v of [-1, 1]) strich(v * 0.42, 0, v * 0.6, 0, 0.03, LICHT); hof(0.12); }
   else if (art === 'winkel') { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; ring(0.6, 0.034, LICHT, a - 0.55, a + 0.55); } strich(0, -0.3, 0, -0.6, 0.03, LICHT); punkt(0, 0, 0.042); hof(0.12); }

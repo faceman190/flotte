@@ -986,3 +986,7 @@ body.cockpit #ctrlP{bottom:auto;top:64px;transform-origin:top left;opacity:.82}
 #werk.laedt::after{content:'Modell wird geladen';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--tn);font:600 17px var(--fh)}
 @media(max-width:1180px){#werk .wkL{width:215px}#werk .wkR{width:310px}#werk .wkT{grid-template-columns:56px 1fr auto}#werk .wkP{width:56px}#werk .wkName input{width:210px}#werk .wkO span{display:none}}
 #werk:not(.hidden)~#netBar,body:has(#werk:not(.hidden)) #netBar{visibility:hidden}
+#werk .wkAn{display:flex;flex-direction:column;gap:4px;font:600 13px var(--fh);color:var(--tu)}
+#werk .wkAn select{height:36px;background:rgba(24,33,40,.92);color:var(--th);border:1px solid var(--tl);padding:0 8px;font:600 15px var(--fh);outline:none;border-radius:0;width:100%;cursor:pointer}
+#werk .wkAn select:focus-visible{border-color:var(--tt)}#werk .wkAn option,#werk .wkAn optgroup{background:#182128;color:#f2f5f7}
+#werk .wkKein small{display:block;margin-top:6px;font-size:12.5px}

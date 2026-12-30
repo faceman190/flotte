@@ -1,6 +1,7 @@
 import { P, G } from './state';
 import { gearLock, serviceFactor } from './reputation';
-import { invHooks } from './inventory';
+import { gearStock, invHooks } from './inventory';
+import { SECTOR } from '../data/galaxy';
 import { gearDef } from '../data/gear';
 import { WB_NAME, WB_PLAETZE, teilVon, vmVon, wbKennt, wbPasst, wbStandItem, type WbPlatzId, type WbStand } from '../data/werkbank';
 
@@ -14,6 +15,8 @@ export const teilPreis = (id: string) => Math.round((gearDef(id)?.val || 0) * se
 export const teilErloes = (id: string) => Math.round((gearDef(id)?.val || 0) * 0.45);
 /** Rang, der hier zum Kauf fehlt (null: frei). Wie bei fertigen Waffen: seltene Teile ab „Bekannt“, Spitzenteile ab „Vertraut“. Eigene und gefundene Teile brauchen keinen Rang. */
 export const teilSperre = (id: string) => gearLock(gearDef(id), G.dockedAt?.id || '', P.sector);
+/** führt der Ausrüster dieser Station die Waffe? Die KA-68 gibt es an jeder Werkbank. */
+export const waffeHier = (id: string) => id === 'waffe_ka68' || gearStock(G.dockedAt?.id || '', SECTOR[P.sector]?.danger ?? 1).includes(id);
 WB_NAME.von = vm => P.wnamen?.[vm] || '';
 
 /** Waffe im Besitz, die an die Werkbank passt: ort −1 = in der Hand, sonst Platz im Rucksack */
@@ -43,7 +46,7 @@ export function wbFehlt(alt: WbStand, neu: WbStand) {
 export function wbUmbauen(w: WbWahl, neu: WbStand, name: string, kaufen: boolean): string {
   const id = w.ort < 0 ? P.gear.waffe : P.inv[w.ort]?.id, alt = wbStandItem(id);
   if (!alt || id !== w.id || alt.waffe !== neu.waffe) return 'Die Waffe liegt nicht mehr auf der Werkbank.';
-  for (const p of ['lauf', 'unten'] as WbPlatzId[]) { const g = wbPasst(neu, p, neu.teile[p]); if (g) return g; }
+  for (const p of ['lauf', 'unten', 'seite', 'magazin'] as WbPlatzId[]) { const g = wbPasst(neu, p, neu.teile[p]); if (g) return g; }
   const f = wbFehlt(alt, neu);
   if (f.l.length) {
     if (!kaufen) return 'Es fehlen Teile.';

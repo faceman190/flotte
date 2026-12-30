@@ -2,12 +2,12 @@ import { $, esc, fmtN } from '../core/util';
 import { releaseAll } from '../core/input';
 import { sfx, snd } from '../core/audio';
 import { P, G, saveGame, stats } from '../game/state';
-import { RARITY } from '../data/gear';
-import { HW_FARBEN } from '../data/handwaffen';
+import { RARITY, gearDef } from '../data/gear';
+import { HW, HW_FARBEN, HW_MODELLE } from '../data/handwaffen';
 import { bandGast, bandHooks } from './band';
 import { gearIcon } from './icons';
-import { WB, WB_ARTEN, WB_FARBEN, WB_MUSTER, WB_PLAETZE, WB_ZONEN, codeVon, kopie, vmVon, wbPasst, wbStandItem, wbWerte, werkStand, type WbLack, type WbPlatzId, type WbStand, type WbWerte } from '../data/werkbank';
-import { teilErloes, teilPreis, teilSperre, teilVerkaufen, teilZahl, wbFehlt, wbUmbauen, wbWaffen, type WbWahl } from '../game/werkbankLager';
+import { WB, WB_ARTEN, WB_FARBEN, WB_MUSTER, WB_PLAETZE, WB_ZONEN, codeVon, kopie, vmVon, wbLackierbar, wbPasst, wbStandItem, wbWerte, werkStand, type WbLack, type WbPlatzId, type WbStand, type WbWerte } from '../data/werkbank';
+import { teilErloes, teilPreis, teilSperre, teilVerkaufen, teilZahl, waffeHier, wbFehlt, wbUmbauen, wbWaffen, type WbWahl } from '../game/werkbankLager';
 import { gearBuyPrice, buyGear, canAdd } from '../game/inventory';
 import { ankerSchirm, bildAn, bildAus, bildDrehen, bildFokus, bildZeigen, bildZoom, BILD, RAUM, teileBilder, waffenBild } from './werkbankBild';
 
@@ -28,7 +28,7 @@ export function openWerkbank(o: { kauf?: boolean; flicken?: () => string } = {})
   bauen(); el!.classList.remove('hidden');
   sfx('band_open', 0.5, 1, () => snd(980, 0.06, 'sine', 0.03, 300));
   bildAn(punkte, k => { const i = el!.querySelector(`[data-bild="${k}"]`); if (i) i.innerHTML = gearIcon(k, 74); });
-  nehmen(wbWaffen()[0] || null); W.tab = 'umbau'; W.platz = null; W.note = ''; teileBilder(W.neu.waffe); alles();
+  nehmen(wbWaffen()[0] || null); W.tab = 'umbau'; W.platz = null; W.note = ''; alles();
 }
 function zu() {
   if (!W.an) return;
@@ -37,9 +37,13 @@ function zu() {
   G.mode = W.prev; sfx('band_close', 0.5, 1, () => snd(620, 0.06, 'sine', 0.03, -200)); bandHooks.closed(W.prev);
 }
 export const werkbankOffen = () => W.an;
-/** Waffe auf die Werkbank legen; null: nur Vorführung der KA-68 */
-function nehmen(w: WbWahl | null) {
-  W.wahl = w; W.alt = (w && wbStandItem(w.id)) || werkStand('ka68'); W.neu = kopie(W.alt); W.schau = null; W.name = w ? P.wnamen?.[w.id.slice(6)] || '' : ''; bildZeigen(W.neu); bildFokus(W.platz);
+const FIRMA: Record<string, string> = { Kolbrueck: 'Kolbrück', Voltmark: 'Voltmark', Holtbrand: 'Holtbrand' }, satz = () => HW_MODELLE[WB[W.neu.waffe].modell].satz, kurzN = () => HW[W.neu.waffe].name;
+const WERKSLACK: Record<string, string> = { rot: 'Rot', wueste: 'Wüste', frost: 'Frost', nacht: 'Nacht', keramik: 'Keramik', graphit: 'Graphit', signal: 'Signal', nebel: 'Nebel', nuss: 'Nussholz', kohle: 'Kohle' };
+/** Steckplätze, die diese Waffe hat */
+const plaetze = () => WB_PLAETZE.filter(p => WB[W.neu.waffe].teile[p.id].length);
+/** Waffe auf die Werkbank legen; null: nur Vorführung des Modells */
+function nehmen(w: WbWahl | null, modell = 'ka68') {
+  W.wahl = w; W.alt = (w && wbStandItem(w.id)) || werkStand(modell); if (W.platz && !WB[W.alt.waffe].teile[W.platz].length) W.platz = null; W.neu = kopie(W.alt); W.schau = null; W.name = w ? P.wnamen?.[w.id.slice(6)] || '' : ''; bildZeigen(W.neu); bildFokus(W.platz); teileBilder(W.neu.waffe);
 }
 
 // ---------- Werte ----------
@@ -56,10 +60,16 @@ const BALKEN: Balken[] = [
   { k: 'tempo', n: 'Beweglichkeit', f: v => (v > 0 ? '+' : '') + v + ' %', b: v => kl(v, -10, 7), gut: 1 },
   { k: 'laerm', n: 'Tarnung', f: v => Math.round(v) + ' m', b: v => kl(1 / v, 1 / 110, 1 / 22), gut: -1 },
 ];
+/** Balken zeigen Werte im Verhältnis zur Grundwaffe, auf der Skala der KA-68 */
+const EICH = wbWerte(werkStand('ka68'));
+function eich(k: keyof WbWerte, v: number): number {
+  if (W.neu.waffe === 'ka68' || k === 'rueck' || k === 'zeit' || k === 'tempo' || k === 'laerm') return v;
+  const g = wbWerte(werkStand(W.neu.waffe))[k]; return v / g * EICH[k];
+}
 function werte() {
   const a = wbWerte(W.alt), n = wbWerte(W.schau || W.neu);
   q('.wkW').innerHTML = BALKEN.map(b => {
-    const x = b.b(a[b.k]) * 100, y = b.b(n[b.k]) * 100, d = n[b.k] - a[b.k], gl = Math.abs(d) < 0.004, gut = d * b.gut > 0;
+    const x = b.b(eich(b.k, a[b.k])) * 100, y = b.b(eich(b.k, n[b.k])) * 100, d = n[b.k] - a[b.k], gl = Math.abs(d) < 0.004, gut = d * b.gut > 0;
     return `<div class="wkB${gl ? '' : gut ? ' up' : ' dn'}"><span>${b.n}</span><b>${gl ? '' : `<s>${b.f(a[b.k])}</s>`}${b.f(n[b.k])}</b><i><u style="width:${Math.min(x, y)}%"></u><em style="left:${Math.min(x, y)}%;width:${Math.abs(y - x)}%"></em></i></div>`;
   }).join('');
 }
@@ -86,36 +96,42 @@ function bauen() {
   el.addEventListener('wheel', e => { if ((e.target as HTMLElement).closest('.wkR,.wkL')) return; bildZoom(e.deltaY); e.preventDefault(); }, { passive: false });
   el.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null; if (b && !(b as HTMLButtonElement).disabled) tun(b.dataset.a!, b.dataset.k || ''); });
   el.addEventListener('pointerover', e => vorschau((e.target as HTMLElement).closest('[data-v]') as HTMLElement | null)); el.addEventListener('focusin', e => { const v = (e.target as HTMLElement).closest('[data-v]') as HTMLElement | null; if (v) vorschau(v); });
-  el.addEventListener('input', e => { const t = e.target as HTMLInputElement; if (t.type === 'range') { W.neu.abnutzung = +t.value; W.schau = null; bildZeigen(W.neu); fuss(); q('.wkAlt').textContent = altText(); } else { W.name = t.value; fuss(); } });
+  el.addEventListener('input', e => { const t = e.target as HTMLInputElement; if (t.tagName === 'SELECT') return; if (t.type === 'range') { W.neu.abnutzung = +t.value; W.schau = null; bildZeigen(W.neu); fuss(); q('.wkAlt').textContent = altText(); } else { W.name = t.value; fuss(); } });
+  el.addEventListener('change', e => { const t = e.target as HTMLSelectElement; if (t.dataset?.w !== 'modell') return; klick(); const eigene = wbWaffen().find(w => wbStandItem(w.id)!.waffe === t.value); nehmen(eigene || null, t.value); t.blur(); alles(); });
   el.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Escape') { if (e.key === 'Enter') (e.target as HTMLElement).blur(); e.stopPropagation(); } });
 }
 function alles() { kopf(); links(); rechts(); werte(); fuss(); punkteBauen(); }
 function kopf() {
-  const i = q('.wkName input') as HTMLInputElement, vm = W.wahl?.id.slice(6); i.disabled = !W.wahl; if (document.activeElement !== i) i.value = W.name; i.placeholder = 'KA-68 · Namen geben';
-  q('.wkName small').textContent = !W.wahl ? 'Vorführung · du besitzt noch keine KA-68' : `Kolbrück Sturmgewehr KA-68 · 6,8 × 43${vm && !vm.includes('~') ? ' · Werksausführung' : ''}`;
+  const i = q('.wkName input') as HTMLInputElement, vm = W.wahl?.id.slice(6); i.disabled = !W.wahl; if (document.activeElement !== i) i.value = W.name; i.placeholder = `${kurzN()} · Namen geben`;
+  q('.wkName small').textContent = !W.wahl ? `Vorführung · ${FIRMA[satz()]} ${gearDef('waffe_' + W.neu.waffe)!.n}` : `${FIRMA[satz()]} ${gearDef('waffe_' + W.neu.waffe)!.n}${vm && !vm.includes('~') ? ' · Werksausführung' : ''}`;
   for (const b of el!.querySelectorAll<HTMLElement>('.wkTabs button')) b.classList.toggle('on', b.dataset.k === W.tab);
   q('.wkGeld').innerHTML = `${W.flicken && P.hull < stats().maxHull ? `<button data-a="flicken" class="sm">Hülle flicken · ${P.cargo.schrott} Schrott</button>` : ''}<span class="mo">${fmtN(P.credits)} Cr</span>`;
 }
 function links() {
-  const l = wbWaffen();
-  q('.wkWaffen').innerHTML = l.length ? l.map((w, i) => `<button data-a="waffe" data-k="${i}" class="${W.wahl && w.ort === W.wahl.ort ? 'on' : ''}">${gearIcon(w.id, 54)}<span><b>${esc(P.wnamen?.[w.id.slice(6)] || 'KA-68')}</b><small>${w.ort < 0 ? 'In der Hand' : 'Im Rucksack'}</small></span></button>`).join('')
-    : `<div class="wkKein"><b>Keine KA-68 im Besitz</b><p>Hier kannst du alles ansehen. Zum Umbauen brauchst du das Sturmgewehr KA-68.</p>${W.kauf ? `<button class="pri" data-a="ka68" ${P.credits >= gearBuyPrice('waffe_ka68') && canAdd('waffe_ka68') ? '' : 'disabled'}>KA-68 kaufen · ${fmtN(gearBuyPrice('waffe_ka68'))} Cr</button>` : '<p class="hint">Es gibt sie beim Ausrüster auf Stationen.</p>'}</div>`;
+  const l = wbWaffen(), m = W.neu.waffe, id = 'waffe_' + m, hat = l.some(w => wbStandItem(w.id)!.waffe === m), pr = gearBuyPrice(id), sp = teilSperre(id);
+  const wahl = `<select class="wkM0" data-w="modell" aria-label="Modell ansehen">${['Kolbrueck', 'Voltmark', 'Holtbrand'].map(f => `<optgroup label="${FIRMA[f]}">${Object.keys(WB).filter(k => HW_MODELLE[WB[k].modell].satz === f).map(k => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(gearDef('waffe_' + k)!.n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  q('.wkWaffen').innerHTML = l.map((w, i) => `<button data-a="waffe" data-k="${i}" class="${W.wahl && w.ort === W.wahl.ort ? 'on' : ''}">${gearIcon(w.id, 54)}<span><b>${esc(P.wnamen?.[w.id.slice(6)] || HW[w.id.slice(6)]?.name || HW[wbStandItem(w.id)!.waffe].name)}</b><small>${w.ort < 0 ? 'In der Hand' : 'Im Rucksack'}</small></span></button>`).join('')
+    + `<label class="wkAn"><span>Modell ansehen</span>${wahl}</label>`
+    + (W.wahl ? '' : `<div class="wkKein"><p>${hat ? `Zum Umbauen oben deine ${kurzN()} wählen.` : `Vorführung. Zum Umbauen brauchst du eine ${kurzN()}.`}</p>${hat ? '' : W.kauf && waffeHier(id) ? `<button class="pri" data-a="kaufen" ${!sp && P.credits >= pr && canAdd(id) ? '' : 'disabled'}>${sp ? 'Rang nötig' : `${kurzN()} kaufen`} · ${fmtN(pr)} Cr</button>${sp ? `<small class="dn">🔒 ${esc(sp)}</small>` : ''}` : `<p class="hint">${W.kauf ? 'Dieser Ausrüster führt sie nicht.' : 'Waffen gibt es beim Ausrüster auf Stationen.'}</p>`}</div>`);
 }
 const altText = () => ['Neuwertig', 'Fast neu', 'Gepflegt', 'Werkszustand', 'Benutzt', 'Benutzt', 'Abgegriffen', 'Abgegriffen', 'Abgekämpft', 'Abgekämpft'][W.neu.abnutzung];
+const werkslack = () => HW_FARBEN[satz()].map((n, i) => `<button data-a="welt" data-k="${i}" data-v="w${i}" class="${W.neu.farbe === i ? 'on' : ''}">${WERKSLACK[n]}</button>`).join('');
 function rechts() {
   const r = q('.wkR'), oben = r.scrollTop, art = W.tab + W.platz; let h = '';
   if (W.tab === 'umbau') {
-    h = `<div class="wkPl">${WB_PLAETZE.map(p => `<button data-a="platz" data-k="${p.id}" class="${W.platz === p.id ? 'on' : ''}">${p.n}</button>`).join('')}</div>`;
-    if (!W.platz) h += '<p class="hint">Wähle einen Steckplatz, hier oder direkt an der Waffe. Ziehen dreht die Waffe, das Mausrad holt sie heran.</p>' + WB_PLAETZE.map(p => { const t = WB[W.neu.waffe].teile[p.id][W.neu.teile[p.id]]; return `<button class="wkZ" data-a="platz" data-k="${p.id}"><span>${p.n}</span><b>${t ? esc(t.n) : 'frei'}</b></button>`; }).join('');
+    h = `<div class="wkPl">${plaetze().map(p => `<button data-a="platz" data-k="${p.id}" class="${W.platz === p.id ? 'on' : ''}">${p.n}</button>`).join('')}</div>`;
+    if (!W.platz) h += '<p class="hint">Wähle einen Steckplatz, hier oder direkt an der Waffe. Ziehen dreht die Waffe, das Mausrad holt sie heran.</p>' + plaetze().map(p => { const t = WB[W.neu.waffe].teile[p.id][W.neu.teile[p.id]]; return `<button class="wkZ" data-a="platz" data-k="${p.id}"><span>${p.n}</span><b>${t ? esc(t.n) : p.id === 'visier' ? esc(WB[W.neu.waffe].neu?.fest || 'frei') : 'frei'}</b></button>`; }).join('');
     else {
-      const p = W.platz, T = WB[W.neu.waffe].teile[p], std = WB[W.neu.waffe].std[p], l = T.map((_, i) => i); if (std < 0) l.unshift(-1);
+      const p = W.platz, fest = p === 'visier' ? WB[W.neu.waffe].neu?.fest : '', T = WB[W.neu.waffe].teile[p], std = WB[W.neu.waffe].std[p], l = T.map((_, i) => i); if (std < 0) l.unshift(-1);
       h += l.map(i => {
         const t = T[i], s = kopie(W.neu); s.teile[p] = i; const g = wbPasst(s, p, i), id = t ? 'wt_' + t.id : '', da = t ? teilZahl(id) : 0, drin = W.alt.teile[p] === i, an = W.neu.teile[p] === i, sp = t && !da && !drin && W.kauf ? teilSperre(id) : null;
         return `<button class="wkT${an ? ' on' : ''}${g ? ' nein' : ''}" data-a="teil" data-k="${i}" data-v="t${i}" ${g ? 'disabled' : ''} style="--rc:${t ? RARITY[t.rar].c : '#5a6872'}">
-          <span class="wkP" data-bild="${id}">${t ? gearIcon(id, 74) : ''}</span><span class="wkI"><b>${t ? esc(t.n) : 'Ohne'}</b><small>${t ? esc(t.desc) : 'Steckplatz frei lassen.'}</small>${g ? `<small class="dn">${esc(g)}</small>` : `<span class="wkM">${an ? (drin ? '' : '<em class="hi">Vorgemerkt</em>') : marken(s)}</span>${sp ? `<small class="dn">🔒 ${esc(sp)}</small>` : ''}`}</span>
+          <span class="wkP" data-bild="${id}">${t ? gearIcon(id, 74) : ''}</span><span class="wkI"><b>${t ? esc(t.n) : fest || 'Ohne'}</b><small>${t ? esc(t.desc) : fest ? 'Die eingebaute Visierung der Waffe.' : 'Steckplatz frei lassen.'}</small>${g ? `<small class="dn">${esc(g)}</small>` : `<span class="wkM">${an ? (drin ? '' : '<em class="hi">Vorgemerkt</em>') : marken(s)}</span>${sp ? `<small class="dn">🔒 ${esc(sp)}</small>` : ''}`}</span>
           <span class="wkC">${drin ? '<b class="up">Angebaut</b>' : !t ? '' : da ? `<b class="up">${da} im Lager</b>` : `<b>${fmtN(teilPreis(id))}</b><small>Cr</small>`}</span></button>${t && da && !drin && W.kauf ? `<button class="wkV" data-a="verkauf" data-k="${id}">Eins verkaufen · ${fmtN(teilErloes(id))} Cr</button>` : ''}`;
       }).join('');
     }
+  } else if (!wbLackierbar(W.neu.waffe)) {
+    h = `<h3>Werkslack</h3><div class="wkPl">${werkslack()}</div><p class="hint">Freie Farben und Muster gibt es bisher nur für die KA-68. Der Werkslack kostet nichts.</p>`;
   } else {
     const l = W.neu.lack[W.zone], farbe = (n: 1 | 2) => `<div class="wkFa">${[-1, ...WB_FARBEN.map((_, i) => i)].map(i => `<button data-a="f${n}" data-k="${i}" data-v="${n === 1 ? 'a' : 'b'}${i}" class="${(n === 1 ? l.f1 : l.f2) === i ? 'on' : ''}${i < 0 ? ' werk' : ''}" title="${i < 0 ? 'Werkslack' : WB_FARBEN[i][0]}" aria-label="${i < 0 ? 'Werkslack' : WB_FARBEN[i][0]}" style="${i < 0 ? '' : `background:${WB_FARBEN[i][1]}`}"></button>`).join('')}</div>`;
     h = `<h3>Bereich</h3><div class="wkPl"><button data-a="zone" data-k="alle" class="${W.alle ? 'on' : ''}">Ganze Waffe</button>${WB_ZONEN.map((n, i) => `<button data-a="zone" data-k="${i}" class="${!W.alle && W.zone === i ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -123,7 +139,7 @@ function rechts() {
       <h3>Oberfläche</h3><div class="wkPl">${WB_ARTEN.map((n, i) => `<button data-a="art" data-k="${i}" data-v="o${i}" class="${l.art === i ? 'on' : ''}">${n}</button>`).join('')}</div>
       <h3>Muster</h3><div class="wkPl">${WB_MUSTER.map((n, i) => `<button data-a="muster" data-k="${i}" data-v="m${i}" class="${l.muster === i ? 'on' : ''}">${n}</button>`).join('')}</div>
       <h3>Abnutzung <small class="wkAlt">${altText()}</small></h3><input type="range" min="0" max="9" step="1" value="${W.neu.abnutzung}" aria-label="Abnutzung">
-      <h3>Werkslack</h3><div class="wkPl">${HW_FARBEN.Kolbrueck.map((n, i) => `<button data-a="welt" data-k="${i}" data-v="w${i}" class="${W.neu.farbe === i ? 'on' : ''}">${{ rot: 'Rot', wueste: 'Wüste', frost: 'Frost', nacht: 'Nacht' }[n]}</button>`).join('')}</div>
+      <h3>Werkslack</h3><div class="wkPl">${werkslack()}</div>
       <button data-a="lackweg">Lack entfernen</button>`;
   }
   r.innerHTML = h; r.dataset.art === art ? r.scrollTop = oben : r.scrollTop = 0; r.dataset.art = art;
@@ -131,13 +147,13 @@ function rechts() {
 const geaendert = () => codeVon(W.alt) !== codeVon(W.neu) || (!!W.wahl && W.name.trim() !== (P.wnamen?.[W.wahl.id.slice(6)] || ''));
 function fuss() {
   const f = wbFehlt(W.alt, W.neu), an = geaendert(), sp = W.kauf ? f.l.filter(x => teilSperre(x.id)) : [], ok = !!W.wahl && an && !sp.length && (!f.l.length || (W.kauf && P.credits >= f.cr));
-  const t = W.note && performance.now() < W.noteAn ? W.note : !W.wahl ? 'Vorführung: Umbauen geht mit einer eigenen KA-68.' : !an ? 'Umbauen und Lackieren kosten nichts. Bezahlt werden nur neue Teile.' : sp.length ? `Rang fehlt: ${sp.map(x => `${esc(WBN(x.id))} ${esc(teilSperre(x.id)!)}`).join(', ')}. Gefundene Teile brauchen keinen Rang.` : f.l.length ? `Fehlt: ${f.l.map(x => esc((WBN(x.id)))).join(', ')}${W.kauf ? '' : ' · kaufen geht an einer Station'}` : codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Lackieren kostet nichts.' : 'Alle Teile liegen bereit.';
+  const t = W.note && performance.now() < W.noteAn ? W.note : !W.wahl ? `Vorführung: Umbauen geht mit einer eigenen ${kurzN()}.` : !an ? 'Umbauen und Lackieren kosten nichts. Bezahlt werden nur neue Teile.' : sp.length ? `Rang fehlt: ${sp.map(x => `${esc(WBN(x.id))} ${esc(teilSperre(x.id)!)}`).join(', ')}. Gefundene Teile brauchen keinen Rang.` : f.l.length ? `Fehlt: ${f.l.map(x => esc((WBN(x.id)))).join(', ')}${W.kauf ? '' : ' · kaufen geht an einer Station'}` : codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Lackieren kostet nichts.' : 'Alle Teile liegen bereit.';
   q('.wkF').innerHTML = `<p>${t}</p><button data-a="zurueck" ${codeVon(W.alt) === codeVon(W.neu) ? 'disabled' : ''}>Zurücksetzen</button><button class="pri big" data-a="fertig" ${ok ? '' : 'disabled'}><span>${sp.length ? 'Rang nötig' : f.l.length && W.kauf ? (P.credits < f.cr ? 'Zu wenig Credits' : 'Kaufen und umbauen') : W.tab === 'lack' || codeVon(W.alt).slice(0, 7) === codeVon(W.neu).slice(0, 7) ? 'Übernehmen' : 'Umbauen'}</span>${f.cr ? `<span class="mo">${fmtN(f.cr)} Cr</span>` : ''}</button>`;
 }
-const WBN = (id: string) => { for (const w of Object.values(WB)) for (const p of WB_PLAETZE) { const t = w.teile[p.id].find(x => 'wt_' + x.id === id); if (t) return t.n; } return id; };
+const WBN = (id: string) => gearDef(id)?.n || id;
 
 // ---------- Steckplätze an der Waffe ----------
-function punkteBauen() { q('.wkPunkte').innerHTML = WB_PLAETZE.map(p => `<button data-a="platz" data-k="${p.id}" class="wkO o_${p.id}"><i></i><span>${p.n}</span></button>`).join(''); }
+function punkteBauen() { q('.wkPunkte').innerHTML = plaetze().map(p => `<button data-a="platz" data-k="${p.id}" class="wkO o_${p.id}"><i></i><span>${p.n}</span></button>`).join(''); }
 function punkte() {
   const r = q('.wkR').getBoundingClientRect(), l = q('.wkL').getBoundingClientRect(); RAUM.rechts = Math.max(0, innerWidth - r.left); RAUM.links = l.right;
   const s = W.schau || W.neu; el!.classList.toggle('laedt', BILD.laedt || !BILD.code);
@@ -164,7 +180,11 @@ function tun(a: string, k: string) {
   if (a === 'zu') { zu(); return; }
   if (a === 'flicken') { sagen(W.flicken!()); kopf(); return; }
   if (a === 'waffe') { const w = wbWaffen()[+k]; if (w) { klick(); nehmen(w); alles(); } return; }
-  if (a === 'ka68') { const e = buyGear('waffe_ka68'); if (!e) { saveGame(); nehmen(wbWaffen()[0] || null); } alles(); sagen(e || 'KA-68 gekauft. Sie liegt im Rucksack und auf der Werkbank.'); return; }
+  if (a === 'kaufen') {
+    const m = W.neu.waffe, id = 'waffe_' + m, e = teilSperre(id) ? 'Dafür reicht dein Ruf hier noch nicht.' : buyGear(id);
+    if (!e) { saveGame(); nehmen(wbWaffen().find(w => w.id === id) || null, m); }
+    alles(); sagen(e || `${kurzN()} gekauft. Sie liegt im Rucksack und auf der Werkbank.`); return;
+  }
   if (a === 'tab') { W.tab = k as 'umbau' | 'lack'; W.platz = null; bildFokus(null); klick(); alles(); return; }
   if (a === 'platz') { if (W.tab !== 'umbau') return; W.platz = W.platz === k ? null : k as WbPlatzId; bildFokus(W.platz); klick(820); rechts(); return; }
   if (a === 'zone') { W.alle = k === 'alle'; if (!W.alle) W.zone = +k; klick(); rechts(); return; }

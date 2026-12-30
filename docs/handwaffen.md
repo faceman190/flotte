@@ -1,6 +1,6 @@
-# Handwaffen: Kolbrück und Voltmark
+# Handwaffen: Kolbrück, Voltmark und Holtbrand
 
-Zwei Waffenlinien, 14 Modelle, 44 Ausführungen. **Kolbrück** baut Waffen für Patronen, **Voltmark** Energiewaffen.
+Drei Waffenlinien, 26 Modelle, 62 Ausführungen. **Kolbrück** baut Waffen für Patronen, **Voltmark** Energiewaffen, **Holtbrand** alte Mechanik aus Holz, Stahl und Messing mit glühenden Patronen.
 
 | Kolbrück | Voltmark | Art |
 |---|---|---|
@@ -14,19 +14,35 @@ Zwei Waffenlinien, 14 Modelle, 44 Ausführungen. **Kolbrück** baut Waffen für 
 
 Ein Buchstabe hinter dem Namen (KA-68 G, VA-60 P …) ist eine Ausführung: anderes Magazin, andere Aufsätze, andere Farbe.
 
+## Holtbrand
+
+| Modell | Art | Schuss | Ausführung | Legende |
+|---|---|---|---|---|
+| HR-58 | Revolver | 6 | K: Trichter, Glimmvisier | „Galgenfrist“ |
+| HM-32 | Maschinenpistole | 24 (Trommel 50) | T: Trommel, Ringvisier, Holzgriff | „Kassensturz“ |
+| HU-38 | Unterhebelkarabiner | 8 | J: Fernrohr, Laterne | „Letztes Wort“ |
+| HF-16 | Doppelflinte | 2 | K: abgesägt, ohne Schaft | „Letzter Gruß“ |
+| HL-90 | Langbüchse, Einzellader | 1 | S: Fernrohr, Lederdämpfer, Zweibein | „Stiller Zeuge“ |
+| HG-75 | Tellergewehr | 40 | F: Schlitzbremse, Linsenvisier | „Zapfenstreich“ |
+
+- Die **Legenden** haben eigene Modelle (`HR58L` …) mit eigenem Farbbild, eigener Glut und eigener Schussfarbe. Seltenheit 3, nie im Laden, nur Beute. Ihre `farbe` steht nur in `HW_LEUCHT`, nicht in `HW_FARBEN`; Aufsätze bleiben in `nuss`.
+- **HF-16**: zwei Bewegungen für den Schuss, `fire` (rechter Hahn) und `fire2` (linker Hahn), im Wechsel (`driveLyraGun`).
+- **`loch: [x, r]`**: feste Lochkimme der Waffe (HL-90, HG-75), x der Scheibe und Halbmesser des Durchblicks in Metern. **`scheibe`**: x des Glases beim Glimmvisier.
+- Blanker Stahl spiegelt den Himmel viel stärker als Lack. Damit ein grüner Nebel die Waffe nicht einfärbt, nehmen die Stoffe von Holtbrand der Spiegelung die Farbe (`hwBlank` in `src/game/handwaffen.ts`).
+
 ## Dateien
 
 - `src/data/handwaffen.ts`: Tabelle aller Ausführungen (Teile, Aufsätze, Mündung, Visier, Griff, Farbe, Schusswerte, Magazin) und die Gegenstände `HW_GEAR`.
 - `src/game/handwaffen.ts`: lädt Modell, Aufsätze und Farbbild und setzt daraus die Waffe zusammen; Aussparung für den Durchblick.
 - `src/game/zielblick.ts`: Zielen in der Ich-Sicht (Abstand des Auges, Linse, Strichbilder, Leuchtpunkte).
 - `src/game/lyraGuns.ts`: meldet jede Ausführung als eigene Art an. Figur, Mitspieler, Vorschau und Anzeige laufen darüber wie bei KG-30 und SP-12.
-- `asset-src/glb/lazy/Kolbrueck_*.glb`, `Voltmark_*.glb`: je Modell eine Datei mit allen Wechselteilen, je Firma eine mit allen Aufsätzen.
+- `asset-src/glb/lazy/Kolbrueck_*.glb`, `Voltmark_*.glb`, `Holtbrand_*.glb`: je Modell eine Datei mit allen Wechselteilen, je Firma eine mit allen Aufsätzen.
 - `asset-src/lazy/<Satz>_<Farbe>.webp`: Farbwelten. Die erste Farbwelt je Firma steckt in der GLB.
 - `asset-src/tex-world/aus_<ausführung>.png`: Bilder für Laden und Rucksack.
 
 Nach Änderungen an diesen Dateien: `node scripts/build-handwaffen.mjs` (wenige Sekunden) statt des vollen `npm run assets`.
 
-Alles liegt im Paket `lazy` und wird erst geladen, wenn jemand die Waffe trägt. Nur die 44 kleinen Bilder sind im Paket `world`.
+Alles liegt im Paket `lazy` und wird erst geladen, wenn jemand die Waffe trägt. Nur die 62 kleinen Bilder sind im Paket `world`.
 
 ## Ansehen
 
@@ -37,10 +53,10 @@ Alles liegt im Paket `lazy` und wird erst geladen, wenn jemand die Waffe trägt.
 - **Schaden, Preis, Seltenheit, Laden**: in `HW_GEAR` (`st.schaden`, `val`, `rar`, `shop`).
 - **Feuerrate, Streuung, Kugeln, Strahlfarbe**: `schuss` der Ausführung (`iv` = Sekunden je Schuss).
 - **Magazin, Nachladezeit**: `mag`, `laden`.
-- **Farbe einer Ausführung**: `farbe`. Kolbrück: `rot`, `wueste`, `frost`, `nacht`. Voltmark: `keramik`, `graphit`, `signal`, `nebel`.
+- **Farbe einer Ausführung**: `farbe`. Kolbrück: `rot`, `wueste`, `frost`, `nacht`. Voltmark: `keramik`, `graphit`, `signal`, `nebel`. Holtbrand: `nuss`, `kohle`.
 - **Neue Ausführung**: Zeile in `HW` kopieren, Kennung, Name, `ohne`, `aufsaetze` und `farbe` anpassen, dazu eine Zeile in `HW_GEAR` und ein Bild `aus_<kennung>.png`. `bei` ist die Lage des Aufsatzes in cm (x nach hinten, y nach oben); gleiche Sockel haben gleiche Werte.
 
-Ausführungen tragen `variante: true`: Sie sind nicht in der Beute, der Laden zeigt je Station rund vier davon (`gearStock` in `inventory.ts`). Die 14 Grundmodelle sind normale Beute und Ware.
+Ausführungen tragen `variante: true`: Sie sind nicht in der Beute, der Laden zeigt je Station rund vier davon (`gearStock` in `inventory.ts`). Die 20 Grundmodelle sind normale Beute und Ware.
 
 ## Zielen
 
@@ -53,7 +69,10 @@ Rechte Maustaste in der Ich-Sicht: Das Auge rückt an das Visier, die Waffe steh
 | `fern` | 8× | feines Strichkreuz, Mitte in der Leuchtfarbe |
 | `digital`, `waerme` | 3× | Bildschirm; `waerme` in Grautönen |
 | `spektral` | 6× | Bildschirm in der Leuchtfarbe |
-| `reflex`, `holo` | keine | Leuchtpunkt auf klarem Glas |
+| `fernrohr` | 6× | drei Balken und feiner Faden, Mitte glüht |
+| `linsenvisier` | 2× | Glühfaden als Kreuz mit Ring |
+| `reflex`, `holo`, `glimmvisier` | keine | Leuchtpunkt auf klarem Glas |
+| `ringvisier` | keine | Metallring mit Kreuz, Teil des Modells |
 | Kimme und Korn | keine | kleiner Punkt bleibt als Hilfe |
 
 - **Ändern**: Vergrößerung, Größe und Augenabstand je Optik in `OPTIK`, Leuchtpunkte in `PUNKT`, Zeichnung der Strichbilder in `strichbild` (alles in `zielblick.ts`). Bei Leuchtpunkt und Kimme steht der Ort des Auges als `auge` in der Waffentabelle.
@@ -80,10 +99,11 @@ eigene Drehung und eigene Finger (`src/game/manny/ForeGrip.js`, eingesetzt in `W
 
 ## Werkbank
 
-Die KA-68 lässt sich im Spiel aus Einzelteilen umbauen und lackieren, siehe `docs/werkbank.md`. Dafür kamen dazu: `Kolbrueck_KA68S.glb` (Rahmenschaft KS-L, Präzisionsschaft KS-P) und die Farbmasken `*_maske.webp`. Vorderschaft, langes Magazin, Trommel und Zielfernrohr wurden dabei vereinfacht, damit die vollste Kombination unter 100.000 Dreiecken bleibt (97.656).
+Alle 20 Modelle lassen sich im Spiel aus Einzelteilen umbauen, siehe `docs/werkbank.md`. Freie Farben gibt es nur für die KA-68. Für sie kamen dazu: `Kolbrueck_KA68S.glb` (Rahmenschaft KS-L, Präzisionsschaft KS-P) und die Farbmasken `*_maske.webp`. Vorderschaft, langes Magazin, Trommel und Zielfernrohr wurden dabei vereinfacht, damit die vollste Kombination unter 100.000 Dreiecken bleibt (97.656).
 
 ## Laden und Ausstellung
 
-- Der Ausrüster der Bastion führt immer alle 14 Grundmodelle (`SCHAUWAND_BASTION` in `src/game/inventory.ts`). Für die starken Modelle gilt weiterhin der Rang. Die anderen Stationen verkaufen wie bisher ihre eigene Auswahl.
+- Der Ausrüster der Bastion führt immer alle 20 Grundmodelle (`SCHAUWAND_BASTION` in `src/game/inventory.ts`). Für die starken Modelle gilt weiterhin der Rang. Die anderen Stationen verkaufen wie bisher ihre eigene Auswahl.
 - Die Waffen an der Wand sind leichte Fassungen aus denselben Modellen. Ändert sich ein Modell oder die Grundfarbe, muss die Wand neu gebaut werden (`docs/deck3.md`, Abschnitt „Waffenwand“).
+- Holtbrand liegt auf einem eigenen Waffenstand vor dem Tresen (`lazy/Waffenstand`, `docs/deck3.md`).
 - Die alten Waffen (AR-39, KG-30, SP-12, TF-8, GW-40, P-7, SM-4 und andere) sind noch im Spiel und im Laden.

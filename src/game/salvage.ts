@@ -9,7 +9,7 @@ import { world } from './world';
 import { terrainAt, liquidAt } from './surface';
 import { kitPart, LID_HINGE } from './mineArt';
 import { buildShipModel } from '../models/playerShips';
-import { GEAR_IDS, RARITY, gearDef } from '../data/gear';
+import { GEAR_IDS, RARITY, beuteTopf, gearDef } from '../data/gear';
 import { addItem, canAdd } from './inventory';
 import { SECTOR } from '../data/galaxy';
 import { radio } from '../ui/radio';
@@ -119,7 +119,7 @@ function lootId(R: () => number, tierMax: number, legend: boolean): string {
   const r = R(); let tier = r < 0.52 - dg * 0.05 ? 0 : r < 0.88 - dg * 0.04 ? 1 : 2;
   if (tierMax >= 3) tier = Math.min(3, tier + 1 + (R() < 0.12 ? 1 : 0));                 // Tresorkiste: eine Stufe höher
   tier = Math.min(tier, tierMax);
-  const pool = GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && !LEGEND.includes(id); });
+  const pool = beuteTopf(GEAR_IDS.filter(id => { const d = gearDef(id)!; return d.rar === tier && !LEGEND.includes(id); }), R);
   return pool[Math.floor(R() * pool.length)] || 'fund_datenkern';
 }
 function say(t: string, c = '#dfe8f0') { S.msg.unshift({ t, c, life: 6 }); if (S.msg.length > 5) S.msg.pop(); }

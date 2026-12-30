@@ -153,13 +153,14 @@ export function useItem(i: number): string {
 const VARIANTEN_FEST: Record<string, string[]> = {
   waffe_kp29_t: ['heimring', 'eisstation'], waffe_vl15_x: ['rotrelais', 'sonnenwacht'], waffe_va60_d: ['kupfermine', 'wachtposten'], waffe_ke40_w: ['splittermine', 'tess'],
 };
-// Der Ausrüster der Bastion führt alles, was an seiner Schauwand hängt: die 14 Grundmodelle von Kolbrück und Voltmark (game/schauwand.ts)
-const SCHAUWAND_BASTION = new Set(['kp29', 'km24', 'ka68', 'kf12', 'ks86', 'kg86', 'ke40', 'vl15', 'vm35', 'va60', 'vf90', 'vs300', 'vg120', 'vb80'].map(m => 'waffe_' + m));
+// Der Ausrüster der Bastion führt alles, was an seiner Schauwand hängt: die 14 Grundmodelle von Kolbrück und Voltmark (game/schauwand.ts), dazu die 6 von Holtbrand
+const SCHAUWAND_BASTION = new Set(['kp29', 'km24', 'ka68', 'kf12', 'ks86', 'kg86', 'ke40', 'vl15', 'vm35', 'va60', 'vf90', 'vs300', 'vg120', 'vb80', 'hr58', 'hm32', 'hu38', 'hf16', 'hl90', 'hg75'].map(m => 'waffe_' + m));
 // Angebot einer Station: steht je Station fest. Größere Auswahl in gefährlichen Sektoren.
 export function gearStock(stationId: string, danger: number): string[] {
   return GEAR_IDS.filter(id => {
     const d = gearDef(id)!;
     if (d.shop === undefined) return false;
+    if (d.kind === 'waffenteil') return true;      // Waffenteile führt jeder Ausrüster, so wie die Werkbank daneben
     if (d.immer || (stationId === 'bastion' && (SCHAUWAND_BASTION.has(id) || d.linie))) return true;
     if (d.linie) return hashStr(stationId + ':' + id) % 100 < 28;      // andere Läden: eine Auswahl der Rüstungen und Kleider
     if (d.shop === 2 && danger < 3) return false;
@@ -175,7 +176,8 @@ export function buyGear(id: string, ziel: 'rucksack' | 'spind' = 'rucksack'): st
   const pr = gearBuyPrice(id);
   if (!gearDef(id)) return 'Gegenstand fehlt.';
   if (P.credits < pr) return 'Zu wenig Credits.';
-  if (ziel === 'spind') { if (!canStore(id)) return 'Der Spind ist voll.'; P.credits -= pr; put(P.locker, LOCKER_SLOTS, id, 1); invHooks.changed(); return ''; }
+  if (ziel === 'spind' && gearDef(id)!.kind !== 'waffenteil') { if (!canStore(id)) return 'Der Spind ist voll.'; P.credits -= pr; put(P.locker, LOCKER_SLOTS, id, 1); invHooks.changed(); return ''; }
+  if (gearDef(id)!.kind === 'waffenteil' && (P.wteile?.[id] || 0) >= 99) return 'Davon liegen schon 99 im Teilelager.';
   if (!canAdd(id)) return 'Kein Platz im Rucksack.';
   P.credits -= pr; addItem(id, 1);
   return '';

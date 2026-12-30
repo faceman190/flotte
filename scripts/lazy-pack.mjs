@@ -17,8 +17,8 @@ import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 
 export const LAZY_OPTS = {
 };
-// Einstellungen zu einem Dateinamen: Skelett, Körper und Ausrüstungsteile der Spielerfiguren sowie der Minen-Altbau (MineAlt_*, 2K/4K) und die Handwaffen (Kolbrueck_*, Voltmark_*, 2K) behalten ihre Texturen
-export const lazyOpts = name => (/^(Skelett|Haende|Koerper\d|Teil_|MineAlt_|Schauwand|Ausruester|Kolbrueck_|Voltmark_)/.test(name) ? { keepTex: true } : LAZY_OPTS[name]);
+// Einstellungen zu einem Dateinamen: Skelett, Körper und Ausrüstungsteile der Spielerfiguren sowie der Minen-Altbau (MineAlt_*, 2K/4K) und die Handwaffen (Kolbrueck_*, Voltmark_*, Holtbrand_*, 2K) behalten ihre Texturen
+export const lazyOpts = name => (/^(Skelett|Haende|Koerper\d|Teil_|MineAlt_|Schauwand|Ausruester|Waffenstand|Kolbrueck_|Voltmark_|Holtbrand_)/.test(name) ? { keepTex: true } : LAZY_OPTS[name]);
 
 let io = null;
 export async function packLazy(src, o = {}) {

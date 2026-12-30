@@ -35,7 +35,7 @@ Im Spiel wird nichts gerechnet: `Griff` in `ForeGrip.js` setzt nur die Werte, `W
 `(0, eval)(await (await fetch('/scripts/grifftest.js')).text()); await GTbereit;` Das Skript lädt die Figur selbst (Fuß auf Eisgarten,
 speichert nichts). Dann:
 - `await GT.pruefe()`: Test über alle Waffen, bloße Hand und Handschuh, Tabelle in mm und Liste der Stellen über 2 mm (einige Minuten);
-  `GT.pruefe(['ka68'])` nur einzelne. Stand Dezember 2026: 54 Waffen, größte Tiefe 3,5 mm, 98 % der Werte bis 2 mm (vorher bis 39,9 mm).
+  `GT.pruefe(['ka68'])` nur einzelne. Stand Dezember 2026: 54 Waffen, größte Tiefe 3,5 mm, 98 % der Werte bis 2 mm (vorher bis 39,9 mm). Die 18 Waffen von Holtbrand (30.12.2026): größte Tiefe 4,3 mm (HU-38 mit Handschuh, rechter Handballen), sonst bis 2,3 mm.
 - `GT.messen(id)` nach `await GT.nimm(id)`: Tiefe in mm je Finger, positiv = durch die Waffe, dazu die Zahl der Hautpunkte tiefer als 1,5 mm.
 - `await GT.bogen(['ka68'])`: Bild mit rot markierten Stellen.
 - `node scripts/build-griffe.mjs`, dann in der Seite `await GT.alles(['ka68'])`: rechnen und speichern. Ohne Liste alle Waffen (rund 20 min).
@@ -54,3 +54,5 @@ MetaHuman-Teile (docs/manny.md).
 ## Eigenbauten der Werkbank
 
 Umgebaute Waffen teilen sich Griffe: `HW.griffe` nennt den Eintrag in `GRIFFE`. Schlüssel mit `#` (`ka68#k`, `ka68#ks`, `ka68#w`, `ka68#dl`) stehen für Kombinationen, die es ab Werk nicht gibt. `ka68#dl` gilt für den senkrechten Griff neben Laser oder Licht, dort braucht der Daumen Platz. `GT.alles([kennung])` nimmt auch Kennungen von Eigenbauten.
+
+Bei den 19 Waffen aus `werkbankWaffen.ts` stehen die Griffe der Werksausführungen direkt am Teil (`griffe`). Für Kombinationen, die es ab Werk nicht gibt, sucht `wbGriffName` einen Eintrag wie `vm35#laser_trommel` (Lauf, Unterlauf, Licht/Laser, Magazin; danach ohne Magazin). Kommt ein neues Teil dazu: alle Kombinationen mit `GT.pruefe` messen, bei mehr als 5 mm einen Eintrag rechnen. Trommel und Vordergriff der KM-24 schließen sich aus (`eng`), dort passt keine Hand dazwischen.

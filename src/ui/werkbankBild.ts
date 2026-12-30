@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BUEHNE, renderSzene, renderer, gl, view } from '../core/engine';
 import { sfx, snd, gunPart } from '../core/audio';
 import { hwBauen } from '../game/handwaffen';
-import { WB, WB_PLAETZE, codeVon, kopie, werkStand, wbBau, type WbPlatzId, type WbStand } from '../data/werkbank';
+import { WB, WB_PLAETZE, WT_INFO, codeVon, kopie, werkStand, wbBau, type WbPlatzId, type WbStand } from '../data/werkbank';
 
 // =====================================================================================
 // Bild der Waffenwerkbank (docs/werkbank.md): eigene Szene im Vollbild (engine.ts BUEHNE). Die Waffe liegt quer im Raum, Lauf nach links.
@@ -25,7 +25,7 @@ function aufbau() {
   flaeche(0, 5, 1.5, 7, 1.8, 0xfff4e6, 9); flaeche(-3.2, 2.6, 4, 2.6, 2.2, 0xf4f7ff, 5); flaeche(4.5, 1.5, 3, 1, 4, 0xffe2bd, 5); flaeche(0, 1.6, -5, 9, 0.4, 0xcfeef0, 4); flaeche(0, -4, 0, 12, 12, 0x24211d, 1);
   const pm = new THREE.PMREMGenerator(renderer); sc.environment = pm.fromScene(st, 0.03).texture; pm.dispose(); sc.environmentIntensity = 0.95;
   const key = new THREE.DirectionalLight(0xfff0dc, 2.3); key.position.set(-0.75, 1.5, 1.7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  const k = key.shadow.camera; k.left = -0.75; k.right = 0.75; k.top = 0.6; k.bottom = -0.6; k.near = 0.4; k.far = 4; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0012; key.shadow.radius = 5; sc.add(key);
+  const k = key.shadow.camera; k.left = -0.95; k.right = 0.95; k.top = 0.6; k.bottom = -0.6; k.near = 0.4; k.far = 4; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0012; key.shadow.radius = 5; sc.add(key);
   const rand = new THREE.DirectionalLight(0xbfe6ee, 1.1); rand.position.set(0.9, 0.75, -1.6); sc.add(rand);
   const warm = new THREE.DirectionalLight(0xffa860, 0.9); warm.position.set(1.8, 0.2, 0.8); sc.add(warm);
   // Matte auf der Werkbank mit Raster und Maßen
@@ -56,10 +56,10 @@ function aufbau() {
 const WEG: Record<WbPlatzId, [number, number, number]> = { lauf: [-11, 0, 0], muendung: [-8, 0, 0], visier: [0, 7, 0], magazin: [1.5, -11, 0], unten: [0, -7, 0], seite: [0, 0, 7], schaft: [11, 0, 0] };
 /** Steckplatz eines Knotens unter der Waffe */
 function platzVon(n: string): WbPlatzId | null {
-  if (/^(front|ring_front)/.test(n)) return 'lauf'; if (/^(magazin|trommel)/.test(n)) return 'magazin'; if (/^schaft/.test(n)) return 'schaft';
+  if (/^(front|ring_front|rohr|laeufe)/.test(n)) return 'lauf'; if (/^(magazin|trommel)/.test(n)) return 'magazin'; if (/^(schaft|griff_kurz)/.test(n)) return 'schaft';
   if (!n.startsWith('an_')) return null; const t = n.slice(3);
-  if (/^(feuerdaempfer|kompensator|muendungsbremse|schalldaempfer|brecherkrone)$/.test(t)) return 'muendung';
-  if (/^(griff_|zweibein|granatwerfer)/.test(t)) return 'unten'; if (/^(laser|licht)$/.test(t)) return 'seite'; return 'visier';
+  if (/^(feuerdaempfer|kompensator|muendungsbremse|schalldaempfer|brecherkrone|daempfer|verstaerker|fokus|streuer|schockgabel|trichter|schlitzbremse|zinkenkrone|bajonett)$/.test(t)) return 'muendung';
+  if (/^(griff_|zweibein|granatwerfer|werfer|holzgriff)/.test(t)) return 'unten'; if (/^(laser|licht|laterne)$/.test(t)) return 'seite'; return 'visier';
 }
 interface Fahrt { o: THREE.Object3D; von: THREE.Vector3; nach: THREE.Vector3; t: number; dauer: number; warte: number; weg: boolean; ton: boolean }
 let fahrten: Fahrt[] = [], stand: WbStand | null = null, wunsch: { s: WbStand; code: string; fest: boolean } | null = null, da = '', root: THREE.Object3D | null = null, scene: THREE.Object3D | null = null;
@@ -71,6 +71,7 @@ function tauschen() {
   if (!wunsch) return;
   const v = hwBauen(wbBau(wunsch.s)); BILD.laedt = !v; if (!v) return;
   const neu = v.scene, nr = neu.children[0], alt = root, a = stand, n = wunsch.s, anders = new Set<WbPlatzId>();
+  messen(nr);      // vor dem Umhängen der alten Teile
   if (a && alt && a.waffe === n.waffe) for (const { id } of WB_PLAETZE) if (a.teile[id] !== n.teile[id]) anders.add(id);
   if (anders.has('lauf')) for (const p of ['muendung', 'seite'] as const) anders.add(p);
   for (const f of fahrten) if (f.weg) f.o.removeFromParent(); else f.o.position.copy(f.nach);
@@ -81,9 +82,9 @@ function tauschen() {
     for (const o of nr.children) { const p = platzVon(o.name); if (!p || !anders.has(p) || fahrten.some(f => f.o === o)) continue; const w = WEG[p], z = o.position.clone(); fahrten.push({ o, von: z.clone().add(new THREE.Vector3(...w)), nach: z, t: 0, dauer: 0.24, warte: 0.09, weg: false, ton }); ton = false; }
     if (!wunsch.fest) sfx('ui_hover', 0.2, 1, () => snd(880, 0.02, 'sine', 0.012, 60)); else if (ton) einrasten();
   }
-  const frei = K.zy === 0.32 && K.zh === 0.16; if (frei) ganz();
+  const frei = (K.zy === 0.32 && K.zh === 0.16) || a?.waffe !== n.waffe;
   neu.traverse((o: any) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-  scene?.removeFromParent(); scene = neu; lage.add(neu); root = nr; stand = n; da = wunsch.code; BILD.code = da; wunsch = null; fahren(0);
+  scene?.removeFromParent(); scene = neu; lage.add(neu); root = nr; stand = n; da = wunsch.code; BILD.code = da; wunsch = null; if (frei) ganz(); fahren(0);
 }
 function fahren(dt: number) {
   for (let i = fahrten.length - 1; i >= 0; i--) {
@@ -97,9 +98,26 @@ function fahren(dt: number) {
 const WEIT = 2.12;      // Abstand für die ganze Waffe
 const K = { yaw: 0.32, hoch: 0.16, dist: WEIT, zy: 0.32, zh: 0.16, zd: WEIT, mitte: new THREE.Vector3(), zm: new THREE.Vector3(), ruhe: 0 };
 const HEIM = new THREE.Vector3(0.0, -0.035, 0);
+/** Hülle der ganzen Waffe und ihrer Steckplätze im Raum der Modelldatei (cm), gemessen beim Wechsel */
+const MASS = { ganz: new THREE.Box3(), platz: {} as Partial<Record<WbPlatzId, THREE.Box3>> };
+function messen(r: THREE.Object3D) {
+  MASS.ganz.makeEmpty(); MASS.platz = {}; r.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert(), m = new THREE.Matrix4(), b = new THREE.Box3();
+  for (const c of r.children) {
+    const p = platzVon(c.name);
+    c.traverse(o => { const n = o as THREE.Mesh; if (!n.isMesh) return; if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); b.copy(n.geometry.boundingBox!).applyMatrix4(m.multiplyMatrices(inv, n.matrixWorld)); MASS.ganz.union(b); if (p) (MASS.platz[p] ||= new THREE.Box3()).union(b); });
+  }
+}
 /** Ankerpunkt eines Steckplatzes im Raum der Modelldatei (cm: x nach hinten, y oben, z links) */
 export function anker(s: WbStand, p: WbPlatzId): [number, number, number] {
-  const W = WB[s.waffe], l = W.teile.lauf[s.teile.lauf], x0 = l.x0!, xm = l.xm!;
+  const W = WB[s.waffe], N = W.neu;
+  if (N) {
+    const b = MASS.platz[p], g = MASS.ganz, mitte = (k: number): [number, number, number] => [(b!.min.x + b!.max.x) / 2, b!.min.y + (b!.max.y - b!.min.y) * k, b!.max.z * 0.6];
+    if (p === 'muendung') return [b ? b.min.x : W.teile.lauf[s.teile.lauf]?.xm ?? N.mx!, 0, 0.8];
+    if (p === 'visier') return [N.optik![0], N.optik![1] + 2.4, 1];
+    if (p === 'unten' || p === 'seite') { const o = W.teile[p][Math.max(0, s.teile[p])].bei3!; return [o[0], o[1] - (p === 'unten' ? 1.5 : 0.5), Math.max(0.8, o[2] + 1)]; }
+    return b ? mitte(p === 'magazin' ? 0.2 : 0.6) : [(g.min.x + g.max.x) / 2, 0, 1];
+  }
+  const l = W.teile.lauf[s.teile.lauf], x0 = l.x0!, xm = l.xm!;
   return p === 'lauf' ? [(x0 - 10.7) / 2, 0.6, 2.6] : p === 'muendung' ? [xm - (s.teile.muendung >= 0 ? W.teile.muendung[s.teile.muendung].lang! * 50 : 0), 0, 0.8] : p === 'visier' ? [-0.5, 5.4, 1] : p === 'magazin' ? [-3.4, -12, 1.2] : p === 'unten' ? [Math.max((x0 - 10.7) / 2, -25), -4.6, 0.6] : p === 'seite' ? [x0 + 3.2, -0.1, 4] : [27, -1.6, 2];
 }
 const _v = new THREE.Vector3();
@@ -111,9 +129,12 @@ export function ankerSchirm(s: WbStand, p: WbPlatzId): { x: number; y: number } 
 }
 export function bildDrehen(dx: number, dy: number) { K.zy = K.zy - dx * 0.0075; K.zh = Math.max(-0.5, Math.min(1.25, K.zh + dy * 0.0055)); K.ruhe = 0; }
 export function bildZoom(d: number) { K.zd = Math.max(0.55, Math.min(3, K.zd * Math.exp(d * 0.0011))); }
+/** Punkt der Modelldatei (cm) → Raum des Halters */
+function inHalter(v: THREE.Vector3) { if (!root) return v; halter.updateWorldMatrix(true, false); root.updateWorldMatrix(true, false); root.localToWorld(v); return halter.worldToLocal(v); }
 /** ganze Waffe ins Bild: Mitte und Abstand nach ihrer Länge */
 function ganz() {
   K.zm.copy(HEIM); K.zd = WEIT; const s = wunsch?.s || stand; if (!s) return;
+  if (WB[s.waffe].neu) { if (MASS.ganz.isEmpty()) return; const g = MASS.ganz; K.zd = Math.max(0.8, WEIT * Math.max((g.max.x - g.min.x) / 88, (g.max.y - g.min.y) / 44)); g.getCenter(K.zm); K.zm.z = 0; inHalter(K.zm); return; }      // hohe Waffen (Pistolen) brauchen Platz nach oben
   const W = WB[s.waffe], v = W.teile.lauf[s.teile.lauf].xm! - (s.teile.muendung >= 0 ? W.teile.muendung[s.teile.muendung].lang! * 100 : 0), h = 32;
   K.zd = WEIT * Math.max(0.92, (h - v) / 88); K.zm.x = (h + v) / 200;
 }
@@ -121,7 +142,7 @@ function ganz() {
 export function bildFokus(p: WbPlatzId | null) {
   if (!p || !stand || !root) { ganz(); if (!p) { K.zy = 0.32; K.zh = 0.16; } return; }
   root.updateWorldMatrix(true, false); K.zm.set(...anker(stand, p)); root.localToWorld(K.zm); halter.worldToLocal(K.zm); K.zm.multiplyScalar(0.82);
-  K.zd = 1.3; K.zy = { lauf: 0.5, muendung: 0.75, visier: 0.55, magazin: 0.25, unten: 0.45, seite: 0.6, schaft: -0.42 }[p]; K.zh = { lauf: 0.2, muendung: 0.16, visier: 0.3, magazin: 0.02, unten: -0.12, seite: 0.18, schaft: 0.2 }[p];
+  K.zd = WB[stand.waffe].neu ? Math.max(0.8, Math.min(1.3, (MASS.ganz.max.x - MASS.ganz.min.x) / 62)) : 1.3; K.zy = { lauf: 0.5, muendung: 0.75, visier: 0.55, magazin: 0.25, unten: 0.45, seite: 0.6, schaft: -0.42 }[p]; K.zh = { lauf: 0.2, muendung: 0.16, visier: 0.3, magazin: 0.02, unten: -0.12, seite: 0.18, schaft: 0.2 }[p];
 }
 /** freier Bereich links und rechts der Tafeln: Die Waffe steht in dessen Mitte */
 export const RAUM = { links: 0, rechts: 0 };
@@ -136,7 +157,8 @@ function bild(dt: number) {
   cam.aspect = view.W / view.H; const eng = Math.max(1, (view.W - RAUM.links - RAUM.rechts) / view.H < 1.15 ? 1.15 / Math.max(0.6, (view.W - RAUM.links - RAUM.rechts) / view.H) : 1);
   _v.copy(K.mitte).applyQuaternion(halter.quaternion); const d = K.dist * eng;
   cam.position.set(_v.x, _v.y + Math.sin(K.hoch) * d, _v.z + Math.cos(K.hoch) * d); cam.lookAt(_v);
-  const vs = (RAUM.rechts - RAUM.links) / 2; cam.setViewOffset(view.W, view.H, vs, 0, view.W, view.H); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const vs = (RAUM.rechts - RAUM.links) / 2; (sc.fog as THREE.Fog).near = Math.max(2.6, d + 0.5); (sc.fog as THREE.Fog).far = (sc.fog as THREE.Fog).near + 3.9;      // lange Waffen stehen weiter weg und sollen nicht im Dunst liegen
+  cam.setViewOffset(view.W, view.H, vs, 0, view.W, view.H); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   if (boden) boden.visible = cam.position.y > -0.2; if (wand) wand.position.x = _v.x * 0.6;
   renderSzene(sc, cam); nachBild();
 }
@@ -160,17 +182,23 @@ function freiBild(o: THREE.Object3D, dreh: number, gr = BG): string {
   for (let i = 0; i < d.length; i += 4) { const al = 255 - Math.max(0, Math.min(255, ((e[i] - d[i]) + (e[i + 1] - d[i + 1]) + (e[i + 2] - d[i + 2])) / 3)); if (al > 6) { voll++; for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, d[i + j] * 255 / al); } d[i + 3] = al; }
   if (!voll) return ''; x.putImageData(a, 0, 0); return c.toDataURL('image/webp', 0.86);
 }
+/** ein Teil allein, aus dem Modell der Waffe; null, solange etwas lädt */
+function teilAllein(waffe: string, p: WbPlatzId, i: number): THREE.Object3D | null {
+  const s = werkStand(waffe); if (!WB[waffe].neu) s.farbe = 3; s.teile[p] = i; if (p === 'unten' && s.teile.lauf >= 0) s.teile.lauf = 0;
+  const v = hwBauen(wbBau(s)); if (!v) return null;
+  const r = v.scene.children[0]; for (const o of [...r.children]) if (platzVon(o.name) !== p || (p === 'lauf' && o.name.startsWith('an_')) || o.name === 'an_visier_v') o.removeFromParent();      // Klappvisier: nur die Kimme, sonst wird das Bild winzig
+  return v.scene;
+}
+/** Waffenteil (wt_…) für die Ansicht im Laden (teilPreview.ts) */
+export function teilModell(id: string): THREE.Object3D | null { const I = WT_INFO[id]; if (!I) return null; const w = Object.keys(I.waffen)[0]; return teilAllein(w, I.platz, I.waffen[w]); }
+/** Bild eines Teils zeichnen (Laden, scripts); '' solange etwas lädt */
+export function teilBild(id: string, gr = BG): string { aufbau(); const o = teilModell(id); return o ? freiBild(o, WT_INFO[id].platz === 'schaft' ? -0.35 : 0.5, gr) : ''; }
 /** Bilder aller Teile dieser Waffe nach und nach zeichnen (je Bild eins) */
 export function teileBilder(waffe: string) {
   const T = (window as any).TEXDATA || {}, W = WB[waffe], l: typeof alleBilder = [];
   for (const { id: p } of WB_PLAETZE) W.teile[p].forEach((t, i) => {
     if (T['wt_' + t.id]) return;
-    l.push({ key: 'wt_' + t.id, dreh: p === 'schaft' ? -0.35 : 0.5, bau: () => {
-      const s = werkStand(waffe); s.farbe = 3; s.teile[p] = i; if (p === 'unten') s.teile.lauf = 0;
-      const v = hwBauen(wbBau(s)); if (!v) return null;
-      const r = v.scene.children[0]; for (const o of [...r.children]) if (platzVon(o.name) !== p || (p === 'lauf' && o.name.startsWith('an_')) || o.name === 'an_visier_v') o.removeFromParent();      // Klappvisier: nur die Kimme, sonst wird das Bild winzig
-      return v.scene;
-    } });
+    l.push({ key: 'wt_' + t.id, dreh: p === 'schaft' ? -0.35 : 0.5, bau: () => teilAllein(waffe, p, i) });
   });
   alleBilder = l;
 }

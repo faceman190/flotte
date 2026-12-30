@@ -7,7 +7,7 @@ import { ABNUTZUNG, lackFrei, type WbLack } from '../data/werkbank';
 import { lackHell, lackOrt, lackShader, lackUniforms, type LackBilder } from './waffenlack';
 
 // =====================================================================================
-// Waffenlinien Kolbrück und Voltmark (docs/handwaffen.md): 14 Modelle, 44 Ausführungen.
+// Waffenlinien Kolbrück, Voltmark und Holtbrand (docs/handwaffen.md): 26 Modelle, 62 Ausführungen.
 // Je Modell eine Datei mit allen Wechselteilen (lazy/Kolbrueck_KA68 …), dazu je Firma eine Datei mit allen Aufsätzen und je Farbwelt ein
 // Farbbild. Hier wird daraus eine fertige Waffe gesetzt: nicht gebrauchte Teile weg, Aufsätze an ihren Platz, Farbe getauscht.
 // Netze und Bilder teilen sich alle Ausführungen eines Modells. Benutzt über lyraGuns.ts (makeLyraGun, driveLyraGun).
@@ -32,7 +32,7 @@ function datei(key: string): HwVorlage | null {
       o.userData.sh = false; o.userData.shared = true;
       if (!o.isMesh) return;
       o.frustumCulled = false; o.castShadow = true;
-      const m = o.material; m.envMapIntensity = 0.3; durchblick(m);
+      const m = o.material; m.envMapIntensity = 0.3; if (key.startsWith('lazy/Holtbrand_')) m.userData.hwBlank = true; durchblick(m);
       if (o.parent) { g.scene.updateMatrixWorld(true); o.userData.hwM = new THREE.Matrix4().copy(g.scene.children[0].matrixWorld).invert().multiply(o.matrixWorld); }      // Netz → Waffe (cm), für die Muster der Werkbank
       if (HELL.test(m.name)) m.color.setScalar(0.62);      // helle Farbwelt: im Tageslicht der Planeten sonst überstrahlt
       for (const k of KARTEN) if (m[k]) m[k].anisotropy = 8;
@@ -67,9 +67,15 @@ void main() {
   if (hwRand > 0.0 && hwLoch.z < 0.0 && vViewPosition.z < 1.8)      // Tubus innen: rund um die Linse schwarz, sonst strahlt er im Lampenlicht
     hwDunkel = mix(1.0, smoothstep(1.06, 1.3, length((-vViewPosition.xy * (hwLoch.z / -vViewPosition.z) - hwLoch.xy) / hwWeite.xy)) * 0.94 + 0.06, hwRand);`)
       .replace('#include <opaque_fragment>', 'outgoingLight *= hwDunkel;\n#include <opaque_fragment>');
+    // blanker Stahl und Messing (Holtbrand): Spiegelung des Himmels fast ohne Farbe, sonst färbt ein grüner Nebel die ganze Waffe
+    if (m.userData.hwBlank) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.2);
+  iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.45);
+#endif`);
     if (lack) lackShader(s, lack);
   };
-  m.customProgramCacheKey = () => (lack ? 'handwaffe-lack' : 'handwaffe');
+  m.customProgramCacheKey = () => (lack ? 'handwaffe-lack' : 'handwaffe') + (m.userData.hwBlank ? '-blank' : '');
   return m;
 }
 /** je Bild der eigenen Figur: Mitte der Linse im Raum der Kamera, halbe Breite und Höhe (m), Form (0 eckig, 1 rund, 2 abgerundet), vor, hinter: von so weit vor bis so weit hinter der Linse fällt alles weg (m), rand: Tubus rund um die Linse abdunkeln (0 bis 1); null: zu */
@@ -77,7 +83,7 @@ export function hwDurchblick(mitte: THREE.Vector3 | null, rx = 1, ry = 1, form =
   if (!mitte) { LOCH.value.z = 0; return; }
   LOCH.value.copy(mitte); WEITE.value.set(rx, ry, form); VOR.value.set(vor, hinter); RAND.value = rand;
 }
-/** Material in einer Farbwelt: anderes Farbbild, bei Voltmark auch die Leuchtfarbe. Eines je Material und Farbe, für alle Waffen gemeinsam. */
+/** Material in einer Farbwelt: anderes Farbbild, bei Voltmark und Holtbrand auch die Leuchtfarbe. Eines je Material und Farbe, für alle Waffen gemeinsam. */
 function stoff(m: any, firma: string, farbe: string): THREE.Material {
   const std = HW_FARBEN[firma][0]; if (farbe === std) return m;
   const leucht = m.name === 'L_emv', satz = m.name.endsWith('_' + std) ? m.name.slice(0, -std.length - 1) : '';
@@ -90,7 +96,7 @@ function stoff(m: any, firma: string, farbe: string): THREE.Material {
   return (stoffe[key] = c);
 }
 // ---------- Lack der Werkbank ----------
-const NEUTRAL: Record<string, [string, string]> = { Kolbrueck: ['nacht', 'frost'], Voltmark: ['graphit', 'keramik'] };      // grauer und heller Untergrund je Firma
+const NEUTRAL: Record<string, [string, string]> = { Kolbrueck: ['nacht', 'frost'], Voltmark: ['graphit', 'keramik'], Holtbrand: ['kohle', 'nuss'] };      // grauer und heller Untergrund je Firma
 /** Lackzone eines Teils (data/werkbank.ts WB_ZONEN) */
 export const lackZone = (teil: string, aufsatz: boolean) => (aufsatz ? 4 : /^(front|ring_front)/.test(teil) ? 1 : /^schaft/.test(teil) ? 2 : /^(magazin|trommel)/.test(teil) ? 3 : 0);
 const lackCode = (l: WbLack, a: number) => `${l.f1}.${l.f2}.${l.art}.${l.muster}.${a}`;
@@ -128,7 +134,7 @@ export function hwBauen(W: HwWaffe, farbe = W.farbe): HwVorlage | null {
   // alles zugleich anstoßen, dann erst prüfen
   const saetze = [...M.tex, ...(W.dazu ? [W.dazu.datei.replace(/^.*_/, '')] : []), ...(kit ? ['Aufsaetze'] : [])];
   const w = datei(M.datei), a = kit ? datei(`lazy/${M.satz}_Aufsaetze`) : null, z = W.dazu ? datei(W.dazu.datei) : null;
-  const farben = farbe === std ? [] : saetze.map(s => bild(farbKey(s, M.satz, farbe))), lackDa = !W.lack || lackBilder(W, saetze, M.satz);
+  const farben = farbe === std || !HW_FARBEN[M.satz].includes(farbe) ? [] : saetze.map(s => bild(farbKey(s, M.satz, farbe))), lackDa = !W.lack || lackBilder(W, saetze, M.satz);
   if (!w || (kit && !a) || (W.dazu && !z) || farben.includes('lädt') || !lackDa) return null;
   const scene = w.scene.clone(true), root = scene.children[0];
   for (const n of W.ohne) root.getObjectByName(n)?.removeFromParent();
