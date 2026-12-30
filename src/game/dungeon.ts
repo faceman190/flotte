@@ -25,6 +25,7 @@ import { kitMaterials } from '../models/kit';
 import { onCoop, coopSend, coopNow, pack, CoopGroup, coopNet } from './coop';
 import { bauKoerper, koerperWeg } from './koerper';
 import { zielMaus } from './zielblick';
+import { haltezoom, zoomFov } from './haltezoom';
 import { gunReady, gunFired, gunUpdate, GUN, AIM, aimUpdate, aimFov, aimShake, aimK, gunSpread, gunFalloff, camShake, hurtSound, noteKill, whiz, ZIEL, zielStrahl, zielWeite, spreadDir, kickView, reloadBild, gunWert } from './footgun';
 import { drawFootRing, drawPrompt, drawFootCross } from '../ui/footHud';
 import { throwGrenade, updateGrenades } from './granate';
@@ -1502,7 +1503,7 @@ export function dungeonCamera() {
     camera.position.set(BASE.x + _v.x, BASE.y + _v.y, BASE.z + _v.z);
   }
   lehnKamera(camera, DUN.yaw, VIEW.tp);      // seitlich lehnen (lehnen.ts)
-  { const f = aimFov(74); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
+  { const f = zoomFov(aimFov(74)); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
   camera.updateMatrixWorld();
   if (head) {
     // Licht sitzt an der Waffenlampe (rechts unten) und leuchtet geradeaus
@@ -1546,7 +1547,7 @@ export function dungeonCamera() {
 // Maus: Blick bei gefangenem Zeiger
 document.addEventListener('mousemove', e => {
   if (!DUN.active || G.mode !== 'dungeon' || document.pointerLockElement !== gl || DUN.dead > 0) return;
-  const k = 0.0023 * settings.sens * zielMaus();
+  const k = 0.0023 * settings.sens * zielMaus() * haltezoom();
   DUN.yaw -= e.movementX * k; DUN.pitch = clamp(DUN.pitch - e.movementY * k * (settings.invertY ? -1 : 1), -1.35, 1.35);
 });
 // Esc gibt im Browser zuerst nur die Maus frei: dann gleich das Pausenmenü öffnen (main.ts hängt pause() hier ein)
@@ -1585,7 +1586,7 @@ export function drawDungeonHUD(roverX = 0, roverZ = 0, roverOn = false, zuFuss =
   // Treffer: roter Rand
   if (DUN.hurt > 0 || DUN.dead > 0) { const a = DUN.dead > 0 ? 0.6 : DUN.hurt * 0.45; const gr = ux.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, `rgba(160,0,0,${a})`); ux.fillStyle = gr; ux.fillRect(0, 0, W, H); }
   // Fadenkreuz
-  drawFootCross(74);      // Fadenkreuz, Treffermarke, Abschüsse in Folge (ui/footHud.ts)
+  drawFootCross(zoomFov(74));      // Fadenkreuz, Treffermarke, Abschüsse in Folge (ui/footHud.ts)
   if (!DUN.locked) { ux.fillStyle = 'rgba(255,255,255,.7)'; ux.font = '14px Rajdhani,"Segoe UI",sans-serif'; ux.textAlign = 'center'; ux.fillText('Klicken, um die Maus einzufangen', W / 2, H / 2 + 40); }
   // Leben und Waffe: Ringanzeige unten rechts (seit Alpha 1.54, ui/footHud.ts; vorher ein Kasten mit Balken)
   drawFootRing(DUN.hp, DUN.maxHp, DUN.hurt);

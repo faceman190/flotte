@@ -20,6 +20,7 @@ import { nearEntrance } from './dungeon';
 import { VIEW, STANCE, ACT, footPace, footBrake, footAccel, setIntent, eyeH, syncAvatar, driveAvatar, avatarMuzzle, tpCamPos, resetTpCam, figGear, type Avatar } from './avatar';
 import { viewModelId } from './mineArt';
 import { zielMaus } from './zielblick';
+import { haltezoom, zoomFov } from './haltezoom';
 import { AIM, ZIEL, aimUpdate, aimFov, aimShake, aimK, kickView } from './footgun';
 import { bodyView, fpBody } from './avatar';
 import { drawFootCross } from '../ui/footHud';
@@ -249,7 +250,7 @@ export function footCamera(dt: number) {
   const fpb = FOOT.active && !VIEW.tp && !!me && fpBody(camera, aimK());      // Ich-Sicht: der eigene Körper statt der Waffe allein
   fieldViewModel(FOOT.active && !VIEW.tp && !fpb, FOOT.bob, FOOT.walked);
   fieldShotFx(FOOT.active && me && (VIEW.tp || fpb) ? avatarMuzzle(me) : null);      // Leuchtspur des Schusses: von der Mündung, wie sie in diesem Bild steht
-  { const f = aimFov(72); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
+  { const f = zoomFov(aimFov(72)); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
 }
 
 // Anzeige: Aufforderung, Richtung zu Schiff und Rover, Fadenkreuz
@@ -296,7 +297,7 @@ export function drawFootHUD() {
   drawGroundMarkers();
   const bs = world.stations[0], bp = bs && basePad(bs);
   if (bp) { const dD = Math.hypot(FOOT.x - bp.door.x, FOOT.z - bp.door.z); if (dD > 4 && dD < 400) { _p.set(bp.door.x, padGround(bp.door.x, bp.door.z) + 3, bp.door.z).project(camera); if (_p.z < 1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1) { ux.fillStyle = '#7fe0a0'; ux.font = '700 12px "Share Tech Mono",Consolas,monospace'; ux.textAlign = 'center'; ux.fillText(`EINGANG · ${Math.round(dD)} m`, (_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H); } } }
-  if (FOOT.locked) drawFootCross(72);      // Fadenkreuz, Treffermarke, Abschüsse in Folge (ui/footHud.ts)
+  if (FOOT.locked) drawFootCross(zoomFov(72));      // Fadenkreuz, Treffermarke, Abschüsse in Folge (ui/footHud.ts)
   if (FOOT.prompt) drawPrompt(FOOT.prompt, '#e09030', H * 0.66);   // gleiche Aufforderung wie in Station und Mine (ui/footHud.ts)
   if (!FOOT.locked) drawMausHinweis();
   ux.restore();
@@ -305,7 +306,7 @@ export function drawFootHUD() {
 // Maus: Blick bei gefangenem Zeiger; Esc → Pausenmenü (main.ts hängt pause() ein)
 document.addEventListener('mousemove', e => {
   if (!FOOT.active || G.mode !== 'rover' || document.pointerLockElement !== gl) return;
-  const k = 0.0023 * settings.sens * zielMaus();
+  const k = 0.0023 * settings.sens * zielMaus() * haltezoom();
   FOOT.yaw -= e.movementX * k; FOOT.pitch = clamp(FOOT.pitch - e.movementY * k * (settings.invertY ? -1 : 1), -1.35, 1.35);
 });
 let wasLocked = false;

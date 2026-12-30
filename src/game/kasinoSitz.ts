@@ -8,6 +8,7 @@ import { KA, kasinoPflege, wunsch } from './kasino';
 import { lebenOffen, lebenZu } from './kasinoLeben';
 import { glasFlaeche, glasZeile, tastenkappe, randK, F_MARKE, F_TEXT, HELL } from '../ui/footHud';
 import { trinkWeg } from './trinken';
+import { zoomFov } from './haltezoom';
 import { modelleLaden, modelleDa } from './kasinoModelle';
 import { ichSitzAus } from './ichSitz';
 
@@ -112,7 +113,7 @@ export function sitzKamera(cam: THREE.PerspectiveCamera, r: THREE.Object3D, steh
   // Der Kopf geht beim Umschauen ein wenig mit: nach vorn, wenn man auf den Tisch schaut
   const neig = clamp((-IN.pitch - 0.45) * 0.16, -0.03, 0.09) * k; S.feld.localToWorld(_a); cam.position.lerpVectors(steh, _a, k); cam.position.y -= Math.sin(k * Math.PI) * 0.02;
   cam.rotation.order = 'YXZ'; cam.rotation.set(IN.pitch, r.rotation.y + IN.yaw, 0); _d.set(0, 0, -1).applyQuaternion(cam.quaternion); _d.y *= 0.25; cam.position.addScaledVector(_d, neig);
-  const f = 72 + (S.fov - 72) * k; if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); } return true;
+  const f = zoomFov(72 + (S.fov - 72) * k); if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); } return true;
 }
 /** Tasten im Sitzen; true: verbraucht */
 export function sitzTaste(code: string): boolean {

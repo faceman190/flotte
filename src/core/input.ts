@@ -1,7 +1,7 @@
 import { gl, view } from './engine';
 
 export const keys: Record<string, boolean> = {};
-export const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, right: false };      // right: rechte Taste gehalten (zu Fuß: Zielen)
+export const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, right: false, vor: false };      // right: rechte Taste gehalten (zu Fuß: Zielen); vor: vordere Seitentaste gehalten (haltezoom.ts)
 export const actions = { rocket: false };
 // Freie Kamera im Flug: free = Maus dreht die Kamera statt das Schiff (dx/dy sammeln die Bewegung), mid = mittlere Maustaste, wheel = Mausrad-Schritte
 export const look = { free: false, dx: 0, dy: 0, mid: false, wheel: 0 };
@@ -14,7 +14,7 @@ export const sperre = { an: false, keys: {} as Record<string, boolean>, dx: 0, d
 
 export function onKey(h: (code: string) => void) { handlers.push(h); }
 export function centerMouse() { mouse.x = view.W / 2; mouse.y = view.H / 2; }
-export function releaseAll() { for (const k in keys) keys[k] = false; for (const k in sperre.keys) sperre.keys[k] = false; mouse.down = false; mouse.right = false; actions.rocket = false; look.mid = false; }
+export function releaseAll() { for (const k in keys) keys[k] = false; for (const k in sperre.keys) sperre.keys[k] = false; mouse.down = false; mouse.right = false; mouse.vor = false; actions.rocket = false; look.mid = false; }
 
 addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement)?.tagName;
@@ -41,8 +41,11 @@ gl.addEventListener('mousedown', e => {
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) { actions.rocket = true; mouse.right = true; }
   if (e.button === 1) { look.mid = true; e.preventDefault(); }   // kein automatisches Scrollen
+  if (e.button === 4) mouse.vor = true;
 });
 gl.addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.right = false; if (e.button === 1) look.mid = false; });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.right = false; if (e.button === 1) look.mid = false; if (e.button === 4) mouse.vor = false; });
+// Seitentasten der Maus: Der Browser blättert damit im Verlauf vor und zurück und würde das Spiel verlassen
+for (const art of ['mousedown', 'mouseup', 'auxclick'] as const) addEventListener(art, e => { if (e.button > 2) e.preventDefault(); });
 document.addEventListener('mouseleave', centerMouse);
 addEventListener('blur', () => { releaseAll(); centerMouse(); });

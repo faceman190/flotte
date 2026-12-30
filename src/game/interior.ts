@@ -3,6 +3,7 @@ import { drawPrompt, drawPlaceLine, drawSpeechBubble, drawMausHinweis, glasFlaec
 import * as THREE from 'three';
 import { scene, camera, view, ux, gl, setExposure, ambient, rim, sun, warmScene, compileFor, warm, uploadAll, teilVorwaermen } from '../core/engine';
 import { texMat, std, boxUV, lightmapTex, WHITE_TEX } from '../core/textures';
+import { haltezoom, zoomFov } from './haltezoom';
 import { keys, mouse } from '../core/input';
 import { rng, hashStr, clamp, fmtN } from '../core/util';
 import { snd, sfx } from '../core/audio';
@@ -2108,7 +2109,7 @@ export function applyWalkCamera() {
   rauschKamera(camera);
   if (!VIEW.tp && me) fpBody(camera);      // Ich-Sicht: Kopf der Figur an die Kamera (mannyAvatar.ts)
   if (lebenLaeuft() && kasinoBlick(camera)) { meHolder.visible = false; return; }      // Terminal auf dem Spieldeck: Blick auf Geber, Kasse, Preisschalter
-  if (Math.abs(camera.fov - 72) > 0.05) { camera.fov = 72; camera.updateProjectionMatrix(); }
+  { const f = zoomFov(72); if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
 }
 
 // ---------- Wegweiser zu Fuß (seit 2026-11-26) ----------
@@ -2254,7 +2255,7 @@ export function drawWalkHUD() {
 // ---------- Maus einfangen (wenn der Browser es erlaubt) ----------
 document.addEventListener('mousemove', e => {
   if (!IN.active || G.mode !== 'walk' || document.pointerLockElement !== gl) return;
-  const k = 0.0023 * settings.sens;
+  const k = 0.0023 * settings.sens * haltezoom();
   IN.yaw -= e.movementX * k;
   IN.pitch = clamp(IN.pitch - e.movementY * k * (settings.invertY ? -1 : 1), -1.3, 1.3);
 });
