@@ -4,7 +4,8 @@
 // Keine Erklärkästen und Spielhinweise (Entscheidung des Nutzers vom 30.12.2026). Der Gewinnplan am Automaten kommt aus den Zahlen des Servers.
 // =====================================================================================
 import { esc, fmtN } from '../core/util';
-import { snd, sfx } from '../core/audio';
+import { snd, sfx, loopVol } from '../core/audio';
+import { kasinoKlang } from '../core/kasinoTon';
 import { P } from '../game/state';
 import { SHIPS } from '../data/ships';
 import { gearDef } from '../data/gear';
@@ -117,7 +118,7 @@ const mod = (a: number) => ((a % N) + N) % N;
 function dreh() {
   if (zug || !KA.stand || KA.stand.m < autoE) return;
   letzt = null; zug = { t0: performance.now(), von: stehen.slice(), ziel: null, lauf: null, steht: 0 };
-  sfx('ui_confirm', 0.3, 0.7, () => snd(180, 0.12, 'square', 0.03, -60));
+  kasinoKlang('automat_start', 1, 1, () => sfx('ui_confirm', 0.3, 0.7, () => snd(180, 0.12, 'square', 0.03, -60)));
   wunsch({ a: 'auto', e: autoE });
   const meiner = zug;
   setTimeout(() => { if (zug === meiner && !zug.ziel) { zug = null; stehen = stehen.map(mod); neuZeichnen(); } }, 6000);      // keine Antwort: Walzen anhalten, der Stand kommt neu
@@ -135,19 +136,20 @@ kasinoHooks.zug = z => {
   });
 };
 function walzen() {
-  if (!zug || !offen) return;
+  if (!zug || !offen) { loopVol('ka_automat_lauf', 0); return; }
+  loopVol('ka_automat_lauf', zug.steht < 3 ? 0.4 - zug.steht * 0.1 : 0);
   const now = performance.now();
   for (let i = 0; i < 3; i++) {
     const el = document.getElementById('kaW' + i); if (el) el.style.transform = `translateY(${-mod(lage(i, now)) * ZELLE}px)`;
-    const l = zug.lauf?.[i]; if (l && zug.steht === i && now >= l.t + l.d) { zug.steht++; snd(150 + i * 25, 0.07, 'triangle', 0.09, -50); }
+    const l = zug.lauf?.[i]; if (l && zug.steht === i && now >= l.t + l.d) { zug.steht++; kasinoKlang('automat_stopp', 1, 0.94 + i * 0.06, () => snd(150 + i * 25, 0.07, 'triangle', 0.09, -50)); }
   }
   if (zug.steht >= 3 && zug.ziel) {
     const z = zug.ziel; stehen = z.felder.slice(); letzt = z; zug = null;
     if (KA.stand) KA.stand.m = z.m;
-    lebenAuto(z.wert);
+    loopVol('ka_automat_lauf', 0); lebenAuto(z.wert);
     if (z.wert > 1) neonFest(z.wert >= 30 ? 1 : 0.4);      // das Deck leuchtet mit
-    if (z.wert >= 30) { for (let i = 0; i < 6; i++) setTimeout(() => snd(1245, 1.1, 'sine', 0.05, -8), i * 330); }
-    else if (z.wert > 1) { snd(988, 0.5, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.7, 'sine', 0.05, -6), 160); }
+    if (z.wert >= 30) { kasinoKlang('jubel', 0.8); kasinoKlang('automat_gewinn', 1, 1, () => { for (let i = 0; i < 6; i++) setTimeout(() => snd(1245, 1.1, 'sine', 0.05, -8), i * 330); }); }
+    else if (z.wert > 1) kasinoKlang('gewinn', 1, 1, () => { snd(988, 0.5, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.7, 'sine', 0.05, -6), 160); });
     kaUi.malen(); return;
   }
   raf = requestAnimationFrame(walzen);
@@ -191,11 +193,11 @@ function tischToene() {
   const k = `${T.id}:${T.runde}:${T.phase}`, neu = k !== gemerkt;
   if (neu && T.phase === 'spiel' && !gemerkt.startsWith(`${T.id}:${T.runde}:`)) seit.clear();
   const anz = T.geber.length + T.plaetze.reduce((a, s) => a + (s?.h.length || 0), 0);
-  if (anz > karten) for (let i = 0; i < Math.min(5, anz - karten); i++) setTimeout(() => snd(900, 0.035, 'triangle', 0.035, -500), i * 170);
+  if (anz > karten) for (let i = 0; i < Math.min(5, anz - karten); i++) setTimeout(() => kasinoKlang('karte', 1, 1, () => snd(900, 0.035, 'triangle', 0.035, -500)), i * 170);
   karten = anz;
   if (neu && T.phase === 'ende') {      // der Geber deckt auf: Ergebnis und neuer Markenstand erst, wenn seine letzte Karte liegt
     const w = 500 + Math.max(0, T.geber.length - 1) * 420; aufgedeckt = performance.now() + w;
-    const ich = T.plaetze.find(s => s?.ich); if (ich?.e) setTimeout(() => { if (ich.zahl > ich.e) { neonFest(0.5); snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); } else if (!ich.zahl) snd(220, 0.25, 'sine', 0.04, -60); }, w);
+    const ich = T.plaetze.find(s => s?.ich); if (ich?.e) setTimeout(() => { if (ich.zahl > ich.e) { neonFest(0.5); kasinoKlang('gewinn', 1, 1, () => { snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); }); } else if (!ich.zahl) kasinoKlang('verloren', 1, 1, () => snd(220, 0.25, 'sine', 0.04, -60)); }, w);
     neuZeichnen(w + 20);
   } else if (T.phase !== 'ende') { alteMarken = KA.stand?.m ?? null; aufgedeckt = 0; }
   gemerkt = k;
@@ -263,14 +265,14 @@ export function kaKlick(a: string, k: string, n: number): string {
   if (a === 'kazur' && n > 0) { if (performance.now() - kaufT < 700) return ''; kaufT = performance.now(); wunsch({ a: 'stand' }); wunsch({ a: 'zurueck', n }); }
   if (/^(ro|a3)/.test(a)) grossKlick(a, k, n);
   if (a === 'kafrisch') wunsch({ a: 'frisch' });
-  if (a === 'kaeins') { autoE = n; snd(700, 0.04, 'sine', 0.025, 200); }
+  if (a === 'kaeins') { autoE = n; kasinoKlang('taste', 1, 1, () => snd(700, 0.04, 'sine', 0.025, 200)); }
   if (a === 'kazug') dreh();
   if (a === 'kasitz') wunsch({ a: 'sitz', id: tisch });
-  if (a === 'kasetz') { snd(520, 0.06, 'triangle', 0.05, 160); wunsch({ a: 'setz', e: n }); }
+  if (a === 'kasetz') { kasinoKlang('marke', 1, 1, () => snd(520, 0.06, 'triangle', 0.05, 160)); wunsch({ a: 'setz', e: n }); }
   if (a === 'kakarte') wunsch({ a: 'karte' });
   if (a === 'kahalt') wunsch({ a: 'halt' });
   if (a === 'kadoppelt') wunsch({ a: 'doppelt' });
-  if (a === 'kawahl') { if (k !== wahl && KA.stand && !KA.stand.uebung && !hat(k) && KA.stand.m < (PREISE.find(p => p.id === k)?.p || 0)) lebenZuwenig(); wahl = k; snd(700, 0.04, 'sine', 0.025, 200); }
+  if (a === 'kawahl') { if (k !== wahl && KA.stand && !KA.stand.uebung && !hat(k) && KA.stand.m < (PREISE.find(p => p.id === k)?.p || 0)) lebenZuwenig(); wahl = k; kasinoKlang('taste', 1, 1, () => snd(700, 0.04, 'sine', 0.025, 200)); }
   if (a === 'kapreis') wunsch({ a: 'preis', id: k });
   if (a === 'kakleid') return ausgeben(k);
   return '';

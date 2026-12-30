@@ -81,7 +81,14 @@ export function setMusicMode(m: MusicMode) {
   fadeTimer = window.setInterval(() => { fade = Math.max(0, fade - 0.045); applyMusicVolume(); if (fade <= 0) { clearInterval(fadeTimer); start(); } }, 60);   // ca. 1,3 s ausblenden
 }
 /** Spieldeck der „Feierabend“ betreten oder verlassen; ein Wechsel ins Hauptmenü geht vor */
-export function kasinoMusik(an: boolean) { if (an) setMusicMode('kasino'); else if (musicMode === 'kasino') setMusicMode('game'); }
+export function kasinoMusik(an: boolean) {
+  kasinoDa = an;
+  if (an) { setMusicMode('kasino'); for (const k of Object.keys(window.SOUNDDATA || {})) if (/^ka_|^amb_kasino$/.test(k)) want(k); }      // Geräusche des Spieldecks (kasinoTon.ts) erst hier laden
+  else { if (musicMode === 'kasino') setMusicMode('game'); loopVol('ka_kugel_lauf', 0); loopVol('ka_automat_lauf', 0); }
+}
+let kasinoDa = false;
+/** auf dem Spieldeck der „Feierabend“? (Grundgeräusch, main.ts) */
+export const imKasino = () => kasinoDa;
 function startMusic() {
   if (audio.music <= 0) return;
   if (!music) { setMusicMode(musicMode); return; }
@@ -112,7 +119,9 @@ async function loadBuf(key: string) {
 const pending: Record<string, boolean> = {};
 function want(key: string) { if (!BUF[key] && !pending[key]) { pending[key] = true; loadBuf(key); } return BUF[key]; }
 // alle einzelnen Aufnahmen vorab laden (alles außer den drei Schleifen für Laser, Triebwerk, Kanone)
-export function preloadSfx() { for (const k of Object.keys(window.SOUNDDATA || {})) if (!['laser', 'booster', 'gun'].includes(k) && !k.startsWith('v_') && !k.startsWith('w_')) want(k); }   // Stimmen (v_…) und Handwaffen (w_…) erst bei Bedarf
+export function preloadSfx() { for (const k of Object.keys(window.SOUNDDATA || {})) if (!['laser', 'booster', 'gun'].includes(k) && !/^(v|w|hw|ka)_|^amb_kasino$/.test(k)) want(k); }   // Stimmen (v_…), Handwaffen (w_…, hw_…) und Kasino (ka_…) erst bei Bedarf
+/** Ist die Aufnahme geladen? Wenn nicht, wird sie angefordert. */
+export const klangDa = (key: string) => !!want(key);
 export function sfx(key: string, vol = 1, rate = 1, fallback?: () => void) {
   const b = want(key);
   if (!b || !AC) { fallback?.(); return false; }

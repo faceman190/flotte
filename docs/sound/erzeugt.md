@@ -26,6 +26,159 @@ und als `<name>.mp3` nach `asset-src/sound/` legen.
 | success | zeJjZd2y2h0RVTQjdqZN | 51XKDmIcA5vOO0xySzKE | Auftrag/Mission erfüllt (dock.ts, missions.ts) |
 | rank_up | cvdCCJAgN2jLX4fZDWxo | r7ruA3NM1veBsCBolAdH | Rang gestiegen (reputation.ts) |
 
+## Gruppe 3: Waffenlinien und Kasino (30.12.2026, eingebaut)
+
+Flow `aGY4g5IDj7pi28eeNI22` („Letzte Crew – Klänge Waffen und Kasino“), Modell `eleven_text_to_sound_v3`, 1 bis 8 Credits je Fassung. Je Klang entstanden zwei bis vier Fassungen;
+ausgewählt wurde nach Wellenform und Spektrum, nicht nach Gehör. Kurze Vorgaben (0,5 s) gerieten oft leise und dumpf, mit 1,2 bis 2 s Länge kamen klare Anschläge: neue Klänge lieber länger erzeugen und schneiden.
+Bearbeitung: mono, 44,1 kHz, Tiefen unter 28 Hz weg, vorn auf den Einsatz geschnitten, hinten ausgeblendet, Lautheit je Gruppe gleich (Schüsse −13 dB, gedämpft −16 bis −18, Mechanik −19, Kasino −20; lautester 50-ms-Abschnitt über 150 Hz).
+Dateien `asset-src/sound-lazy/<name>.ogg`, eingetragen mit `node scripts/build-klaenge.mjs hw_ ka_ amb_kasino`.
+
+| Datei | Kennung der Fassung | Ausschnitt | Prompt |
+|---|---|---|---|
+| `hw_s_kp29_0` | `QilnW69f6EWG419VSqNZ` | 0 bis 0,7 s | 9mm service pistol, exactly one shot, sharp snappy crack with tight punch, short tail, video game weapon sound |
+| `hw_s_kp29_1` | `vZXzElftAuSu3784zdlQ` | 0 bis 0,7 s | 9mm service pistol, exactly one shot, sharp snappy crack with tight punch, short tail, video game weapon sound |
+| `hw_s_kp29_2` | `3xTA4fAXEjMVqYrCLCfX` | 0 bis 0,7 s | One single 9mm service pistol gunshot, sharp dry crack with a tight punch, close-mic, short outdoor tail |
+| `hw_s_km24_0` | `8PVHEWpU15V0oAm6Fd5Z` | 0 bis 0,6 s | Compact submachine gun, exactly one shot, snappy bright crack with light punch, short tail, video game weapon sound |
+| `hw_s_km24_1` | `UlfDFcIhDrLkp7hqz94w` | 0 bis 0,6 s | Compact submachine gun, exactly one shot, snappy bright crack with light punch, short tail, video game weapon sound |
+| `hw_s_km24_2` | `QaW4fhbqNdh3HJD1kQNw` | 0 bis 0,6 s | One single submachine gun shot, compact 9mm, snappy tight crack with light metallic bolt clack, close-mic, very short tail |
+| `hw_s_ka68_0` | `eHOClil339fWom3ZSGRW` | 0 bis 0,9 s | Loud powerful assault rifle, exactly one shot, sharp cracking attack with deep bass punch, outdoor tail, video game weapon sound |
+| `hw_s_ka68_1` | `sJNZZLfP23LWxQx7QWcR` | 0 bis 0,9 s | Loud powerful assault rifle, exactly one shot, sharp cracking attack with deep bass punch, outdoor tail, video game weapon sound |
+| `hw_s_ka68_2` | `yhR0fDgwgFO2byetWVvr` | 0 bis 0,9 s | Loud powerful assault rifle, exactly one shot, sharp cracking attack with deep bass punch, outdoor tail, video game weapon sound |
+| `hw_s_kf12_0` | `05aZdYQy1I7JPFa36Cgm` | 0 bis 0,36 s | One single 12 gauge shotgun blast, massive deep boom with wide gritty burst, close-mic, short tail, no pump action |
+| `hw_s_kf12_1` | `8rm6zWRWkOQMX6JAVJJt` | 0 bis 0,36 s | One single 12 gauge shotgun blast, massive deep boom with wide gritty burst, close-mic, short tail, no pump action |
+| `hw_s_ks86_0` | `BPJYDUAKVoyq7VUfrNbu` | 0 bis 1,6 s | One single heavy sniper rifle gunshot, .338 magnum, violent supersonic crack and deep boom, long rolling outdoor echo, no bolt action |
+| `hw_s_ks86_1` | `pzdpdtM35Aa9GFVw8dbM` | 0 bis 1,6 s | One single heavy sniper rifle gunshot, .338 magnum, violent supersonic crack and deep boom, long rolling outdoor echo, no bolt action |
+| `hw_s_ks86_2` | `v2Yu97iTjtSE50deDuE4` | 0 bis 1,6 s | One single heavy sniper rifle gunshot, .338 magnum, violent supersonic crack and deep boom, long rolling outdoor echo, no bolt action |
+| `hw_s_kg86_0` | `VP1sGr78x7RjLTqFvnpv` | 0 bis 0,7 s | Heavy machine gun, exactly one shot, huge punchy thump with hard crack and metallic ring, short tail, video game weapon sound |
+| `hw_s_kg86_1` | `Z8xWxWmLoTWMJSg5Zd1E` | 0 bis 0,7 s | Heavy machine gun, exactly one shot, huge punchy thump with hard crack and metallic ring, short tail, video game weapon sound |
+| `hw_s_kg86_2` | `xLPin7bmkYc0wPCs20Rb` | 0 bis 0,7 s | Heavy machine gun, exactly one shot, huge punchy thump with hard crack and metallic ring, short tail, video game weapon sound |
+| `hw_s_ke40_0` | `88vTyUJevCLZfY7whu76` | ganz | Electromagnetic railgun firing once, instant electric snap and hypersonic metallic crack, deep bass slam, sizzling electric tail |
+| `hw_s_ke40_1` | `gqvsfv05iqo3g9lt23Yo` | ganz | Electromagnetic railgun firing once, instant electric snap and hypersonic metallic crack, deep bass slam, sizzling electric tail |
+| `hw_s_ke40_2` | `nB1RmrqCTIvKOn71HaI4` | ganz | Electromagnetic railgun firing once, instant electric snap and hypersonic metallic crack, deep bass slam, sizzling electric tail |
+| `hw_s_vl15_0` | `6ShCTUk3IsdRXcISBTh7` | ganz | Small energy pistol firing once, short clean laser zap with a crisp electric snap and light punch, no reverb |
+| `hw_s_vl15_1` | `ttC0dmRNs37X3BtRj46G` | ganz | Small energy pistol firing once, short clean laser zap with a crisp electric snap and light punch, no reverb |
+| `hw_s_vm35_0` | `IdKUXDlG0DnThMADHQH7` | ganz | Single tiny pulse from a sci-fi energy submachine gun, very short tight electric blip with a snappy click, dry |
+| `hw_s_vm35_1` | `jdUCjI3s4f6FvLbIXUk4` | ganz | Single tiny pulse from a sci-fi energy submachine gun, very short tight electric blip with a snappy click, dry |
+| `hw_s_va60_0` | `GMS64aZp2XrvbiNSoCTL` | ganz | Sci-fi energy rifle firing one shot, punchy plasma bolt with low thump and bright electric crack, dry, short decay |
+| `hw_s_va60_1` | `V6jFC7bG5irTnaTbTVgF` | ganz | Sci-fi energy rifle firing one shot, punchy plasma bolt with low thump and bright electric crack, dry, short decay |
+| `hw_s_va60_2` | `xDiUpOLzwSXZecylGqsA` | ganz | Sci-fi energy rifle firing one shot, punchy plasma bolt with low thump and bright electric crack, dry, short decay |
+| `hw_s_vf90_0` | `ML1jMP3v9VOqJdEWyTvq` | ganz | Sci-fi energy shotgun blast, one shot, wide burst of crackling plasma with heavy bass punch and searing sizzle |
+| `hw_s_vf90_1` | `uSRFRfr5bXTzIZbhCDUA` | ganz | Sci-fi energy shotgun blast, one shot, wide burst of crackling plasma with heavy bass punch and searing sizzle |
+| `hw_s_vs300_0` | `DFfsFRhgxpnD2ubHI5Qt` | ganz | Sci-fi beam sniper rifle firing once, immediate piercing concentrated beam discharge, deep impact thump, long shimmering energy tail |
+| `hw_s_vs300_1` | `ZhMth2tJr7APmWMGn2UM` | ganz | Sci-fi beam sniper rifle firing once, immediate piercing concentrated beam discharge, deep impact thump, long shimmering energy tail |
+| `hw_s_vs300_2` | `xxvVUwq0WhJuPldPkgL8` | ganz | Sci-fi beam sniper rifle firing once, immediate piercing concentrated beam discharge, deep impact thump, long shimmering energy tail |
+| `hw_s_vg120_0` | `1ZuiCWTgYYFDVzrCxx4A` | ganz | One single shot of a heavy sci-fi rotary energy cannon, thick electric thud with gritty plasma snap, dry, very short |
+| `hw_s_vg120_1` | `5LQhXV29F9lIh9DhqBku` | ganz | One single shot of a heavy sci-fi rotary energy cannon, thick electric thud with gritty plasma snap, dry, very short |
+| `hw_s_vg120_2` | `GR9qIjMyopBSSwReRg69` | ganz | One single shot of a heavy sci-fi rotary energy cannon, thick electric thud with gritty plasma snap, dry, very short |
+| `hw_s_vb80_0` | `0myg0P2yfGhXV5sPAG6w` | ganz | Tesla arc cannon discharge, one violent lightning bolt snap, crackling high voltage electricity with a bass thunderclap |
+| `hw_s_vb80_1` | `C28MJFOTpmDHHvPK3jiW` | ganz | Tesla arc cannon discharge, one violent lightning bolt snap, crackling high voltage electricity with a bass thunderclap |
+| `hw_s_vb80_2` | `grBKircWSvfWjLOrex7I` | ganz | Tesla arc cannon discharge, one violent lightning bolt snap, crackling high voltage electricity with a bass thunderclap |
+| `hw_s_hr58_0` | `F1cKq2WaSqGDbYqKslVv` | 0 bis 1,1 s | One single old heavy revolver gunshot, loud barking boom with sharp crack, black powder grit, western style, short echo |
+| `hw_s_hr58_1` | `bnQvckpbKYLOFYrqftRv` | 0 bis 1,1 s | One single old heavy revolver gunshot, loud barking boom with sharp crack, black powder grit, western style, short echo |
+| `hw_s_hr58_2` | `lIXaGm11BLGQwJha3bag` | 0 bis 1,1 s | One single old heavy revolver gunshot, loud barking boom with sharp crack, black powder grit, western style, short echo |
+| `hw_s_hm32_0` | `cexhM3UYRaMyEB2K3HnZ` | 0 bis 0,6 s | Vintage 1930s submachine gun, exactly one shot, hollow chunky bang with clattering heavy bolt, short tail, video game weapon sound |
+| `hw_s_hm32_1` | `msuT0CcfpjWN60rzAFgw` | 0 bis 0,6 s | Vintage 1930s submachine gun, exactly one shot, hollow chunky bang with clattering heavy bolt, short tail, video game weapon sound |
+| `hw_s_hm32_2` | `QFD5l0s39dwP07gDQreR` | 0 bis 0,6 s | One single shot of a World War 2 open-bolt submachine gun, rough hollow pop with loud clanking steel bolt, close-mic, very short |
+| `hw_s_hu38_0` | `LB86C8eGHYqRR8zJ8FAI` | 0 bis 0,9 s | One single old lever-action carbine gunshot, bright cracking bang with warm woody body, short valley echo, no lever sound |
+| `hw_s_hu38_1` | `fSSjFe85Fkj6NM0ooX9f` | 0 bis 0,9 s | One single old lever-action carbine gunshot, bright cracking bang with warm woody body, short valley echo, no lever sound |
+| `hw_s_hu38_2` | `o2AsV03t5Mp1dwI5a2a2` | 0 bis 0,9 s | One single old lever-action carbine gunshot, bright cracking bang with warm woody body, short valley echo, no lever sound |
+| `hw_s_hf16_0` | `k8oBpN8dbZhltcvwsrq1` | 0 bis 1,2 s | Old double-barrel shotgun, exactly one shot, massive deep boom with wide blast, rolling tail, video game weapon sound |
+| `hw_s_hf16_1` | `qGawJgdPpvxQb9iUWHxY` | 0 bis 1,2 s | Old double-barrel shotgun, exactly one shot, massive deep boom with wide blast, rolling tail, video game weapon sound |
+| `hw_s_hl90_0` | `H7mViE5R5tGhrywbRzUp` | 0 bis 1,7 s | One single antique long buffalo rifle gunshot, huge deep cannon-like boom with long rolling echo across a valley |
+| `hw_s_hl90_1` | `kd7Yt7j8VBSeZS72G2uf` | 0 bis 1,7 s | One single antique long buffalo rifle gunshot, huge deep cannon-like boom with long rolling echo across a valley |
+| `hw_s_hl90_2` | `zCnlEVTNTaE0B7Booj7m` | 0 bis 1,7 s | One single antique long buffalo rifle gunshot, huge deep cannon-like boom with long rolling echo across a valley |
+| `hw_s_hg75_0` | `eJCSq2k7tk7dV6gn2S5y` | 0 bis 0,6 s | Vintage pan-fed light machine gun, exactly one shot, rough booming bang with rattling steel, short tail, video game weapon sound |
+| `hw_s_hg75_1` | `JejywonyzSI2pdWmG2sU` | 0 bis 0,6 s | One single shot of an old pan-magazine light machine gun, heavy chugging bang with clattering steel, close-mic, very short |
+| `hw_s_hg75_2` | `ZL9SLSimoT1l4hDwew6T` | 0 bis 0,6 s | One single shot of an old pan-magazine light machine gun, heavy chugging bang with clattering steel, close-mic, very short |
+| `hw_d_pistole_0` | `Jnsn7S83tuQ9aL2498Fj` | ganz | Silenced pistol fired one time, movie style, punchy muffled pfft with crisp metallic slide clack, close, dry, silence after |
+| `hw_d_pistole_1` | `X6eE10gvmQN22aLAJA4Z` | ganz | Silenced pistol fired one time, movie style, punchy muffled pfft with crisp metallic slide clack, close, dry, silence after |
+| `hw_d_gewehr_0` | `9AmxK44bVI3f75wpLemq` | ganz | Suppressed rifle, exactly one shot, tight muffled thud with a short air burst, dry, video game weapon sound |
+| `hw_d_gewehr_1` | `WNyiWxJn8otPlhRhVSIp` | ganz | Suppressed rifle, exactly one shot, tight muffled thud with a short air burst, dry, video game weapon sound |
+| `hw_d_schwer_0` | `DCLsBXquwDfRX23O6SDt` | ganz | Suppressed heavy sniper rifle, exactly one shot, deep muffled thump with long air whoosh, video game weapon sound |
+| `hw_d_schwer_1` | `JckF5q4LPW4KHBfGjYqb` | ganz | Suppressed heavy sniper rifle, exactly one shot, deep muffled thump with long air whoosh, video game weapon sound |
+| `hw_d_energie_0` | `FWgxtbg7EYEFl6cZbwEa` | ganz | Silenced energy weapon firing once, soft dampened electric pfft with low hum, dry, very short |
+| `hw_d_energie_1` | `q6070gvthPshzCssttss` | ganz | Silenced energy weapon firing once, soft dampened electric pfft with low hum, dry, very short |
+| `hw_pumpe_auf` | `0G4tMHdTe1U6iM7M8gtv` | 0,05 bis Ende s | Pump-action shotgun racked once, crisp metallic chk-chk, back and forward, close-mic, dry |
+| `hw_pumpe_zu` | `O7P87Ci9bAGeqWB0V7Br` | 0,2 bis Ende s | Pump-action shotgun racked once, crisp metallic chk-chk, back and forward, close-mic, dry |
+| `hw_repetieren_auf` | `UOJNoklex9UE9lxrGo6l` | 0,28 bis 0,62 s | Loud clear foley: sniper rifle bolt pulled back, then pushed forward and locked, two distinct metallic clacks, isolated |
+| `hw_repetieren_zu` | `UOJNoklex9UE9lxrGo6l` | 0,76 bis 1,25 s | Loud clear foley: sniper rifle bolt pulled back, then pushed forward and locked, two distinct metallic clacks, isolated |
+| `hw_hebel_auf` | `eQCt1lG1b5ujwDgk7DiI` | 0,05 bis 0,6 s | Loud clear foley: western lever-action rifle cocked, lever down then up, two quick metallic clacks, isolated |
+| `hw_hebel_zu` | `eQCt1lG1b5ujwDgk7DiI` | 0,72 bis 1,2 s | Loud clear foley: western lever-action rifle cocked, lever down then up, two quick metallic clacks, isolated |
+| `hw_schiene_laden` | `9F2IaRm4AhXo6Jq7EYtu` | ganz | Railgun capacitors recharging, rising electric whine that ends with a solid ready click, dry |
+| `hw_strahl_laden` | `V5YnrxwtlhJx5LtYP1DA` | 0 bis 1 s | Sci-fi beam rifle cooling and recharging, soft vent hiss, then smooth rising energy hum with a small confirming click |
+| `hw_bogen_laden` | `CeVkhtgMozkHJes6Fy2M` | ganz | Plasma ball building up between two electrodes, crackling buzzing electricity growing in intensity, short |
+| `hw_pist_raus` | `qUujYWO99X2If9aJ06Kj` | 0,18 bis Ende s | Pistol magazine release click and magazine sliding out of the grip, close-mic, dry |
+| `hw_pist_rein` | `Uz0aMRQQNbZUQPQGoRr7` | ganz | Pistol magazine pushed into the grip and slapped home, firm click, close-mic, dry |
+| `hw_pist_schlitten` | `TVUjPJiw5LRgA23tftHh` | ganz | Pistol slide released and snapping forward once, sharp metallic clack, close-mic, dry |
+| `hw_mag_raus` | `laPhleI9Ry2MK4mBotx8` | ganz | Assault rifle magazine unlatched and pulled out, metal click and polymer scrape, close-mic, dry |
+| `hw_mag_rein` | `oXSBfx2wjFsUB9NikirA` | 0 bis 0,36 s | Loud clear foley: rifle magazine slammed into the magwell, one hard metallic click-clack, isolated, silence after |
+| `hw_mag_spann` | `CisieHVuI3vVZA4oO72V` | ganz | Assault rifle charging handle pulled back and released, metallic slide and hard snap forward, close-mic, dry |
+| `hw_trommel_rein` | `0yyY9ssrVHVMPS8A1CQB` | 0,18 bis Ende s | Heavy drum magazine full of cartridges rattling as it is seated into a gun, weighty metal clunk lock, close-mic, dry |
+| `hw_mg_auf` | `lIwOo2Hs2ZpqLIMdDQCn` | ganz | Loud clear foley: heavy steel machine gun top cover latch released and lid swung open with a clank, isolated, silence after |
+| `hw_mg_kasten` | `C0Qp1cfAFufBNawr349X` | ganz | Metal ammunition box detached from a machine gun, heavy latch clunk and hollow tin scrape, close-mic, dry |
+| `hw_mg_gurt` | `GmTSiUZOSHirg0k7wkH6` | ganz | Linked ammunition belt being pulled and laid into a machine gun, jingling brass cartridges and metal links, close-mic, dry |
+| `hw_mg_zu` | `UHKpbuFdLBZO72m3SdJa` | 0 bis 0,6 s | Loud clear foley: heavy steel machine gun top cover slammed shut, one solid metal clack, isolated, silence after |
+| `hw_zelle_raus` | `jWwgQ1LTUe0bcijs2Dlg` | ganz | Sci-fi energy cell ejected from a weapon, latch click, short pressurized hiss and power-down whine, dry |
+| `hw_zelle_rein` | `MjW792k8grGAZoCzlnp5` | ganz | Sci-fi energy cell slotted into a weapon, precise mechanical clunk with a magnetic lock, dry |
+| `hw_zelle_an` | `Z7tU5CIM5GA5C13wrRgi` | ganz | Energy weapon powering up, quick smooth rising charge hum ending in a soft ready tone, dry |
+| `hw_rev_auf` | `WGbHLIIh9YbCuVZ62E6Q` | ganz | Old top-break revolver unlatched and hinged open, metallic click and creak, close-mic, dry |
+| `hw_rev_huelsen` | `AHGSded5S0OHiswdv99Q` | ganz | Handful of six empty brass casings dropping and tinkling on a metal floor, close-mic |
+| `hw_rev_rein` | `5F5A4ZpFwa5KgCH4buOV` | ganz | Six cartridges sliding into a revolver cylinder together with a speedloader, soft brass clicks, close-mic, dry |
+| `hw_rev_zu` | `MJhop9bHf0bLyEdX7sTU` | 0,2 bis Ende s | Revolver snapped shut with a firm steel click, then the cylinder spinning briefly, close-mic, dry |
+| `hw_hahn` | `7P1KfEl0GYg3TpSiSXOM` | ganz | Old gun hammer cocked back once, crisp double steel click, close-mic, dry |
+| `hw_patrone` | `qWVleu6n9pEdA8ZYZPEc` | 0,64 bis 1,1 s | Loud clear foley: one cartridge loaded into a lever-action rifle tube, metallic slide and spring click, isolated, silence after |
+| `hw_flinte_auf` | `Pi7eg5YV4P05zWNMHUEj` | ganz | Double-barrel shotgun broken open, latch click and hinge clunk, close-mic, dry |
+| `hw_flinte_huelsen` | `resrb2IEzz7jTEzwtKHk` | ganz | Two empty shotgun shells ejected with a pop, bouncing hollow on the floor, close-mic |
+| `hw_flinte_rein` | `MaBQshoOoVl1ytt3OtNR` | 0,25 bis 0,62 s | Loud clear foley: two shells dropped into a break-action shotgun one after the other, two hollow metallic thunks, isolated |
+| `hw_flinte_zu` | `CdiKtm4ThJkCl0RHrmrz` | ganz | Double-barrel shotgun snapped shut, one solid heavy steel and wood clack, close-mic, dry |
+| `hw_block_auf` | `ZBxvt55q6Pls4k9QfyXi` | ganz | Antique falling-block rifle lever pulled down, breech block sliding open, heavy oiled steel, one brass casing pinging out, close-mic, dry |
+| `hw_block_rein` | `p3hKQZq4KhOQ46MmRSqt` | ganz | One large brass rifle cartridge slid into a steel chamber, smooth scrape and soft seat, close-mic, dry |
+| `hw_block_zu` | `4xgb0qALy6hsLwV9ALgG` | ganz | Loud clear foley: old rifle breech block closed by its lever, one deep heavy steel clunk, isolated, silence after |
+| `hw_teller_raus` | `MVOBbOhzMNZuKkWsUqSk` | ganz | Round pan magazine lifted off the top of an old machine gun, latch click and tin plate scrape, close-mic, dry |
+| `hw_teller_rein` | `HQWuC2x78DqNy10H5dGL` | ganz | Heavy round pan magazine dropped onto an old machine gun and rotated into its lock, rattling cartridges, steel ratchet and clunk, dry |
+| `hw_blech_raus` | `hAcWMdDwNHnz7r2Dkmiu` | ganz | Old sheet-metal stick magazine pulled out of a vintage submachine gun, rough tinny scrape and click, close-mic, dry |
+| `hw_blech_rein` | `9koc8hbfhx0gQSSklh4o` | ganz | Old sheet-metal stick magazine shoved into a vintage submachine gun, tinny knock and latch snap, close-mic, dry |
+| `hw_holt_spann` | `PwFcd6j6syXW2AXQY3Yg` | ganz | Heavy open bolt of a vintage machine gun pulled back and caught, long steel scrape and loud clack, close-mic, dry |
+| `ka_marke0` | `0Sq3hgreZhWUAz3JGkFx` | ganz | Loud clear foley: one casino poker chip dropped onto another chip, bright ceramic clack, isolated, silence after |
+| `ka_marke1` | `BZlGSwEWfOrnAQSsvuaE` | ganz | Loud clear foley: one casino poker chip dropped onto another chip, bright ceramic clack, isolated, silence after |
+| `ka_marke2` | `i3TDLQ1cXRfgt5zoUJpK` | ganz | Loud clear foley: one casino poker chip dropped onto another chip, bright ceramic clack, isolated, silence after |
+| `ka_marken0` | `1JbOdbcfFPsCG6iru8VD` | ganz | Stack of clay poker chips pushed across a felt table and clattering together, close-mic, dry |
+| `ka_marken1` | `GFTIX6ZKUDMn8OKDdSDs` | ganz | Stack of clay poker chips pushed across a felt table and clattering together, close-mic, dry |
+| `ka_karte0` | `Sjpntm0TSSJACawxrbAT` | ganz | One single playing card dealt, sliding across a felt table, quick soft swish and flick, close-mic, dry |
+| `ka_karte1` | `Vi9jTYtToRyx0PpdxZgW` | ganz | One single playing card dealt, sliding across a felt table, quick soft swish and flick, close-mic, dry |
+| `ka_aufdecken0` | `4dV3tyntcpchiVcuqJNh` | ganz | Loud clear foley: a playing card snapped face up onto a table, one crisp paper flick and slap, isolated, silence after |
+| `ka_aufdecken1` | `oo50dKoEgUPFUUXCyHgd` | ganz | Loud clear foley: a playing card snapped face up onto a table, one crisp paper flick and slap, isolated, silence after |
+| `ka_klatsch0` | `liJiqH54Hhe7PnYv3eVw` | ganz | Loud clear foley: one single hand clap, crisp, close-mic, small room, isolated, silence after |
+| `ka_klatsch1` | `rpdDSn0HxsW4iinKoVBJ` | ganz | Loud clear foley: one single hand clap, crisp, close-mic, small room, isolated, silence after |
+| `ka_glas0` | `YhcboojavBQZIus3zqHu` | ganz | Heavy whisky glass set down on a wooden bar counter, one gentle solid clink, close-mic, dry |
+| `ka_glas1` | `tiEPrXZ2jVQCMgPcyoZZ` | ganz | Heavy whisky glass set down on a wooden bar counter, one gentle solid clink, close-mic, dry |
+| `ka_schluck0` | `wVhRcnf2wwaTygZuOWEs` | ganz | Loud clear foley: a person drinking, short sip and two swallowing gulps, close-mic, isolated, silence after |
+| `ka_schluck1` | `ow8trvmX3AhuiQNZxmJl` | ganz | Person taking one sip of a drink from a glass and swallowing, subtle gulp, ice clinks lightly, close-mic, dry |
+| `ka_kugel_klack0` | `QnNlT2nFoMHlMY8UHXeS` | 0 bis 0,12 s | Loud clear foley: small hard ball bouncing once on a wooden and metal roulette wheel, one bright click, isolated, silence after |
+| `ka_kugel_klack1` | `hiG3BCeRchQETY4jDSMz` | 0,23 bis 0,4 s | Loud clear foley: small hard ball bouncing once on a wooden and metal roulette wheel, one bright click, isolated, silence after |
+| `ka_kugel_klack2` | `xHi2hnlvS8i7pyieTRBd` | 0,16 bis 0,27 s | Loud clear foley: small hard ball bouncing once on a wooden and metal roulette wheel, one bright click, isolated, silence after |
+| `ka_schuetteln0` | `YG28MT3Wl8d6xgWrMM36` | ganz | Metal cocktail shaker with ice shaken one single time, one short icy rattle, close-mic, dry |
+| `ka_schuetteln1` | `sUzFQoTvjGsfg5qDQrYy` | ganz | Metal cocktail shaker with ice shaken one single time, one short icy rattle, close-mic, dry |
+| `ka_kasse` | `qk3gkMyZe5beSnapnffG` | ganz | Casino cashier counting out poker chips, a quick riffle of clay chips and a stack set down, close-mic, dry |
+| `ka_riffeln` | `UZansvkZQo6BYPTuWNkg` | ganz | Deck of playing cards riffle shuffled once, fast fluttering cards then bridge, close-mic, dry |
+| `ka_faecher` | `JJ5m9WDWc2ykh2QLwb8K` | ganz | Deck of playing cards spread in a long ribbon fan across a felt table, one smooth papery sweep, close-mic, dry |
+| `ka_kugel_fach` | `cCv8vLIWt9basWPaMFoC` | ganz | Roulette ball dropping into its numbered pocket and settling, short clatter then still, close-mic, dry |
+| `ka_muenze_wurf` | `HR1Xxo01ZcbLt1B1jeOw` | ganz | Coin toss: one bright metallic ping as a thumb flips a coin, ringing out and fading, isolated, silence after |
+| `ka_muenze_fall` | `O4IrQgobZR2rEk1yGBe0` | ganz | Loud clear foley: large metal coin dropped on a table, spinning and wobbling down to a stop, isolated, silence after |
+| `ka_automat_start` | `mAR6iLKFEOrnO4M55gmZ` | ganz | Vintage slot machine lever pulled down, ratcheting mechanical clunk and reels starting to spin, close-mic |
+| `ka_automat_stopp` | `wag457rVyvTmMMMh3UT6` | ganz | One slot machine reel stopping, single solid mechanical clunk, close-mic, dry |
+| `ka_automat_gewinn` | `jjHKukb6UxzJcS6NpHOx` | ganz | Slot machine jackpot, ringing mechanical bell and a stream of metal coins pouring into a steel tray |
+| `ka_gewinn` | `N6T1LKG4BTjRNgO6SU05` | ganz | Short elegant casino win chime, three warm rising bell notes, pleasant, clean |
+| `ka_verloren` | `4WRu274zL6qk8juOZ6GB` | ganz | Short soft losing sound for a casino game, two low muted falling notes, subtle, clean |
+| `ka_giessen` | `4jjvyoiGh2OBhCG7gKQV` | ganz | Drink poured into a glass over ice cubes, liquid gurgling with rising pitch, ice cracking softly, close-mic, dry |
+| `ka_taste` | `4A3VeNgWzySsV3qcsCAs` | ganz | Loud clear foley: big plastic arcade push button pressed, one springy click, isolated, silence after |
+| `ka_klopf` | `jRvxHQQHFbJwOvwyNOlD` | ganz | Knuckles knocking once on a felt covered wooden table, single dull knock, close-mic, dry |
+| `ka_gong` | `JAmV9KmrVNAn0jt0fZuj` | ganz | Elegant public address chime before an announcement, two soft descending bell tones, slight hall reverb |
+| `ka_jubel` | `UMTOk6lccML8jbI89AWT` | ganz | Small group of casino guests cheering and clapping briefly after a big win, indoor lounge, no words |
+| `ka_kugel_lauf` | `AI2NqnyW0DEzb442jUgb` | ganz | Ivory ball spinning fast around a wooden roulette track, continuous smooth rolling whirr, steady loudness, no music, no voices |
+| `ka_automat_lauf` | `25oO4xAx6VlZzqItyUT1` | 0,085 bis 1,955 s | Mechanical slot machine reels spinning, steady fast whirring and ticking, constant, no music |
+| `amb_kasino` | `4Sq0w1S3bqLNrsbmCt2q` | ganz | Quiet elegant casino lounge ambience, low indistinct crowd murmur, distant chips and glasses clinking, soft room tone, no music, no clear words |
+
 ## Noch nicht erzeugt
 
 Schleifen (brauchen die Schleifen-Option, also einen Geräusch-Knoten mit `loop: true`): amb_ship, amb_planet_wind, amb_planet_ice,

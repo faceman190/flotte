@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KA, wunsch, type KRoul, type K3 } from './kasino';
-import { kasinoTon } from '../core/kasinoTon';
+import { kasinoTon, kasinoKlang } from '../core/kasinoTon';
 import { snd } from '../core/audio';
 import { neonFest } from './neon';
 import { spiele, melde, ebene, abstandSaeule, type Spiel, type Strahl, type Schild } from './kasinoSitz';
@@ -16,7 +16,7 @@ import { RO_FELDER, RO_MARKEN, roFarbe, A3_EINSATZ, UEBUNG } from '../../server/
 // =====================================================================================
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), klemm = (x: number) => Math.min(1, Math.max(0, x)), weich = (x: number) => { x = klemm(x); return x * x * (3 - 2 * x); };
 const jetzt = () => performance.now() / 1000, rest = (T: { rest: number; t: number }) => Math.max(0, Math.ceil((T.rest - (performance.now() - T.t)) / 1000));
-const jubel = (gross: boolean) => { neonFest(gross ? 1 : 0.5); snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); }, schade = () => snd(220, 0.25, 'sine', 0.04, -60);
+const jubel = (gross: boolean) => { neonFest(gross ? 1 : 0.5); kasinoKlang('gewinn', 1, 1, () => { snd(988, 0.4, 'sine', 0.05, -6); setTimeout(() => snd(1318, 0.6, 'sine', 0.05, -6), 150); }); if (gross) kasinoKlang('jubel'); }, schade = () => kasinoKlang('verloren', 1, 1, () => snd(220, 0.25, 'sine', 0.04, -60));
 const _p = new THREE.Vector3(), _w = new THREE.Vector3();
 const goldglas = (o: number) => new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: o, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 
@@ -85,8 +85,8 @@ function roulette(): Spiel | null {
       const hin = (phase === 'rollt' && !!T) || (phase === 'ende' && t - endeT < 1.5) ? 1 : 0, vor = schwenk; spiel.blind = !!hin; schwenk = hin > schwenk ? Math.min(1, schwenk + dt / 1.3) : hin < schwenk ? Math.max(0, schwenk - dt / 1.1) : schwenk; if (vor !== schwenk) { const k = weich(schwenk); spiel.auge.lerpVectors(A0, A1, k); spiel.blick.lerpVectors(B0, B1, k); }
       if (phase === 'ende' && T) {
         const me = ich(), z = T.zahl; if (stufe === 1 && t - endeT > 0.35) { stufe = 2; const g = me?.e ? me.zahl - me.e : 0; text = `${z} ${FN[roFarbe(z)]}`.trim() + (me?.e && g > 0 ? `  +${g}` : ''); art = g > 0 ? 'gut' : me?.e && !me.zahl ? 'schlecht' : undefined; if (me?.e) { if (g > 0) jubel(me.zahl >= me.e * 9); else if (!me.zahl) schade(); } }
-        if (stufe === 2 && t - endeT > 2.2) { stufe = 3; const trifft = (f: string) => (RO_FELDER[f] as number[]).includes(z); malen(trifft); const je = new Map<string, number[]>(); for (const x of liste) if (!trifft(x.f)) je.set(x.f, [...(je.get(x.f) || []), x.w]); for (const [f, l] of je) gleit.schiebe(l, ortF(f), BANK, 0.7, 0.01); if (je.size) kasinoTon('marke', 0.7); }
-        if (stufe === 3 && t - endeT > 2.9) { stufe = 4; const me2 = ich(), heim = V(STAPEL.x + 0.13, F, STAPEL.z + 0.02); if (me2?.zahl) { const l = inMarken(me2.zahl, 500).slice(0, 42), mitte = V(0.36, F, 0.375); gleit.schiebe(l, BANK, mitte, 0.75, 0.01, () => { kasinoTon('marke', 0.9); malen(() => false); gleit.schiebe(l, mitte, heim, 0.45, 0.02, () => { haelt = 0; kasinoTon('marke', 0.8); }); }); } else haelt = 0; }
+        if (stufe === 2 && t - endeT > 2.2) { stufe = 3; const trifft = (f: string) => (RO_FELDER[f] as number[]).includes(z); malen(trifft); const je = new Map<string, number[]>(); for (const x of liste) if (!trifft(x.f)) je.set(x.f, [...(je.get(x.f) || []), x.w]); for (const [f, l] of je) gleit.schiebe(l, ortF(f), BANK, 0.7, 0.01); if (je.size) kasinoTon('marken', 0.7); }
+        if (stufe === 3 && t - endeT > 2.9) { stufe = 4; const me2 = ich(), heim = V(STAPEL.x + 0.13, F, STAPEL.z + 0.02); if (me2?.zahl) { const l = inMarken(me2.zahl, 500).slice(0, 42), mitte = V(0.36, F, 0.375); gleit.schiebe(l, BANK, mitte, 0.75, 0.01, () => { kasinoTon('marken', 0.9); malen(() => false); gleit.schiebe(l, mitte, heim, 0.45, 0.02, () => { haelt = 0; kasinoTon('marke', 0.8); }); }); } else haelt = 0; }
       }
       hand.tick(dt); gleit.tick(dt); vorrat.setze(m(), []); if (!vorrat.saeulen.some(x => x.w === markeR)) { const l = vorrat.saeulen.filter(x => x.w <= markeR && RO_MARKEN.includes(x.w)); if (l.length) markeR = l[l.length - 1].w; }
       zielS = frei() ? vorrat.ziel(s) : -1; ziel = null; if (frei() && zielS < 0 && ebene(s, F, _p)) { const [u0, v0] = [(_p.x - zellOrt(0, 0).x) / ZELLE[0], (_p.z - zellOrt(0, 0).z) / ZELLE[1]]; ziel = ZONEN.find(z => Math.abs(u0 - z.u) < z.b / 2 && Math.abs(v0 - z.v) < z.h / 2) || null; } leuchten();
@@ -130,7 +130,7 @@ function blattspiel(): Spiel | null {
     const k = t.runde + me.art; if (k === art) return; const erst = !art; art = k; if (erst && !da) return;
     if (t.phase === 'zeigt' && t.runde !== runde) {
       runde = t.runde; const alt = wert, von = hier(stufe); if (me.art === 'treffer') { da = false; malen(); stufe = me.stufe; wert = me.e * 2 ** me.stufe; const l = stapel(alt), nach = hier(stufe), z = V(nach.x, nach.y, nach.z); gleit.schiebe(stapel(wert - alt), V(0, G, -0.62), z, 0.7, 0.02); gleit.schiebe(l, von, z, 0.7, 0.03, () => { da = true; malen(); kasinoTon('marke', 0.9); }); sagen(`${t.seite}  Treffer: ${wert.toLocaleString('de-DE')}`, 'gut'); jubel(stufe > 5); }
-      else if (me.art === 'voll') { da = false; malen(); haelt = me.zahl; gleit.schiebe(stapel(me.zahl), V(0.5, G, 0), heim, 1.4, 0.05, () => { haelt = 0; }); sagen(`1024!  +${(me.zahl - alt / 2 ** stufe).toLocaleString('de-DE')}`, 'gut'); neonFest(1); for (let i = 0; i < 10; i++) setTimeout(() => snd(523 * 2 ** (i / 6), 0.35, 'sine', 0.045, 4), i * 95); }
+      else if (me.art === 'voll') { da = false; malen(); haelt = me.zahl; gleit.schiebe(stapel(me.zahl), V(0.5, G, 0), heim, 1.4, 0.05, () => { haelt = 0; }); sagen(`1024!  +${(me.zahl - alt / 2 ** stufe).toLocaleString('de-DE')}`, 'gut'); neonFest(1); kasinoKlang('jubel'); for (let i = 0; i < 10; i++) setTimeout(() => snd(523 * 2 ** (i / 6), 0.35, 'sine', 0.045, 4), i * 95); }
       else if (me.art === 'weg') { da = false; malen(); gleit.schiebe(stapel(alt), von, V(0, G, -0.68), 0.8, 0.02); kasinoTon('marke', 0.7); sagen(`${t.seite}  Daneben`, 'schlecht'); schade(); }
     } else if ((me.art === 'raus' || me.art === 'zurueck') && da) { da = false; malen(); haelt = me.zahl; const von = hier(stufe); gleit.schiebe(stapel(me.zahl), von, heim, 0.6, 0.04, () => { haelt = 0; kasinoTon('marke', 0.9); }); if (stufe) { sagen(`${me.zahl.toLocaleString('de-DE')} mitgenommen`, 'gut'); jubel(false); } }
   }
