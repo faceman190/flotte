@@ -75,6 +75,11 @@ const store = await openStore();
 console.log('Spielstände: ' + store.kind);
 const NAME_RE = /^[A-Za-zÄÖÜäöüß0-9 _-]{3,16}$/;
 const keyOf = name => name.trim().toLowerCase();
+// Spielleiter: Konten, die Unveröffentlichtes sehen (legendäre Schiffe). Namen stehen in LC_ADMIN (mit Komma getrennt), im Repo nur als sha256 der
+// kleingeschriebenen Namen: server/admin.json
+let ADMIN_SHA = []; try { ADMIN_SHA = JSON.parse(fs.readFileSync(new URL('./admin.json', import.meta.url), 'utf8')); } catch (e) { console.warn('admin.json:', e.message); }
+const ADMINS = new Set([...ADMIN_SHA, ...(process.env.LC_ADMIN || '').split(',').map(keyOf).filter(Boolean).map(n => crypto.createHash('sha256').update(n).digest('hex'))]);
+const istAdmin = key => ADMINS.has(crypto.createHash('sha256').update(key).digest('hex'));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const hashPass = (pass, salt) => new Promise((ok, no) => crypto.scrypt(pass, salt, 32, (e, k) => (e ? no(e) : ok(k.toString('hex')))));
 const sameHex = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
@@ -365,7 +370,7 @@ async function account(ws, c, m) {
   // Ein Konto darf nur einmal gleichzeitig spielen: alte Verbindung abmelden
   for (const [ows, o] of clients) if (o !== c && o.account === key) { o.account = null; send(ows, { t: 'auth', ok: false, out: true, err: 'Dein Konto wurde an einem anderen Gerät angemeldet.' }); }
   c.account = key; c.name = rec.name;
-  send(ws, { t: 'auth', ok: true, name: rec.name, data: rec.data || null, token });
+  send(ws, { t: 'auth', ok: true, name: rec.name, data: rec.data || null, token, ...(istAdmin(key) ? { admin: true } : {}) });
   roster();
 }
 

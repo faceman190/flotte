@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { scene, camera, view } from '../core/engine';
+import { seglerBolzen } from './segler';
 
 // Laserbolzen der Bordkanonen (seit Alpha 1.41)
 // Vorher war jeder Schuss ein eigenes gelbes Kästchen (7 m lang, ein Zeichenaufruf je Schuss). Jetzt zeichnet ein einziges InstancedMesh alle
@@ -18,8 +19,9 @@ export interface BoltStyle {
   impact: number;     // Faktor für Blitz und Funken beim Einschlag
   pitch: number;      // Tonhöhe des Schusses (1 = Aufnahme)
   speed?: number;     // Geschosstempo als Faktor (fehlt = 1)
+  segler?: boolean;   // eigenes Netz, Mündungsfeuer und Einschlag (segler.ts)
 }
-export type BoltId = 'p1' | 'p2' | 'p3' | 'p4' | 'w' | 'e' | 'rot' | 'gauss' | 'zwil' | 'lanze';
+export type BoltId = 'p1' | 'p2' | 'p3' | 'p4' | 'w' | 'e' | 'rot' | 'gauss' | 'zwil' | 'lanze' | 'segler';
 export const BOLTS: Record<BoltId, BoltStyle> = {
   // eigene Kanonen, nach Stärke
   p1: { n: 'Leichter Laser', core: 0xfff1d0, halo: 0xff9a2e, w: 0.17, len: 17, glow: 1.1, muzzle: 2.6, impact: 1, pitch: 1.08 },
@@ -31,6 +33,8 @@ export const BOLTS: Record<BoltId, BoltStyle> = {
   gauss: { n: 'Gauss-Geschoss', core: 0xf4ffff, halo: 0x1ff4ff, w: 0.16, len: 56, glow: 0.85, muzzle: 3.6, impact: 1.9, pitch: 0.72, speed: 1.35 },
   zwil: { n: 'Zwillingsbolzen', core: 0xfff0dc, halo: 0xff5a26, w: 0.25, len: 20, glow: 1.25, muzzle: 3.2, impact: 1.4, pitch: 0.95 },
   lanze: { n: 'Ferrit-Lanze', core: 0xfff0ff, halo: 0xd070ff, w: 0.42, len: 27, glow: 1.4, muzzle: 4.8, impact: 2.4, pitch: 0.7 },
+  // Spulenkanone des Mauerseglers (segler.ts)
+  segler: { n: 'Seglerschuss', core: 0xf0f8ff, halo: 0x3f8cff, w: 0.2, len: 26, glow: 1.2, muzzle: 3.4, impact: 1.5, pitch: 1.12, speed: 1.12, segler: true },
   // Patrouillen und Mitspieler
   w: { n: 'Patrouille', core: 0xfffbe8, halo: 0xffd27a, w: 0.16, len: 16, glow: 0.7, muzzle: 2.4, impact: 0.8, pitch: 1.1 },
   // Ferrox: violettes Geschoss, etwas dicker und kürzer (langsamer)
@@ -125,8 +129,9 @@ function rgb(hex: number): [number, number, number] {
   if (!c) { _c.setHex(hex).convertSRGBToLinear(); c = [_c.r, _c.g, _c.b]; colCache.set(hex, c); }
   return c;
 }
-let n = 0;
+let n = 0; const sg: any[] = [];
 function put(b: any) {
+  if (b.bolt === 'segler') { sg.push(b); return; }
   if (n >= MAX) return;
   const st = BOLTS[b.bolt as BoltId] || BOLTS[b.kind === 'e' ? 'e' : b.kind === 'w' ? 'w' : 'p1'];
   const vl = Math.hypot(b.vx, b.vy, b.vz) || 1, i3 = n * 3, i4 = n * 4;
@@ -143,9 +148,10 @@ function put(b: any) {
 }
 // Je Bild: alle fliegenden Schüsse (eigene, Patrouillen, Ferrox) eintragen. Torpedos haben ihr eigenes Netz.
 export function syncBolts(lists: any[][]) {
-  n = 0;
+  n = 0; sg.length = 0;
   mat.uniforms.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, view.H);
   for (const l of lists) for (const b of l) if (!b.torp && b.life > 0) put(b);
+  seglerBolzen(sg, BOLTS.segler.len, BOLTS.segler.w);
   geo.instanceCount = n;
   mesh.visible = n > 0;
   if (n) for (const a of [aHead, aDir, aPar, aCore, aHalo]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }

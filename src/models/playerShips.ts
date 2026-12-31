@@ -28,6 +28,7 @@ function shieldFor(r: number) {
 // (2026-12-24). s = −1 und 1 gespiegelt; der Strahl selbst steht in game/strahl.ts.
 const DUESEN: Partial<Record<ShipId, number[][]>> = {
   milan: [[0.8, 0.16, 7.9, 0.46, 0.46]],
+  mauersegler: [[5.12, 0.042, -0.8, 0.7, 0.7]],      // Ringspalt um den Nadelkegel: der Strahl liegt um die Nadel
   dohle: [[2.95, 0.7, 8.15, 0.48, 0.48]],
   elster: [[3.15, -0.01, 11.25, 0.82, 0.82]],
   pfeil: [[14.02, -0.08, 45.1, 2.7, 1.2], [6.69, -0.38, 45.1, 2.7, 1.2], [2.17, -0.2, 45.1, 0.66, 1.05]],      // zwei breite Gitter und ein schmales je Seite
@@ -116,14 +117,14 @@ function gltfShip(cls: ShipId, paint: Paint): ShipModel {
   g.rotation.order = 'YXZ';
   // Elster: der Strahl kommt aus dem Emitter des Laserturms unter dem Kinn
   // Steinbeißer: Spitze des Laserkopfs am ausgefahrenen Arm
-  const laserPts = cls === 'steinbeisser' ? [[0, -2.27, -10.35]] : cls === 'dohle' ? [[0, -1.12, -7.74]] : cls === 'milan' ? [[0, -0.46, -5.74]] : cls === 'elster' ? [[0, -2.39, -11.09]] : c.beams > 1 ? [[-w * 0.22, -h * 0.15, front], [w * 0.22, -h * 0.15, front]] : c.laser ? [[0, -h * 0.15, front]] : [];
+  const laserPts = cls === 'steinbeisser' ? [[0, -2.27, -10.35]] : cls === 'dohle' ? [[0, -1.12, -7.74]] : cls === 'mauersegler' ? [[0, -0.505, -6.24]] : cls === 'milan' ? [[0, -0.46, -5.74]] : cls === 'elster' ? [[0, -2.39, -11.09]] : c.beams > 1 ? [[-w * 0.22, -h * 0.15, front], [w * 0.22, -h * 0.15, front]] : c.laser ? [[0, -h * 0.15, front]] : [];
   return {
     g, glows, navs, shield, extraGuns: new THREE.Group(),
     // Würger: Flügelkanonen unter der Vorderkante, ab Stufe 2 dazu die Schienenkanone unter der Nase
     // Wisent: Flügeltürme, ab Stufe 2 dazu der große Turm oben vorn
     // Neuntöter: schwere Kanonen unter den Gondeln, ab Stufe 2 dazu die Flügelkanonen
     // Krake: Doppelkanone unter dem Bug, ab Stufe 2 dazu die Seitentürme
-    gunPts: cls === 'steinbeisser' ? [[0.95, -0.35, -11.2]] : cls === 'krake' ? [[3.4, -3.87, -61.6]] : cls === 'neuntoeter' ? [[2.62, -0.661, -4.555]] : cls === 'vesper' ? [[0.9, -1.45, -13.5]] : cls === 'harpyie' ? [[0.8, -3.143, -18.709]] : cls === 'moewe' ? [[3.98, 2.085, -17.361]] : cls === 'kranich' ? [[3.55, -0.94, 0.8]] : cls === 'dohle' ? [[1.0, -0.79, -6.81]] : cls === 'milan' ? [[1.04, 0.6, -2.6]] : cls === 'wisent' ? [[10.5, 3.8, -9.1]] : cls === 'kormoran' ? [[7.0, -2.54, -8.8]] : cls === 'elster' ? [[1.32, -0.74, -10.49]] : cls === 'wuerger' ? [[4.9, -0.52, -5.2]] : [[w * 0.16, -h * 0.05, front * 0.8]],
+    gunPts: cls === 'steinbeisser' ? [[0.95, -0.35, -11.2]] : cls === 'krake' ? [[3.4, -3.87, -61.6]] : cls === 'neuntoeter' ? [[2.62, -0.661, -4.555]] : cls === 'vesper' ? [[0.9, -1.45, -13.5]] : cls === 'harpyie' ? [[0.8, -3.143, -18.709]] : cls === 'moewe' ? [[3.98, 2.085, -17.361]] : cls === 'kranich' ? [[3.55, -0.94, 0.8]] : cls === 'dohle' ? [[1.0, -0.79, -6.81]] : cls === 'mauersegler' ? [[1.93, 0.617, -7.03]] : cls === 'milan' ? [[1.04, 0.6, -2.6]] : cls === 'wisent' ? [[10.5, 3.8, -9.1]] : cls === 'kormoran' ? [[7.0, -2.54, -8.8]] : cls === 'elster' ? [[1.32, -0.74, -10.49]] : cls === 'wuerger' ? [[4.9, -0.52, -5.2]] : [[w * 0.16, -h * 0.05, front * 0.8]],
     extraGunPts: cls === 'krake' ? [[25.8, -0.92, -16.8]] : cls === 'neuntoeter' ? [[6.03, 1.819, -1.805]] : cls === 'wisent' ? [[0.6, 6.6, -16.1]] : cls === 'wuerger' ? [[0, -1.1, -12.3]] : [],
     laserPts, drones,
   };

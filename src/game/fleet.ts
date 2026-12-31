@@ -1,6 +1,6 @@
-import { SHIPS, type ShipId } from '../data/ships';
+import { SHIPS, type ShipId, type ShipClass } from '../data/ships';
 import { ITEM_IDS, type ItemId } from '../data/items';
-import { P, stats, cargoUsed, emptyCargo, emptyUp, type ShipRec } from './state';
+import { ADMIN, P, stats, cargoUsed, emptyCargo, emptyUp, type ShipRec } from './state';
 import { setShipModel } from './player';
 import type { Paint } from '../models/gltfShips';
 import { shipFactor } from './reputation';
@@ -8,6 +8,10 @@ import { shipFactor } from './reputation';
 // Eigene Schiffe: das aktive Schiff steckt direkt im Spielerzustand, alle anderen parken an Stationen.
 type Loc = { sector: string; station: string };
 export const shipsAt = (station: string) => P.fleet.filter(r => r.loc.station === station);
+// Legendäre Schiffe (Mauersegler): nie zu kaufen und nie zu verkaufen. Haben darf sie der Spielleiter (Konto, state.ts ADMIN) und wer sie freigeschaltet
+// hat (P.legenden, für spätere Missionen, Funde oder den Eigenbau). Wer eins besitzt, behält es immer.
+export const legendaer = (cls: string) => !!(SHIPS as Record<string, ShipClass>)[cls]?.legendaer;
+export const legendeFrei = (cls: string) => ADMIN.an || !!(import.meta as any).env?.DEV || !!P.legenden?.includes(cls);
 export const sellPrice = (r: ShipRec) => Math.round(SHIPS[r.cls].price * 0.6);
 
 function activeRec(loc: Loc): ShipRec {
@@ -43,6 +47,7 @@ function nextName(cls: ShipId) {
 export const shipPrice = (cls: ShipId) => Math.round(SHIPS[cls].price * shipFactor());
 export function buyShip(cls: ShipId, loc: Loc) {
   const c = SHIPS[cls], price = shipPrice(cls);
+  if (legendaer(cls) && !legendeFrei(cls)) return null;
   if (P.credits < price) return null;
   P.credits -= price;
   const up = emptyUp();
@@ -51,6 +56,7 @@ export function buyShip(cls: ShipId, loc: Loc) {
   return r;
 }
 export function sellShip(r: ShipRec) {
+  if (legendaer(r.cls)) return 0;
   const cr = sellPrice(r);
   P.credits += cr;
   // eingebaute Module wandern in den Spind (auch wenn er dadurch überläuft), die Fracht ins Stationslager

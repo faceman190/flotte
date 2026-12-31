@@ -14,6 +14,14 @@ import { machJet, stellJet, JET_REIN, type Jet } from './strahl';
 // =====================================================================================
 type Duese = [number, number, number, number, number, number, number?];      // x, y, z, dx, dy, dz, Radius
 const D: Record<string, { hub: Duese[]; rcs: Duese[] }> = {
+  // Mauersegler: nur Steuerdüsen (Bug und Heck, je Seite schräg oben und seitlich bzw. schräg unten); er startet mit geschlossener Haut
+  mauersegler: {
+    hub: [],
+    rcs: [
+      [-0.31, 0.3, -6.74, -0.58, 0.75, -0.31], [-0.46, -0.01, -6.74, -0.94, -0.1, -0.32], [-0.38, 0.68, 3.86, -0.63, 0.77, 0.08], [-0.39, 0.13, 3.86, -0.62, -0.76, 0.18],
+      [0.31, 0.3, -6.74, 0.58, 0.75, -0.31], [0.46, -0.01, -6.74, 0.94, -0.1, -0.32], [0.38, 0.68, 3.86, 0.63, 0.77, 0.08], [0.39, 0.13, 3.86, 0.62, -0.76, 0.18],
+    ],
+  },
   kranich: {
     hub: [[-1.3, -1.85, -7.66, 0, -1, 0, 0.5], [-6.15, -1.75, 9.54, 0, -1, 0, 0.68], [1.3, -1.85, -7.66, 0, -1, 0, 0.5], [6.15, -1.75, 9.54, 0, -1, 0, 0.68]],
     rcs: [

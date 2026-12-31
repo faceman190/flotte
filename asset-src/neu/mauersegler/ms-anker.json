@@ -1,0 +1,395 @@
+{
+ "anker": {
+  "duese1": [
+   -0.95,
+   5.12,
+   1.93
+  ],
+  "rakete1": [
+   2.52,
+   5.12,
+   0.958
+  ],
+  "hauptrad": [
+   1.36,
+   -5.12,
+   0.4
+  ],
+  "kanone1": [
+   5.24,
+   1.93,
+   2.505
+  ],
+  "schwanz1": [
+   -8.2,
+   0.9,
+   2.7
+  ],
+  "duese-1": [
+   -0.95,
+   -5.12,
+   1.93
+  ],
+  "rakete-1": [
+   2.52,
+   -5.12,
+   0.958
+  ],
+  "kanone-1": [
+   5.24,
+   -1.93,
+   2.505
+  ],
+  "schwanz-1": [
+   -8.2,
+   -0.9,
+   2.7
+  ],
+  "kanzel_gelenk": [
+   -2.38,
+   0.0,
+   3.4086
+  ],
+  "kanzel": [
+   -0.6,
+   0.4458,
+   3.3854
+  ],
+  "kuppel": [
+   -2.98,
+   0.0,
+   3.8081
+  ],
+  "bugrad": [
+   3.5,
+   0.0,
+   0.15
+  ],
+  "leiter": [
+   -3.05,
+   1.43,
+   0.92
+  ],
+  "laser": [
+   4.45,
+   0.0,
+   1.3828
+  ],
+  "auge": [
+   -1.59,
+   0.0,
+   3.02
+  ]
+ },
+ "gelenke": [
+  {
+   "tag": "bkla",
+   "hinge": [
+    0.85,
+    5.255,
+    0.7279
+   ],
+   "axis": "X",
+   "angle": -1.67552,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "bkli",
+   "hinge": [
+    0.85,
+    4.985,
+    0.7279
+   ],
+   "axis": "X",
+   "angle": 1.67552,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "bein_l",
+   "hinge": [
+    1.34,
+    5.12,
+    0.99
+   ],
+   "axis": "Y",
+   "angle": 1.58825,
+   "grp": "fw",
+   "t0": 0.0,
+   "t1": 0.72,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fk_l1",
+   "hinge": [
+    2.42,
+    5.206,
+    0.912
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "fk",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fk_l2",
+   "hinge": [
+    2.42,
+    5.034,
+    0.912
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "fk",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rkl_a",
+   "hinge": [
+    2.42,
+    5.305,
+    0.95
+   ],
+   "axis": "Z",
+   "angle": 1.95,
+   "grp": "rkl",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rkl_i",
+   "hinge": [
+    2.42,
+    4.935,
+    0.95
+   ],
+   "axis": "Z",
+   "angle": -1.95,
+   "grp": "rkl",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rohr_l",
+   "hinge": [
+    0,
+    0,
+    0
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "rohr_l",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": [
+    -0.17,
+    0,
+    0
+   ],
+   "inv": false
+  },
+  {
+   "tag": "bkra",
+   "hinge": [
+    0.85,
+    -4.985,
+    0.7279
+   ],
+   "axis": "X",
+   "angle": -1.67552,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "bkri",
+   "hinge": [
+    0.85,
+    -5.255,
+    0.7279
+   ],
+   "axis": "X",
+   "angle": 1.67552,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "bein_r",
+   "hinge": [
+    1.34,
+    -5.12,
+    0.99
+   ],
+   "axis": "Y",
+   "angle": 1.58825,
+   "grp": "fw",
+   "t0": 0.0,
+   "t1": 0.72,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fk_r1",
+   "hinge": [
+    2.42,
+    -5.206,
+    0.912
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "fk",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fk_r2",
+   "hinge": [
+    2.42,
+    -5.034,
+    0.912
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "fk",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rkr_a",
+   "hinge": [
+    2.42,
+    -5.305,
+    0.95
+   ],
+   "axis": "Z",
+   "angle": -1.95,
+   "grp": "rkr",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rkr_i",
+   "hinge": [
+    2.42,
+    -4.935,
+    0.95
+   ],
+   "axis": "Z",
+   "angle": 1.95,
+   "grp": "rkr",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "rohr_r",
+   "hinge": [
+    0,
+    0,
+    0
+   ],
+   "axis": null,
+   "angle": 0.0,
+   "grp": "rohr_r",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": [
+    -0.17,
+    0,
+    0
+   ],
+   "inv": false
+  },
+  {
+   "tag": "fwn",
+   "hinge": [
+    3.38,
+    0.0,
+    1.84
+   ],
+   "axis": "Y",
+   "angle": 1.62316,
+   "grp": "fw",
+   "t0": 0.05,
+   "t1": 0.72,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fwnk_l",
+   "hinge": [
+    2.535,
+    0.2,
+    1.4153
+   ],
+   "axis": "X",
+   "angle": -1.53589,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "fwnk_r",
+   "hinge": [
+    2.535,
+    -0.2,
+    1.4153
+   ],
+   "axis": "X",
+   "angle": 1.53589,
+   "grp": "fw",
+   "t0": 0.74,
+   "t1": 1.0,
+   "slide": null,
+   "inv": false
+  },
+  {
+   "tag": "leiter",
+   "hinge": [
+    -2.5,
+    1.38,
+    2.1753
+   ],
+   "axis": "Y",
+   "angle": -1.77892,
+   "grp": "leiter",
+   "t0": 0.0,
+   "t1": 1.0,
+   "slide": null,
+   "inv": true
+  }
+ ],
+ "kanzel_winkel": 0.9
+}

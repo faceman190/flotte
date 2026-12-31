@@ -11,7 +11,8 @@ import { world, dropPick, breakAst, SECTOR_RADIUS } from './world';
 import { beuteKisten } from './kisten';
 import { burst, puff, floatText } from './fx';
 import { NO_MESH, boltStyle } from './bolts';
-import { muendung, einschlag, netzTreffer, rumpfTreffer, kanonenWarm, type Stoff } from './kanonen';
+import { muendung, einschlag, netzTreffer, rumpfTreffer, kanonenWarm, trefferLicht, type Stoff } from './kanonen';
+import { SCHWARM, schwarmTakt } from './segler';
 import { P, G, stats } from './state';
 import { hurtPlayer, playerTargetable, playerVisible, impactFx } from './player';
 import { damageTraffic, damageAlly } from './npc';
@@ -539,6 +540,7 @@ export function updateProjectiles(dt: number) {
   }
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
+    if (r.segler) { if (schwarmTakt(r, dt)) rockets.splice(i, 1); continue; }      // Schwarmrakete des Mauerseglers (segler.ts); neue Teile hängen hinten an
     r.life -= dt;
     if (r.target && (enemies.includes(r.target) || (r.target.type === 'ziel' && r.target.alive))) {
       const t = r.target, k = Math.min(1, dt * 4);
@@ -615,6 +617,23 @@ export function updateStationDefense(dt: number) {
   }
 }
 
+// Schwarmrakete (segler.ts): Ziele, Treffer, Töne und Licht
+SCHWARM.liste = () => world.rockets;
+SCHWARM.stufe = () => P.up.guns;
+SCHWARM.gegner = () => [...world.enemies, ...ZIELE.filter(z => z.alive)];
+SCHWARM.lebt = (z: any) => !!z && (world.enemies.includes(z) || (z.type === 'ziel' && z.alive));
+SCHWARM.treffer = (r: any, dmg: number) => {
+  for (let j = world.enemies.length - 1; j >= 0; j--) { const e = world.enemies[j]; if (hitBall(e, (c, rad) => segHit(r, c.x, c.y, c.z, rad + (e.type === 'mother' ? 5 : -2)))) { G.hitMark = 0.12; hitEnemy(e, j, dmg, true); return true; } }
+  for (const z of ZIELE) if (z.alive && segHit(r, z.x, z.y, z.z, z.r + 3)) { G.hitMark = 0.12; z.hit(dmg); return true; }
+  if (world.ground && r.y < world.ground(r.x, r.z)) return true;
+  return world.stations.some(s => sphSeg(r, s)) || world.solids.some(s => sphSeg(r, s));
+};
+SCHWARM.ton = (art, p) => {
+  const ov = Math.max(0.25, outVol(p.x, p.y, p.z));
+  if (art === 'zuenden') { sfx('rocket_fire', 0.7 * ov); trefferLicht(p, 0x5aa8ff, 90, 40); }
+  else if (art === 'teilen') { sfx('rocket_fire', 0.45 * ov, 1.7); trefferLicht(p, 0xffc070, 120, 60); }
+  else { const s = art === 'schluss'; sfx('explosion' + Math.floor(Math.random() * 3), (s ? 0.7 : 0.4) * ov, s ? 1.05 : 1.6, () => snd(s ? 120 : 220, 0.35, 'sawtooth', 0.05 * ov, -60)); trefferLicht(p, s ? 0xffd2a0 : 0x7ab8ff, s ? 420 : 200, s ? 130 : 80); }
+};
 // Rakete abfeuern (vom Spieler)
 export function launchRocket(x: number, y: number, z: number, vx: number, vy: number, vz: number, target: any) {
   const m = new THREE.Mesh(ROCKET_GEO, MK), g = new THREE.Sprite(glowMat(0xffc080, 0.9));

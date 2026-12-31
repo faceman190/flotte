@@ -8,7 +8,7 @@ import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { FIGUREN, Figur, neuesSkelett } from './figur';
 import { figTracht } from './avatar';
 import { addItem, equip } from './inventory';
-import { buyShip, board, shipPrice } from './fleet';
+import { buyShip, board, shipPrice, legendaer, legendeFrei } from './fleet';
 import { setShipModel } from './player';
 import { begegnungJetzt } from './begegnungen';
 import { mannyAnim } from './mannyAvatar';
@@ -100,7 +100,7 @@ function html(): string {
     const items = [...GEAR_IDS, ...GEAR_VARIANTEN].filter(id => gearDef(id)!.kind === k);
     h += `<h3>Konto und Schiff</h3><div class="row"><button class="b" data-a="geld">+100.000 Cr</button><button class="b" data-a="voll">Alles auffüllen</button></div>
       <p class="h">Kontostand ${fmtN(P.credits)} Cr</p>
-      <h3>Schiff wechseln</h3><select id="tlSchiff">${SHIP_IDS.map(id => opt(id, `${SHIPS[id].n} · ${SHIPS[id].role}`, id === P.cls)).join('')}</select>
+      <h3>Schiff wechseln</h3><select id="tlSchiff">${SHIP_IDS.filter(id => !legendaer(id) || legendeFrei(id) || id === P.cls).map(id => opt(id, `${SHIPS[id].n} · ${SHIPS[id].role}`, id === P.cls)).join('')}</select>
       <div class="row"><button class="b" data-a="schiff">Einsteigen</button></div><p class="h">Das bisherige Schiff bleibt im Hangar der Station (bzw. der Heimatstation).</p>
       <h3>Bodenfahrzeug</h3><div class="row">${FZ_IDS.map(f => `<button class="b${(P.fahrzeug || 'dachs') === f ? ' p' : ''}" data-a="fz" data-k="${f}">${FZ[f].kurz}</button>`).join('')}</div>
       <p class="h">Wird beim nächsten Landen ausgesetzt (gelandet: [X] am Schiff tauscht). Beide sind danach freigeschaltet.</p>

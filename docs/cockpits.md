@@ -4,6 +4,7 @@ Taste K schaltet im Flug zwischen Verfolgersicht und Cockpit (bleibt gespeichert
 
 | Schiff | Stil | Datei | Bauskript |
 |---|---|---|---|
+| Mauersegler | 2, Milan mit eigener Kanzel, Blech und Leder, Bernstein | `MauerseglerCockpit.glb` | `asset-src/neu/cockpit/cp_mauersegler.py` |
 | Milan | 2, eigene Form, Bernstein | `MilanCockpit.glb` | `asset-src/neu/cockpit/cp_milan.py` (bis 01.12.2026 Stil 1 aus `asset-src/neu/milan/mil_cockpit.py`) |
 | Dohle | 2 | `DohleCockpit.glb` | `asset-src/neu/cockpit/cp_dohle.py` |
 | Kormoran | 2 | `KormoranCockpit.glb` | `asset-src/neu/cockpit/cp_kormoran.py` |

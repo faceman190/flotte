@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { renderer, gl, prePass, DEFAULT_ENV } from '../core/engine';
 import { buildShipModel } from '../models/playerShips';
 import type { ShipId } from '../data/ships';
+import { blankUniforms as BU } from '../models/blankmetall';
 
 // Schiffsansicht im Werft-Terminal: Das Schiff dreht sich langsam vor dunklem Grund.
 // Gezeichnet wird mit dem Renderer des Spiels, und zwar VOR dem eigentlichen Bild (prePass): Schiff auf die Zeichenfläche,
@@ -83,7 +84,8 @@ function draw() {
   pivot.rotation.y = 0.6 + (now - t0) * 0.00022;
   const rt = renderer.getRenderTarget();
   renderer.setRenderTarget(null);
-  renderer.render(sc, cam);
+  const b0 = BU.grund.value, b1 = BU.himmel.value; BU.grund.value = 0.45; BU.himmel.value = 1;      // blankes Metall (Mauersegler) braucht auch vor dunklem Grund etwas zum Spiegeln
+  renderer.render(sc, cam); BU.grund.value = b0; BU.himmel.value = b1;
   renderer.setRenderTarget(rt);
   const ctx = cv.getContext('2d');
   if (ctx) ctx.drawImage(gl, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, cv.width, cv.height);

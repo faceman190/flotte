@@ -1,6 +1,7 @@
 import './core/boot';   // zuerst: Spieldaten laden (Ladebalken), alles Weitere wartet darauf
 import { strahlenTakt } from './game/strahl';
 import { kanonenTakt, STOSS } from './game/kanonen';
+import { istSegler, seglerSchiff, seglerTakt } from './game/segler';
 import { initWeltLeben, updateWeltLeben } from './game/weltLeben';
 import { crewHooks, crewStadt } from './game/crewStimmen';
 import { dockBark } from './game/barks';
@@ -50,6 +51,7 @@ import { wieselScan } from './game/wiesel';
 import { initTestlabor, updateTestlabor, testHooks } from './game/testlabor';
 import { mannyHooks } from './game/mannyAvatar';
 import { updateWetter } from './game/wetter';
+import { schiffsSpiegel } from './core/himmelslicht';
 import { updateFahrlicht } from './game/fahrlicht';
 import { haltezoomTakt } from './game/haltezoom';
 import { EVA, startEva, updateEva, evaCamera, evaE, evaF, drawEva } from './game/eva';
@@ -1124,6 +1126,7 @@ function loop(now: number, manual = false) {
     updateKisten(dt);      // Kisten in der Welt, Traktorstrahl zur Rampe (kisten.ts)
     laderaumUpdate(ROVER.model?.g.parent && !ROVER.leih ? ROVER.kind : null);      // draußen = Modell steht in der Szene (auch während man an Bord ist)      // Kisten und Fahrzeug im Laderaum (laderaum.ts)
     if (ROVER.active && !(G.mode === 'rover' && !FOOT.active && !G.dead)) roverStehen();      // abgestelltes Fahrzeug an seinem Platz (surface.ts)
+    if (istSegler(P.cls)) seglerSchiff(SHIP.g, dt, P.rockets, !!G.lockT, !IN.active && !ROVER.active && !G.dead && (G.mode === 'play' || (G.mode === 'pause' && !EVA.active)), { x: P.vx, y: P.vy, z: P.vz });      // Mauersegler: Raketenklappen, Rücklauf (segler.ts)
     if (IN.active && BORD.aktiv) { syncShip(); folgeSchiff(); setGear(SHIP.g, false, dt); setDoors(SHIP.g, false, dt); setKanzel(SHIP.g, false, dt); leiterZeigen(false); }      // im Flug an Bord: Schiff fliegt, Innenraum folgt
     else if (IN.active) { syncParkedShip(); setGear(SHIP.g, hangarGearDown(), dt); setDoors(SHIP.g, hangarRampeFrei() && RAMP.want, dt); setKanzel(SHIP.g, false, dt); leiterZeigen(false); }
     else if (ROVER.active) { syncLandedShip(); setGear(SHIP.g, true, dt); setDoors(SHIP.g, true, dt); setKanzel(SHIP.g, true, dt); leiterZeigen((kanzelInfo(SHIP.g)?.p || 0) > 0.6 && !eigeneLeiter(SHIP.g), ROVER.ship); }
@@ -1139,9 +1142,10 @@ function loop(now: number, manual = false) {
     bergarm(dt, !IN.active && !ROVER.active && G.mode !== 'eva' && !(G.mode === 'pause' && EVA.active), (IN.active && !hangarRampeFrei()) || BORD.aktiv);      // Steinbeißer: Arm, Walzen, Triebwerksgondeln (bergarm.ts)
     strahlenTakt(dt, IN.active || COCKPIT.sicht);      // Düsenstrahlen und Bergbaulaser (strahl.ts)
     kanonenTakt(dt, IN.active || COCKPIT.sicht);      // Mündungsfeuer, Einschläge, Rückstoß (kanonen.ts)
+    seglerTakt(dt);      // Mauersegler: Blitze, Ringe, Spuren (segler.ts)
     setDustVisible(!IN.active);
     INNEN.amb.value = IN.active ? 1 : 0.45;      // Schiffsinnenräume von draußen: weniger Umgebungslicht (innenFlaeche.ts)
-    schiffslicht(IN.active || !world.surface ? 1 : 0.6);
+    { const p = !IN.active && world.surface && !DUN.active ? PLANETS[P.sector] : null; schiffsSpiegel((p && PTYPE[p.type]) || null, p ? 0 : IN.active ? 0.05 : 0.2, IN.active); }      // blankes Metall spiegelt am Boden den Himmel des Planeten
     cockpitUpdate(dt, (G.mode === 'play' || G.mode === 'jump' || (G.mode === 'pause' && !EVA.active)) && !G.dead && !IN.active && !ROVER.active && !DUN.active && SHIP.g.visible);      // Leuchten der Schiffe auf Planeten draußen gedämpft (gltfShips.ts)
     turmBild(dt);      // Rückenturm: Stellung ans Modell (turm.ts)
     modulBild();      // Modulplätze im Technikraum: nach einem Umbau neu bestücken (modulplatz.ts)

@@ -12,6 +12,8 @@ export interface ShipClass {
   upMul: number;        // Kostenfaktor für Ausbauten
   col: number;          // Markierungsfarbe
   model: string; len: number; // 3D-Modell (models/) und Länge in Metern
+  bolt?: 'segler';      // eigenes Geschoss der Bordkanonen (game/bolts.ts)
+  legendaer?: boolean;  // nicht käuflich und nicht verkäuflich; wer es haben darf: game/fleet.ts legendeFrei
 }
 
 export const SHIPS = {
@@ -88,6 +90,13 @@ export const SHIPS = {
     n: 'Neuntöter', role: 'Kanonenboot', price: 29500, desc: 'Schweres, gepanzertes Kanonenboot für zwei Personen: Kinnturm mit Drehrohrkanone, zwei schwere Kanonen, Flügelkanonen und Raketenträger. Rahmenkanzel mit zwei Plätzen hintereinander, dahinter Kojen, Kombüse, Technikgang und ein kleiner Laderaum mit Heckrampe. Die Außenflügel klappen beim Landen ein. Innen begehbar.',
     hull: 380, shield: 150, speed: 250, acc: 450, turn: 0.8, cargo: 30, ammo: 800, rockets: 12, dmg: 1.75,
     laser: 0, beams: 0, laserRange: 0, heat: 1, scan: 1700, charges: 0, drones: 0, radius: 10, camUp: 11, camBack: 42, upMul: 1.6, col: 0x5b6470, model: 'Neuntoeter', len: 19.31,
+  },
+  // Eigenes Modell (asset-src/neu/mauersegler, Blender-Skripte, docs/mauersegler.md): 16,5 × 12 × 3,8 m, Abfangjäger aus blankem Metall mit zwei
+  // großen Gondeln an den Flügelenden (Ringspaltdüsen um einen Nadelkegel), Blasenkanzel mit Suchkuppel dahinter, Landebeine in den Gondelhüllen (30.12.2026)
+  mauersegler: {
+    n: 'Mauersegler', role: 'Abfangjäger', price: 0, legendaer: true, bolt: 'segler', desc: 'Legendärer Einsitzer aus blankem Metall, schneller als alles, was eine Werft baut. Zwei Spulenkanonen SK-20 und vier Schwarmraketen SR-5: Jede zerfällt vor dem Ziel in fünf kleine Segler. Kaum Panzerung, kaum Fracht. Zu kaufen gibt es ihn nirgends.',
+    hull: 145, shield: 120, speed: 320, acc: 620, turn: 1.15, cargo: 10, ammo: 480, rockets: 4, dmg: 1.4,
+    laser: 0.8, beams: 1, laserRange: 200, heat: 1, scan: 1900, charges: 0, drones: 0, radius: 7, camUp: 6, camBack: 24, upMul: 1.45, col: 0xd8a52a, model: 'Mauersegler', len: 16.52,
   },
   // Eigenes Modell (asset-src/neu/wuerger, Blender-Skripte, docs/wuerger.md): 24,8 × 26,2 × 5 m, einsitzig, kein Innenraum
   wuerger: {

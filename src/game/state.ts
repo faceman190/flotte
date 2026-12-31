@@ -17,7 +17,10 @@ export function saveSettings() {
 }
 
 // ---------------- Spielerprofil (wird gespeichert; später auf dem Server) ----------------
+/** Konto des Spielleiters (server.mjs LC_ADMIN): sieht, was für andere noch nicht freigegeben ist */
+export const ADMIN = { an: false };
 export interface Player {
+  legenden?: string[];      // freigeschaltete legendäre Schiffe (Mission, Fund, Bau); bisher vergibt sie nichts im Spiel
   v: number;
   name: string;
   credits: number;

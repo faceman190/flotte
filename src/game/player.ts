@@ -21,6 +21,7 @@ import { radio } from '../ui/radio';
 import { updateMining, throwCharge } from './mining';
 import { updateSchnellflug, SF, schnellflugHit } from './schnellflug';
 import { TESTF } from './testflags';
+import { istSegler, seglerSchuss, seglerRakete } from './segler';
 import { hilfsduesen, HUB } from './hilfsduesen';
 import { turmAuto } from './turm';
 
@@ -41,7 +42,7 @@ export function setShipModel(cls: ShipId, paint: Paint = 'Orange', force = false
 }
 
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3();
-// Startpunkte der Raketen in Schiffskoordinaten (Harpyie: Behälter unter den vorderen Flügeln, har-gelenke.json raketen)
+// Startpunkte der Raketen in Schiffskoordinaten (Harpyie: Behälter unter den vorderen Flügeln, har-gelenke.json raketen; Mauersegler: Rohre vorn in den Beinhüllen)
 const RAKETEN: Partial<Record<string, number[][]>> = { harpyie: [[-6, 0.576, -7.909], [6, 0.576, -7.909]] };
 export function fwd() { _e.set(P.pitch, P.yaw, 0); return new THREE.Vector3(0, 0, -1).applyEuler(_e); }
 function right() { return new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); }
@@ -295,6 +296,7 @@ export function updatePlayer(dt: number) {
       G.gunSide ^= 1;
       const s = G.gunSide ? 1 : -1, pts: number[][] = SHIP.gunPts.map(q => [q[0] * s, q[1], q[2]]);
       if (P.up.guns >= 2) for (const q of SHIP.extraGunPts) pts.push([q[0] * s, q[1], q[2]]);
+      if (istSegler(P.cls)) seglerSchuss(s);      // Rücklauf des Rohrs, Spulen leuchten auf
       // Mündungsfeuer an jeder feuernden Kanone: fireBullet (kanonen.ts)
       for (const g of pts) {
         _v.set(g[0], g[1], g[2]).applyEuler(_e);
@@ -313,6 +315,7 @@ export function updatePlayer(dt: number) {
     if (!st.maxRockets) radio('SYSTEM', `Die ${st.cls.n} hat keine Raketenwerfer.`);
     else if (P.rockets <= 0) radio('SYSTEM', 'Keine Raketen mehr.');
     else if (!G.lockT) radio('SYSTEM', 'Kein Ziel erfasst. Ferrox ins Fadenkreuz nehmen.');
+    else if (istSegler(P.cls)) { P.rockets--; seglerRakete(G.lockT, P.rockets); snd(140, 0.18, 'triangle', 0.05, -80); }      // Schwarmrakete: startet, sobald die Hüllnase offen ist
     else {
       sfx('rocket_fire', 0.7); P.rockets--;
       _e.set(P.pitch, P.yaw, G.roll);

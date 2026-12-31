@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { innenArt, innenFlaeche, INNEN } from './innenFlaeche';
+import { blankmetall, spiegelStahl } from './blankmetall';
+import { spiegelStoffe } from '../core/himmelslicht';
 
 // Schiffsmodelle als komprimierte GLB-Dateien aus public/assets/ship (asset-src/glb/ship → build-assets.mjs).
 // Lackierungen (paint/<Modell>_<Farbe>) kamen aus dem alten Gratis-Paket, das 2026-11-18 entfernt wurde; die Mechanik bleibt für spätere Modelle.
@@ -18,6 +20,7 @@ let loaded = false;
 
 // Werkstoffe eines Schiffsmodells auf das Spiel einstellen (Nah- und Fernmodell)
 function werkstoffe(inner: THREE.Object3D) {
+  let blank = false; inner.traverse((o: any) => { if (o.isMesh && String(o.material.name).startsWith('ext_ms_blank')) blank = true; });
   inner.traverse((o: any) => {
     if (!o.isMesh) return;
     const m = o.material as THREE.MeshStandardMaterial;
@@ -33,6 +36,9 @@ function werkstoffe(inner: THREE.Object3D) {
     if (m.name.startsWith('M_glass')) { m.color.setHex(0x0a1218); m.roughness = 0.06; if (m.name.includes(' ~')) { m.transparent = true; m.opacity = 0.2; m.depthWrite = false; m.envMapIntensity = 0.5; } }
     if (m.emissive && m.emissive.getHex() !== 0) { m.userData.em0 = m.emissiveIntensity; SCHIFFSLICHT.mats.add(m); }
     if (m.name.startsWith('ext_pan')) panelShader(m);
+    if (m.name.startsWith('ext_ms_blank')) blankmetall(m);      // blankes Metall des Mauerseglers
+    else if (blank && m.metalness > 0.7 && !m.name.includes('CP ')) spiegelStahl(m);
+    if (blank) spiegelStoffe.add(m);
     const art = innenArt(m.name); if (art) innenFlaeche(m, art);      // Innenräume (Kormoran, Wisent): Oberfläche im Shader
   });
 }
@@ -457,6 +463,27 @@ const DOORS: Record<string, DoorCfg> = {
     ],
   },
   // Milan (asset-src/neu/milan, mil-gelenke.json): Heckklappe des Frachtfachs, Bordleiter mit Klappe, einziehbares Fahrwerk
+  // Mauersegler (asset-src/neu/mauersegler, ms-gelenke.json): Beine in den Hüllen unter den Gondeln, Bugbein, Leiter unter dem linken Flügel
+  Mauersegler: {
+    dur: { leiter: 2.0, fw: 3.4, rkl: 0.32, rkr: 0.32, rohr_l: 0.02, rohr_r: 0.02 }, boden: ['leiter'], eigen: ['rkl', 'rkr', 'rohr_l', 'rohr_r'],      // Waffen stellt game/segler.ts
+    parts: [
+      { tag: 'rohr_l', grp: 'rohr_l', t0: 0, t1: 1, slide: [0, 0, -0.17] }, { tag: 'rohr_r', grp: 'rohr_r', t0: 0, t1: 1, slide: [0, 0, -0.17] },      // Rücklauf der Kanonen
+      { tag: 'rkl_a', grp: 'rkl', t0: 0, t1: 1, hinge: [5.305, 0.95, 2.42], axis: 'y', angle: 1.95 }, { tag: 'rkl_i', grp: 'rkl', t0: 0, t1: 1, hinge: [4.935, 0.95, 2.42], axis: 'y', angle: -1.95 },      // Hüllnasen vor den Raketen
+      { tag: 'rkr_a', grp: 'rkr', t0: 0, t1: 1, hinge: [-5.305, 0.95, 2.42], axis: 'y', angle: -1.95 }, { tag: 'rkr_i', grp: 'rkr', t0: 0, t1: 1, hinge: [-4.935, 0.95, 2.42], axis: 'y', angle: 1.95 },
+      { tag: 'fk_l1', grp: 'fk', t0: 0, t1: 1, hinge: [5.206, 0.912, 2.42] }, { tag: 'fk_l2', grp: 'fk', t0: 0, t1: 1, hinge: [5.034, 0.912, 2.42] },      // Raketen in den Rohren
+      { tag: 'fk_r1', grp: 'fk', t0: 0, t1: 1, hinge: [-5.206, 0.912, 2.42] }, { tag: 'fk_r2', grp: 'fk', t0: 0, t1: 1, hinge: [-5.034, 0.912, 2.42] },
+      { tag: 'bkla', grp: 'fw', t0: 0.74, t1: 1, hinge: [5.255, 0.7279, 0.85], axis: 'z', angle: -1.67552 },      // Beinklappen schließen zuletzt
+      { tag: 'bkli', grp: 'fw', t0: 0.74, t1: 1, hinge: [4.985, 0.7279, 0.85], axis: 'z', angle: 1.67552 },
+      { tag: 'bkra', grp: 'fw', t0: 0.74, t1: 1, hinge: [-4.985, 0.7279, 0.85], axis: 'z', angle: -1.67552 },
+      { tag: 'bkri', grp: 'fw', t0: 0.74, t1: 1, hinge: [-5.255, 0.7279, 0.85], axis: 'z', angle: 1.67552 },
+      { tag: 'bein_l', grp: 'fw', t0: 0, t1: 0.72, hinge: [5.12, 0.99, 1.34], axis: 'x', angle: 1.58825 },         // Beine klappen nach hinten
+      { tag: 'bein_r', grp: 'fw', t0: 0, t1: 0.72, hinge: [-5.12, 0.99, 1.34], axis: 'x', angle: 1.58825 },
+      { tag: 'fwn', grp: 'fw', t0: 0.05, t1: 0.72, hinge: [0, 1.84, 3.38], axis: 'x', angle: 1.62316 },
+      { tag: 'fwnk_l', grp: 'fw', t0: 0.74, t1: 1, hinge: [0.2, 1.4153, 2.535], axis: 'z', angle: -1.53589 },
+      { tag: 'fwnk_r', grp: 'fw', t0: 0.74, t1: 1, hinge: [-0.2, 1.4153, 2.535], axis: 'z', angle: 1.53589 },
+      { tag: 'leiter', grp: 'leiter', t0: 0, t1: 1, hinge: [1.38, 2.1753, -2.5], axis: 'x', angle: -1.77892, inv: true },
+    ],
+  },
   Milan: {
     dur: { fracht: 1.6, leiter: 2.2, fw: 3.2 }, boden: ['leiter'],
     parts: [
@@ -639,9 +666,10 @@ export const modelFrame = (name: string) => TPL[name]?.frame || null;
 // ---------- Kanzel (seit 2026-11-25, Konzept docs/konzept-schiffe-fracht.md, Schritt 2) ----------
 // Jäger und Elster steigen über die Kanzel aus. Die Modelle haben dafür kein eigenes bewegliches Teil, aber das Kanzelglas ist ein eigenes
 // Material: Diese Netze hängen an einem Gelenk an der hinteren Oberkante des Glases und klappen vorn hoch. Venom: das ganze Glas ist ein Stück.
-const KANZEL: Record<string, { mats: string[]; angle: number; zMax?: number; hinge?: number[] }> = {
+const KANZEL: Record<string, { mats: string[]; angle: number; zMax?: number; hinge?: number[]; fest?: boolean }> = {      // fest: Rahmen steht mit in mats, keine Streben suchen (der Rumpf schließt bündig an das Glas an)
   Venom: { mats: ['glass_clear'], angle: 0.26, zMax: -1.2 },      // nur das Glas vor z = −1,2 m (über dem Cockpit), der Rest bleibt fest
   Wuerger: { mats: ['Schauglas (Spiel)'], angle: 0.95 },
+  Mauersegler: { mats: ['Kuppelglas (Spiel)', 'Kanzelrahmen Stahl gebuerstet (Spiel)'], angle: 0.9, hinge: [0, 3.4086, -2.38], fest: true },
   Elster: { mats: ['Kuppelglas (Spiel)'], angle: 1.05 },
   Milan: { mats: ['Kuppelglas (Spiel)'], angle: 0.62, hinge: [0, 3.4318, 1.49] },      // einteilige Blase, Gelenk am hinteren Rahmen (mil-gelenke.json)
 };
@@ -659,7 +687,7 @@ function rigKanzel(root: THREE.Object3D): KanzelRig | null {
   for (const [gr, glas] of by) {
     const ginv = new THREE.Matrix4().copy(gr.matrixWorld).invert(), gb = new THREE.Box3(), sb = new THREE.Box3();
     for (const m of glas) { m.geometry.computeBoundingBox(); gb.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(ginv, m.matrixWorld))); sb.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(rinv, m.matrixWorld))); }
-    const list = glas.concat(kanzelStreben(root, glas, sb, cfg.mats, 0.12, gr));      // Streben und Rahmen am Glas gehen mit
+    const list = cfg.fest ? glas : glas.concat(kanzelStreben(root, glas, sb, cfg.mats, 0.12, gr));      // Streben und Rahmen am Glas gehen mit
     // Nase im Rahmen der GLB-Datei: Schiffs-Nase ist −Z im Spiel
     const nose = new THREE.Vector3(0, 0, -1).transformDirection(root.matrixWorld).transformDirection(ginv);
     const front = nose.z >= 0 ? 1 : -1, pivot = new THREE.Object3D(); pivot.name = 'Gelenk Kanzel';

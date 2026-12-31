@@ -48,6 +48,9 @@ export const COCKPITS: Record<string, CockpitDef> = {
   // Milan (seit 2026-12-01 Stil 2, cp_milan.py): Seitenknüppel rechts auf der Konsole (griff[1]), zwei Schubhebel links; Anzeigen und Licht in Bernstein.
   milan: { datei: 'MilanCockpit', auge: [0, 1.08, -2.077], laenge: 15.82, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelglas|^Kanzelrahmen/, fill: [0.1, 0.09], griff: [[-0.55, 0.7415, -2.146], [0.554, 0.7222, -2.2106]], fuss: [[-0.55, 0.585, -2.124], [0.554, 0.63, -2.192]], hand: [null, [0.05, 0, 0.09]], handDreh: [null, 0.8], farbe: 'bernstein', ui: 'fein',
     lampen: [[0, 0.78, -2.55, 0xffd9a8, 3.0], [0, 1.5, -2.35, 0xe8ecff, 2.2], [-0.45, 0.86, -2.17, 0xfff0dc, 1.8], [0.45, 0.86, -2.17, 0xfff0dc, 1.8]] },
+  // Mauersegler (30.12.2026, cp_mauersegler.py): Griffe wie im Milan, blankes Blech, braunes Leder, gelbe Griffe
+  mauersegler: { datei: 'MauerseglerCockpit', auge: [0, 1.132, -0.2], laenge: 16.52, stil: 2, aus: / ~cp|^Kuppelglas|^Kanzelrahmen/, fill: [0.1, 0.09], griff: [[-0.55, 0.7935, -0.269], [0.554, 0.7742, -0.3336]], fuss: [[-0.55, 0.637, -0.247], [0.554, 0.682, -0.315]], hand: [null, [0.05, 0, 0.09]], handDreh: [null, 0.8], farbe: 'bernstein', ui: 'fein',
+    lampen: [[0, 0.832, -0.673, 0xffd9a8, 3.0], [0, 1.552, -0.473, 0xe8ecff, 2.2], [-0.45, 0.912, -0.293, 0xfff0dc, 1.8], [0.45, 0.912, -0.293, 0xfff0dc, 1.8]] },
   dohle: { datei: 'DohleCockpit', auge: [0, 0.42, -5.6], laenge: 16.7, stil: 2, aus: / ~i|^Kuppelglas|^Anzeige|^Bildschirm|^Polster|^Leuchte|^Licht |^LED |^Schwarzmetall|^Kanzelrahmen|^Gussgrau.001/, fill: [0.22, 0.16], griff: [[-0.4, 0.098, -5.9193], [0.4, 0.098, -5.9193]] },
   // Kranich: Cockpit steckt im Schiffsmodell (Kennung „ ~cp“, sichtbar von außen und beim Laufen); in der Ich-Sicht dieselben Teile mit gebackenem
   // Licht aus KranichCockpit.glb (asset-src/neu/kranich/kra_export_cockpit.py). Der Innenraum hinter der Tür bleibt sichtbar.
@@ -595,7 +598,7 @@ function knueppel(C: CockpitDef, ps: Sitz | null, dt: number) {
 export function pilotNeuSetzen() { sitz = null; pilotNeu(); }
 /** Taste K im Flug */
 export function cockpitUmschalten() {
-  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent, Neuntöter, Steinbeißer und Krake.`); return; }
+  if (!hatCockpit(P.cls)) { radio('SYSTEM', `Die ${SHIPS[P.cls as ShipId]?.n || 'Maschine'} hat noch keine Cockpit-Sicht. Bisher gibt es sie in Milan, Mauersegler, Dohle, Kormoran, Kranich, Möwe, Harpyie, Würger, Elster, Wisent, Neuntöter, Steinbeißer und Krake.`); return; }
   COCKPIT.an = !COCKPIT.an; (settings as any).cockpit = COCKPIT.an; saveSettings();
   if (COCKPIT.an && (COCKPITS[P.cls] ? !decoVorlage(COCKPITS[P.cls].datei) : !nahBereit(BRUECKEN[P.cls].name))) radio('SYSTEM', 'Cockpit wird geladen …');
 }

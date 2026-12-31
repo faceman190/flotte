@@ -14,7 +14,7 @@ import { sectorOres } from '../data/ores';
 import { PLANETS, planetBaseId } from '../data/planets';
 import { unitPrice, basePriceHere, sellValue, sell, refineInfo, refineStart, refineCollect, refineTime, offers, accept, deliver, abandon, MAX_CONTRACTS, sellsHere, buyPrice, buy } from '../game/economy';
 import { itemIcon } from './icons';
-import { shipsAt, board, buyShip, sellShip, sellPrice, stored, storedTotal, storeFromCargo, takeToCargo, shipPrice } from '../game/fleet';
+import { shipsAt, board, buyShip, sellShip, sellPrice, stored, storedTotal, storeFromCargo, takeToCargo, shipPrice, legendaer, legendeFrei } from '../game/fleet';
 import { REP, stationFaction, rankName, serviceFactor, repOf, level, refineFeeFactor, shipLock } from '../game/reputation';
 import { missionOffers, acceptMission, abandonMission, MAX_MISSIONS, missionTypeName, minRankName } from '../game/missions';
 import { RARITY, KIND_N, GEAR_SLOTS, WEAR_SLOTS, gearDef, isShipKind, type GearKind, type GearSlot } from '../data/gear';
@@ -310,17 +310,17 @@ function vLager(): View {
 // ---------- Werft ----------
 let shipMax: { hull: number; shield: number; cargo: number; speed: number; turn: number; dmg: number } | null = null;
 function vWerft(): View {
-  const S = stats(), ids = SHIP_IDS.filter(id => SHIPS[id].price > 0), here = shipsAt(st().id);
+  const S = stats(), ids = SHIP_IDS.filter(id => SHIPS[id].price > 0 || (legendaer(id) && legendeFrei(id))), here = shipsAt(st().id);
   if (!shipMax) {
     shipMax = { hull: 1, shield: 1, cargo: 1, speed: 1, turn: 1, dmg: 1 };
     for (const id of SHIP_IDS) { const b = computeStats(id, emptyUp() as Up); shipMax.hull = Math.max(shipMax.hull, b.maxHull); shipMax.shield = Math.max(shipMax.shield, b.maxShield); shipMax.cargo = Math.max(shipMax.cargo, b.cargo); shipMax.speed = Math.max(shipMax.speed, b.max); shipMax.turn = Math.max(shipMax.turn, b.turn); shipMax.dmg = Math.max(shipMax.dmg, b.dmg); }
   }
-  if (!selShip || !ids.includes(selShip)) selShip = ids.find(id => id !== P.cls && P.credits >= shipPrice(id)) || ids[0];
-  const sel = selShip, c = SHIPS[sel], b = computeStats(sel, emptyUp() as Up), pr = shipPrice(sel), M = shipMax;
+  if (!selShip || !ids.includes(selShip)) selShip = ids.find(id => id !== P.cls && !legendaer(id) && P.credits >= shipPrice(id)) || ids[0];
+  const sel = selShip, c = SHIPS[sel], b = computeStats(sel, emptyUp() as Up), pr = shipPrice(sel), M = shipMax, leg = legendaer(sel);
   let h = `<nav class="pn" aria-label="Schiffe"><p class="lb">Im Angebot</p>`;
   for (const id of ids) {
     const p = shipPrice(id), own = id === P.cls ? 'dein Schiff' : here.some(r => r.cls === id) ? 'im Hangar' : '', on = id === sel && !selFz, lock = shipLock(id, owns(id));
-    h += `<button class="row ${on ? 'sel' : ''}" data-a="ship" data-k="${id}" ${on ? 'aria-current="true"' : ''}><span><b>${SHIPS[id].n}</b><small>${SHIPS[id].role}${own ? ` · <i class="up">${own}</i>` : ''}${lock ? ` · <i class="dn">🔒 ${lock}</i>` : ''}</small></span><span class="mo ${P.credits < p || lock ? 'dn' : 'hi'}">${fmtN(p)} Cr</span></button>`;
+    h += `<button class="row ${on ? 'sel' : ''}" data-a="ship" data-k="${id}" ${on ? 'aria-current="true"' : ''}><span><b>${SHIPS[id].n}</b><small>${SHIPS[id].role}${own ? ` · <i class="up">${own}</i>` : ''}${lock ? ` · <i class="dn">🔒 ${lock}</i>` : ''}</small></span><span class="mo ${P.credits < p || lock ? 'dn' : 'hi'}"${legendaer(id) ? ` style="color:${RARITY[3].c}"` : ''}>${legendaer(id) ? RARITY[3].n : fmtN(p) + ' Cr'}</span></button>`;
   }
   // Bodenfahrzeuge (seit 2026-11-25 mit Maßen): fahren nur in Schiffen mit Laderaum mit (game/fahrzeuge.ts)
   h += `<p class="lb">Bodenfahrzeuge</p>`;
@@ -330,7 +330,7 @@ function vWerft(): View {
   }
   h += `<p class="hint end">Rot: Dafür reichen deine Credits nicht.</p></nav>`;
   if (selFz) return vWerftFz(h, selFz);
-  h += `<section class="pn deep flush"><div class="prev"><canvas id="tmShip" width="900" height="420"></canvas></div><div class="pd"><div class="pt"><h2>${c.n}</h2><p class="lb">${c.role}</p></div><p>${c.desc}</p><p class="hint">Ausbauten gelten pro Schiff. Ein neues Schiff steht nach dem Kauf im Hangar; dein jetziges behältst du.</p></div></section>`;
+  h += `<section class="pn deep flush"><div class="prev"><canvas id="tmShip" width="900" height="420"></canvas></div><div class="pd"><div class="pt"><h2>${c.n}</h2><p class="lb">${c.role}</p></div>${leg ? `<p class="lb" style="color:${RARITY[3].c}">${RARITY[3].n}</p>` : ''}<p>${c.desc}</p><p class="hint">Ausbauten gelten pro Schiff. Ein neues Schiff steht nach dem Kauf im Hangar; dein jetziges behältst du.</p></div></section>`;
   const cmp = (label: string, v: number, cur: number, max: number, unit = '') => {
     const d = Math.round(v - cur);
     return `<div class="cp"><div><span>${label}</span><span class="mo"><b>${fmtN(Math.round(v))}${unit}</b>${d ? ` <i class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${fmtN(Math.abs(d))}</i>` : ''}</span></div><div class="br"><i class="${d < 0 ? 'dn' : ''}" style="width:${Math.round(Math.min(1, v / max) * 100)}%"></i></div></div>`;
@@ -339,9 +339,10 @@ function vWerft(): View {
   h += `<aside class="pn"><p class="lb">Werte · Vergleich mit deiner ${esc(P.shipName)}</p>
     ${cmp('Hülle', b.maxHull, S.maxHull, M.hull)}${cmp('Schild', b.maxShield, S.maxShield, M.shield)}${cmp('Frachtraum', b.cargo, S.cargo, M.cargo)}${cmp('Tempo', b.max, S.max, M.speed, ' m/s')}${cmp('Wendigkeit', b.turn * 100, S.turn * 100, M.turn * 100, ' %')}${cmp('Kanonen', b.dmg, S.dmg, M.dmg, ' Schaden')}
     <div class="sep"></div><p class="lb">Ausrüstung</p><p>${extras.join(' · ')}</p>
-    <div class="act">${line('Credits danach', `${fmtN(P.credits - pr)} Cr`, P.credits < pr ? 'dn' : '')}
+    <div class="act">${leg ? `<p class="hint">Unverkäuflich. Nur für den Spielleiter freigegeben.</p>
+    <button class="pri big" data-a="buy" data-k="${sel}" ${owns(sel) ? 'disabled' : ''}><span>${owns(sel) ? 'Gehört dir schon' : 'Übernehmen'}</span><span class="mo"></span></button></div></aside>` : `${line('Credits danach', `${fmtN(P.credits - pr)} Cr`, P.credits < pr ? 'dn' : '')}
     ${shipLock(sel, owns(sel)) ? `<p class="dn">Gesperrt: ${shipLock(sel, owns(sel))}. Ruf steigt mit Aufträgen und Aufgaben dieser Fraktion.</p>` : ''}
-    <button class="pri big" data-a="buy" data-k="${sel}" ${P.credits >= pr && !shipLock(sel, owns(sel)) ? '' : 'disabled'}><span>${shipLock(sel, owns(sel)) ? 'Rang nötig' : 'Kaufen'}</span><span class="mo">${pr < c.price ? `<s>${fmtN(c.price)}</s> ` : ''}${fmtN(pr)} Cr</span></button></div></aside>`;
+    <button class="pri big" data-a="buy" data-k="${sel}" ${P.credits >= pr && !shipLock(sel, owns(sel)) ? '' : 'disabled'}><span>${shipLock(sel, owns(sel)) ? 'Rang nötig' : 'Kaufen'}</span><span class="mo">${pr < c.price ? `<s>${fmtN(c.price)}</s> ` : ''}${fmtN(pr)} Cr</span></button></div></aside>`}`;
   return { k: kpi('Credits', `${fmtN(P.credits)} Cr`) + kpi('Deine Schiffe hier', String(1 + here.length)), cols: '300px minmax(0,1fr) 370px', h };
 }
 
@@ -605,7 +606,7 @@ function vHangar(): View {
   for (const r of here) {
     const rs = computeStats(r.cls, r.up as Up, shipMods(r.gear)), cu = ITEM_IDS.reduce((a, k) => a + r.cargo[k], 0);
     h += `<div class="rw gH"><span class="nm"><span><b>${esc(r.name)}</b><small>${SHIPS[r.cls].role}</small></span></span><span class="r mo">${Math.ceil(r.hull)} / ${rs.maxHull}</span><span class="r mo">${cu} / ${rs.cargo}</span>
-      <span class="r"><button class="pri" data-a="board" data-n="${r.uid}">Umsteigen</button> <button data-a="sellship" data-n="${r.uid}">Verkaufen · ${fmtN(sellPrice(r))} Cr</button></span></div>`;
+      <span class="r"><button class="pri" data-a="board" data-n="${r.uid}">Umsteigen</button> ${legendaer(r.cls) ? `<b style="color:${RARITY[3].c}">${RARITY[3].n}</b>` : `<button data-a="sellship" data-n="${r.uid}">Verkaufen · ${fmtN(sellPrice(r))} Cr</button>`}</span></div>`;
   }
   if (!here.length) h += `<p class="hint">Keine weiteren Schiffe an dieser Station.${hasYard() ? ' In der Werft kannst du neue kaufen.' : ' Neue Schiffe gibt es in den Werften großer Stationen.'}</p>`;
   // Lackierungen gibt es nur für Modelle mit Farbvarianten (seit dem Entfernen des alten Gratis-Pakets keines): bei nur einer Farbe keine Auswahl
@@ -849,9 +850,9 @@ $('dockCard').addEventListener('click', e => {
     if (r && b.dataset.arm === '1') { const cr = sellShip(r); note = `${r.name} verkauft: +${fmtN(cr)} Credits. Ihre Fracht liegt im Lager.`; }
     else if (r) { b.dataset.arm = '1'; b.textContent = 'Wirklich verkaufen?'; b.classList.add('warn'); return; }
   }
-  if (a === 'buy' && !shipLock(k, owns(k))) {
+  if (a === 'buy' && !shipLock(k, owns(k)) && !(legendaer(k) && owns(k))) {
     const r = buyShip(k as ShipId, loc());
-    if (r) { note = `${r.name} gekauft. Sie steht im Hangar bereit: Dort kannst du umsteigen.`; snd(600, 0.5, 'triangle', 0.06, 600); }
+    if (r) { note = legendaer(k) ? `${r.name} gehört dir. Sie steht im Hangar bereit: Dort kannst du umsteigen.` : `${r.name} gekauft. Sie steht im Hangar bereit: Dort kannst du umsteigen.`; snd(600, 0.5, 'triangle', 0.06, 600); }
   }
   if (a === 'paint' && P.credits >= PAINT_COST && k !== P.paint) { P.credits -= PAINT_COST; P.paint = k; setShipModel(P.cls, k as Paint); note = `Die ${P.shipName} ist jetzt ${PAINT_N[k as Paint]} lackiert.`; snd(500, 0.3, 'triangle', 0.05, 200); }
   if (a === 'klack' && (k === 'Orange' || eigeneLacke().includes(k))) { P.paint = k; setShipModel(P.cls, k as Paint); note = k === 'Orange' ? `Die ${P.shipName} trägt wieder ihren Werkslack.` : `Die ${P.shipName} trägt jetzt ${KLACK[k].n}.`; snd(500, 0.3, 'triangle', 0.05, 200); }

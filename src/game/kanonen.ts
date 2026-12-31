@@ -5,6 +5,7 @@ import { sparks, welle } from './fx';
 import { ngSpawn, ngLaden } from './ngfx';
 import { blende, splitter } from './strahl';
 import type { BoltStyle } from './bolts';
+import { seglerMuendung, seglerEinschlag, seglerNetze } from './segler';
 
 // Bordkanonen, zweite Runde (seit 2026-12-24, docs/strahlen.md): Mündungsfeuer, Einschläge je nach Material, Licht und Rückstoß der Kamera.
 // Wie ein Geschoss aussieht und wie stark es wirkt, steht in bolts.ts (BOLTS). Alles, was am Schiff oder Ziel entsteht, fliegt mit ihm mit (v).
@@ -34,6 +35,7 @@ export function blitz(p: V3, farbe: THREE.Color, groesse: number, dauer: number,
 /** Schuss an der Mündung p in Richtung d. v: Fahrt des Schützen, eigen: eigenes Schiff (beleuchtet den Rumpf und stößt die Kamera zurück) */
 export function muendung(p: V3, d: V3, st: BoltStyle, v: V3 = NULL, eigen = false) {
   const cp = eigen && drin, M = st.muzzle * (cp ? 0.4 : 1); if (!M || !nahe(p, 1600)) return;      // cp: Blick aus dem Cockpit, die Rohre sitzen oft neben der Haube, das Feuer darf die Sicht nicht nehmen
+  if (st.segler) seglerMuendung(p, d, v, cp); else {
   const col = '#' + ton(st, 0.35).getHexString(), axis = _n.set(d.x, d.y, d.z), bew = { vx: v.x, vy: v.y, vz: v.z, drag: 0 };
   // Flamme entlang des Rohrs, Stern von vorn, heller Kern
   ngSpawn('mflame', p.x, p.y, p.z, { ...bew, s0: 0.3 * M, s1: 0.4 * M, asp: rand(3, 4.2), life: 0.08, col, hell: 2.8, fin: 0, fout: 0.7, axis });
@@ -43,6 +45,7 @@ export function muendung(p: V3, d: V3, st: BoltStyle, v: V3 = NULL, eigen = fals
     sparks(p.x, p.y, p.z, d.x, d.y, d.z, col, 2, 90, 0.16, 0.35, 0.02, v);
     if (Math.random() < 0.3) ngSpawn('msmoke', p.x + d.x * 0.3 * M, p.y + d.y * 0.3 * M, p.z + d.z * 0.3 * M,
       { vx: v.x + d.x * 7, vy: v.y + d.y * 7, vz: v.z + d.z * 7, drag: 0.4, s0: 0.2 * M, s1: 0.95 * M, life: rand(0.35, 0.6), col: '#a9a6a4', a: 0.16, fin: 0.1, fout: 0.7 });
+  }
   }
   if (!eigen) return;
   if (!BZ.length) bauen();
@@ -63,14 +66,16 @@ export function einschlag(stoff: Stoff, p: V3, n: V3, st: BoltStyle, v: V3 = NUL
   const im = st.impact, g = k * (0.75 + 0.25 * im), fels = stoff in STAUB, nah = nahe(p, 500);
   _p.set(p.x, p.y, p.z); _n.set(n.x, n.y, n.z);
   const vor = { x: p.x + n.x * 0.3, y: p.y + n.y * 0.3, z: p.z + n.z * 0.3 };
-  blitz(vor, ton(st, 0.1).lerp(GLUT, 0.5), (fels ? 2.4 : 2.9) * g, 0.1 + 0.02 * im, v, 0.62);
+  if (st.segler) seglerEinschlag(p, n, v, g, fels); else blitz(vor, ton(st, 0.1).lerp(GLUT, 0.5), (fels ? 2.4 : 2.9) * g, 0.1 + 0.02 * im, v, 0.62);
   if (eigen && !(drin && nahe(p, 60))) {
     if (!BZ.length) bauen();
-    einK = 1; lEin.color.copy(ton(st, 0.1).lerp(GLUT, 0.4)); lEin.userData.I = 60 * g; lEin.distance = 26 * g; lEin.userData.v = v; lEin.position.set(p.x + n.x * 2.2 * g, p.y + n.y * 2.2 * g, p.z + n.z * 2.2 * g);
+    einK = 1; lEin.color.copy(ton(st, 0.1).lerp(GLUT, st.segler ? 0 : 0.4)); lEin.userData.I = 60 * g; lEin.distance = 26 * g; lEin.userData.v = v; lEin.position.set(p.x + n.x * 2.2 * g, p.y + n.y * 2.2 * g, p.z + n.z * 2.2 * g);
   }
+  if (!st.segler) {
   // schnelle helle Funken vom Ziel weg, dazu langsame Glut
   sparks(p.x, p.y, p.z, n.x, n.y, n.z, '#ffe0b0', Math.round((fels ? 3 : 7) * im), 95 + 20 * im, 0.28, 0.8, 0.02, v);
   sparks(p.x, p.y, p.z, n.x, n.y, n.z, '#ff8a34', Math.round((fels ? 3 : 5) * im), 34, 0.8, 1, 0.028, v);
+  }
   if (stoff === 'ferrox') sparks(p.x, p.y, p.z, n.x, n.y, n.z, '#c98cff', 3, 60, 0.45, 1, 0.025, v);
   if (!nah) return;
   for (let i = Math.round(rand(0.4, fels ? 3 : 1.6) * Math.sqrt(im)); i > 0; i--) splitter(_p, _n, rand(0.8, fels ? 2.4 : 1.3), fels ? 0.35 : 0, v);
@@ -78,6 +83,11 @@ export function einschlag(stoff: Stoff, p: V3, n: V3, st: BoltStyle, v: V3 = NUL
     const w = rand(3, 9);
     ngSpawn('dust', p.x + n.x * 0.6, p.y + n.y * 0.6, p.z + n.z * 0.6, { vx: v.x + n.x * w + rand(-3, 3), vy: v.y + n.y * w + rand(-3, 3), vz: v.z + n.z * w + rand(-3, 3), drag: 1.4, s0: 1 * g, s1: rand(3.5, 6) * g, life: rand(0.8, 1.6), a: 0.42, col: STAUB[stoff], heat: i ? 0 : 0.35, fin: 0.05, fout: 0.75 });
   } else ngSpawn('dust', p.x + n.x * 0.4, p.y + n.y * 0.4, p.z + n.z * 0.4, { vx: v.x + n.x * 4, vy: v.y + n.y * 4, vz: v.z + n.z * 4, drag: 0.5, s0: 0.7 * g, s1: 2.8 * g, life: rand(0.4, 0.7), a: 0.3, col: '#4c4d53', heat: 0.8, fin: 0.05, fout: 0.75 });
+}
+
+/** kurzes Licht einer Explosion (Schwarmrakete); teilt sich die Lampe mit den Einschlägen */
+export function trefferLicht(p: V3, farbe: number, stark: number, weit: number, v: V3 = NULL) {
+  if (!BZ.length) bauen(); einK = 1; lEin.color.setHex(farbe); lEin.userData.I = stark; lEin.distance = weit; lEin.userData.v = v; lEin.position.set(p.x, p.y, p.z);
 }
 
 const _ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -119,7 +129,7 @@ let warm = false, drin = false;
 export function kanonenWarm() {
   for (const k of ['mflame', 'mfront', 'msmoke', 'dust'] as const) ngLaden(k);
   if (warm) return; warm = true; if (!BZ.length) bauen();
-  const g = new THREE.Group(); g.add(new THREE.Mesh(BZ[0].m.geometry, BZ[0].m.material)); const w = new THREE.Mesh(welle.geometry, welle.material); g.add(w); compileFor(g, scene);
+  const g = new THREE.Group(); g.add(new THREE.Mesh(BZ[0].m.geometry, BZ[0].m.material)); const w = new THREE.Mesh(welle.geometry, welle.material); g.add(w); for (const m of seglerNetze()) g.add(new THREE.Mesh(m.geometry, m.material)); compileFor(g, scene);
 }
 /** jedes Bild (main.ts). innen: Kamera im Schiff oder Cockpit, dann kein Licht an der Mündung (es schiene durch die Wände) */
 export function kanonenTakt(dt: number, innen: boolean) {

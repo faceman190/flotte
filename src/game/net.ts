@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { triebwerkStellen } from './strahl';
 import { scene } from '../core/engine';
-import { P, G, settings, saveGame, saveHooks, setSaveSlot, rawSave, writeRawSave, localSave } from './state';
+import { ADMIN, P, G, settings, saveGame, saveHooks, setSaveSlot, rawSave, writeRawSave, localSave } from './state';
 import { world, makeAst, removeAst, breakAst, astHooks, type Asteroid } from './world';
 import { crumble, blastAst, MINE } from './mining';
 import { burst } from './fx';
@@ -751,18 +751,18 @@ export function login(name: string, pass: string) { regWait = false; NET.authErr
 export function logout() {
   if (NET.account) saveGame();
   sendMsg({ t: 'logout', token: getToken() });
-  setToken(''); NET.account = null; setSaveSlot(null);
+  setToken(''); NET.account = null; ADMIN.an = false; setSaveSlot(null);
   authHooks.changed(); netHooks.changed();
 }
 function onAuth(m: any) {
   if (!m.ok) {
     regWait = false;
-    if (m.out) { NET.account = null; if (G.mode === 'menu') setSaveSlot(null); }
+    if (m.out) { NET.account = null; ADMIN.an = false; if (G.mode === 'menu') setSaveSlot(null); }
     if (m.err) { NET.authErr = m.err; if (/abgelaufen/.test(m.err)) setToken(''); if (m.out) radio('SYSTEM', m.err); }
     authHooks.changed(); netHooks.changed();
     return;
   }
-  NET.account = m.name; NET.authErr = '';
+  NET.account = m.name; NET.authErr = ''; ADMIN.an = m.admin === true;
   NET.authOk = regWait ? `Konto „${m.name}“ angelegt. Du bist angemeldet und verbunden.` : ''; regWait = false;
   if (m.token) setToken(m.token);
   setSaveSlot(m.name);
